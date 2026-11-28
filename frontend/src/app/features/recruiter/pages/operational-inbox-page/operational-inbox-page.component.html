@@ -137,6 +137,12 @@
                   <span>{{ meetAvailabilityMessage(selectedSession) }}</span>
                 </div>
               }
+              @if (meetBatchMessage()) {
+                <div class="meet-workspace__feedback inline-notice" [class.inline-notice--success]="meetBatchState() === 'success'" [class.inline-notice--error]="meetBatchState() === 'error'" [attr.role]="meetBatchState() === 'error' ? 'alert' : 'status'">
+                  <i class="ti" [class.ti-check]="meetBatchState() === 'success'" [class.ti-alert-circle]="meetBatchState() === 'error'" aria-hidden="true"></i>
+                  <span>{{ meetBatchMessage() }}</span>
+                </div>
+              }
               <div class="meet-participants" role="list" aria-label="Participantes del Meet">
                 @for (participant of meetParticipants(selectedSession); track participant.idPostulacion) {
                   <article class="meet-participant" role="listitem">
@@ -179,12 +185,6 @@
                   </article>
                 }
               </div>
-              @if (meetBatchMessage()) {
-                <div class="inline-notice" [class.inline-notice--success]="meetBatchState() === 'success'" [class.inline-notice--error]="meetBatchState() === 'error'" role="status">
-                  <i class="ti" [class.ti-check]="meetBatchState() === 'success'" [class.ti-alert-circle]="meetBatchState() === 'error'" aria-hidden="true"></i>
-                  <span>{{ meetBatchMessage() }}</span>
-                </div>
-              }
             </div>
             <footer class="meet-workspace__footer">
               @if (meetHasStarted(selectedSession)) {

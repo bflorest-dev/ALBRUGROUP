@@ -191,6 +191,7 @@
 .meet-workspace__header p { color: var(--recruitment-muted); font-size: .68rem; margin: .16rem 0 0; }
 .meet-workspace__actions, .meet-workspace__footer > div { align-items: center; display: flex; flex-wrap: wrap; gap: .4rem; }
 .meet-workspace__body { display: grid; align-content: start; gap: .75rem; min-height: 0; overflow: auto; padding: .8rem 1rem 1rem; scrollbar-color: #a8c7c1 transparent; scrollbar-width: thin; }
+.meet-workspace__feedback { grid-column: 1 / -1; margin: 0; }
 .meet-participants { align-content: start; display: grid; gap: .45rem; min-height: 5rem; overflow: visible; padding: 0; }
 .meet-participant { align-items: end; border-bottom: 1px solid #e7efed; display: grid; gap: .65rem; grid-template-columns: minmax(9rem, 1fr) 9.4rem 9.4rem minmax(12rem, 1.2fr); padding: .55rem 0; }
 .meet-participant:last-child { border-bottom: 0; }

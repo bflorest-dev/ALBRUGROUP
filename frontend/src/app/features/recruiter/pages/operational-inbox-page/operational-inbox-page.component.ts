@@ -752,7 +752,10 @@ export class OperationalInboxPageComponent implements OnInit {
         idPostulacion: participant.idPostulacion,
         asistencia,
         evaluacion,
-        motivo: evaluacion,
+        // El resultado no es un motivo de catálogo. El backend resuelve el
+        // motivo operativo del rechazo batch sin exponer códigos técnicos en
+        // esta vista; la observación conserva el contexto del reclutador.
+        motivo: null,
         observacion,
         revisionEsperada: participant.revision ?? 0
       });
@@ -789,7 +792,10 @@ export class OperationalInboxPageComponent implements OnInit {
         },
         error: error => {
           this.meetBatchState.set('error');
-          this.meetBatchMessage.set(error?.error?.message || 'No se pudo guardar la gestión del Meet. La sesión pudo cambiar; vuelve a cargar la agenda.');
+          const detail = error?.error?.message;
+          this.meetBatchMessage.set(detail
+            ? `No se pudo guardar esta gestión del Meet: ${detail}`
+            : 'No se pudo guardar esta gestión del Meet. La sesión pudo cambiar; vuelve a cargar la agenda.');
         }
       });
   }

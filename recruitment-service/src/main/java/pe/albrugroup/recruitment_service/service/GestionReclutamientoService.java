@@ -15,6 +15,8 @@ import java.util.*;
 
 @Service @RequiredArgsConstructor @Transactional
 public class GestionReclutamientoService {
+ private static final String MOTIVO_RECHAZO_MEET_POR_DEFECTO = "PERFIL_NO_AJUSTA";
+
  private final PostulacionRepository postulaciones;
  private final GestionReclutamientoRepository gestiones;
  private final ActividadReclutamientoRepository actividades;
@@ -197,7 +199,7 @@ public class GestionReclutamientoService {
    registrar(item.idPostulacion(), new GestionReclutamientoRequest(
     resultado.equals("APROBADO") ? "APROBAR" : "RECHAZAR",
     item.revisionEsperada(), ahora, ModalidadContacto.MEET,
-    item.observacion(), item.motivo(), null, null, null, null, null, null, idSesion
+    item.observacion(), motivoEvaluacionBatch(resultado, item.motivo()), null, null, null, null, null, null, idSesion
    ));
   }
   return new MeetBatchResponse(
@@ -267,13 +269,16 @@ public class GestionReclutamientoService {
    }
 
    if (tieneEvaluacion) {
+    String motivoEvaluacion = "APROBADO".equals(evaluacion)
+      ? "APROBADO_PENDIENTE_GRUPO"
+      : motivoEvaluacionBatch(evaluacion, item.motivo());
     registrar(item.idPostulacion(), new GestionReclutamientoRequest(
       "APROBADO".equals(evaluacion) ? "APROBAR" : "RECHAZAR",
       revision,
       ahora,
       ModalidadContacto.MEET,
       item.observacion(),
-      item.motivo() == null || item.motivo().isBlank() ? evaluacion : item.motivo(),
+      motivoEvaluacion,
       null,
       null,
       null,
@@ -291,6 +296,14 @@ public class GestionReclutamientoService {
 
  private String normalizarResultado(String resultado) {
   return resultado == null || resultado.isBlank() ? null : resultado.trim().toUpperCase();
+ }
+
+ private String motivoEvaluacionBatch(String resultado, String motivo) {
+  if (!"RECHAZADO".equals(resultado)) return motivo;
+  if (motivo == null || motivo.isBlank() || "RECHAZADO".equalsIgnoreCase(motivo.trim())) {
+   return MOTIVO_RECHAZO_MEET_POR_DEFECTO;
+  }
+  return motivo.trim();
  }
 
  private List<String> acciones(Etapa etapa,EstadoPostulacion estado,GestionReclutamiento g,List<ActividadReclutamiento> agenda) {
