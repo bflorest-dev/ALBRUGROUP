@@ -69,7 +69,7 @@ export class OperationalInboxPageComponent implements OnInit {
   protected readonly meetParticipantDrawerOpen = signal(false);
   protected readonly contactOnlyDrawerOpen = signal(false);
   protected readonly drawerBajaRelated = signal('');
-  protected readonly expandedGroupId = signal<number | null>(null);
+  protected readonly expandedGroupIds = signal<Set<number>>(new Set());
   protected readonly movingDetalleId = signal<number | null>(null);
   protected readonly moveDestinoId = signal<number | null>(null);
   protected readonly groupOpBusy = signal(false);
@@ -99,8 +99,23 @@ export class OperationalInboxPageComponent implements OnInit {
     { allowSignalWrites: true }
   );
 
+  private readonly expandTrainingGroupsByDefault = effect(
+    () => {
+      this.expandedGroupIds.set(new Set(this.trainingFacade.groups().map(group => group.id)));
+    },
+    { allowSignalWrites: true }
+  );
+
   protected readonly approvedPendingGroup = computed(() =>
-    this.facade.trainingRows().filter(row => row.resultadoEvaluacion === 'APROBADO' && !row.idGrupoCapacitacion)
+    this.facade.trainingRows().filter(row => {
+      const estado = row.estado?.toUpperCase();
+      const estadoBandeja = row.estadoBandeja?.toUpperCase();
+      return row.resultadoEvaluacion === 'APROBADO'
+        && !row.idGrupoCapacitacion
+        && estado !== 'CERRADA'
+        && estado !== 'FINALIZADA'
+        && estadoBandeja !== 'NO_INTERESADO';
+    })
   );
 
   ngOnInit(): void {
@@ -269,8 +284,20 @@ export class OperationalInboxPageComponent implements OnInit {
   }
 
   protected toggleGroupExpanded(id: number): void {
-    this.expandedGroupId.update(current => (current === id ? null : id));
+    this.expandedGroupIds.update(current => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
     this.cancelMove();
+  }
+
+  protected isGroupExpanded(id: number): boolean {
+    return this.expandedGroupIds().has(id);
   }
 
   protected assignSelectedToGroup(groupId: number): void {
@@ -306,6 +333,46 @@ export class OperationalInboxPageComponent implements OnInit {
     return this.displayName(detalle.postulacion.postulante);
   }
 
+  protected participantStateIcon(value: string | null | undefined): string {
+    switch ((value ?? '').toUpperCase()) {
+      case 'APROBADO':
+      case 'ASIGNADO':
+      case 'EN_CAPACITACION':
+        return 'ti-user-check';
+      case 'DESAPROBADO':
+      case 'RETIRADO':
+        return 'ti-user-minus';
+      default:
+        return 'ti-user-search';
+    }
+  }
+
+  protected participantStateClass(value: string | null | undefined): string {
+    switch ((value ?? '').toUpperCase()) {
+      case 'APROBADO':
+      case 'ASIGNADO':
+      case 'EN_CAPACITACION':
+        return 'group-state-icon--assigned';
+      case 'DESAPROBADO':
+        return 'group-state-icon--rejected';
+      case 'RETIRADO':
+        return 'group-state-icon--removed';
+      default:
+        return 'group-state-icon--pending';
+    }
+  }
+
+  protected participantStateLabel(value: string | null | undefined): string {
+    switch ((value ?? '').toUpperCase()) {
+      case 'APROBADO': return 'Aprobado';
+      case 'ASIGNADO': return 'Asignado';
+      case 'EN_CAPACITACION': return 'En capacitación';
+      case 'DESAPROBADO': return 'Desaprobado';
+      case 'RETIRADO': return 'Retirado';
+      default: return 'Pendiente';
+    }
+  }
+
   protected groupMemberCellular(detalle: GrupoCapacitacionDetalleResponse): string {
     return detalle.postulacion.postulante.celular || 'Sin celular';
   }
@@ -319,6 +386,13 @@ export class OperationalInboxPageComponent implements OnInit {
     this.contactOnlyDrawerOpen.set(true);
     this.drawerBajaRelated.set(related);
     this.facade.openDetail(detalle.postulacion);
+  }
+
+  protected openApprovedCandidate(postulacion: PostulacionResponse): void {
+    this.meetParticipantDrawerOpen.set(false);
+    this.contactOnlyDrawerOpen.set(true);
+    this.drawerBajaRelated.set('Grupos de capacitación');
+    this.facade.openDetail(postulacion);
   }
 
   protected openBaja(postulacion: PostulacionResponse, context: string, related = ''): void {
@@ -376,7 +450,7 @@ export class OperationalInboxPageComponent implements OnInit {
       'No se pudo mover al postulante. Revisa que ambos grupos estén dentro de la ventana operativa.',
       () => {
         this.cancelMove();
-        this.expandedGroupId.set(destino);
+        this.expandedGroupIds.update(ids => new Set(ids).add(destino));
       }
     );
   }
@@ -416,6 +490,31 @@ export class OperationalInboxPageComponent implements OnInit {
 
   protected groupLabel(value: string | null | undefined): string {
     return this.label(value);
+  }
+
+  protected trainingShiftLabel(value: string | null | undefined): string {
+    const labels: Record<string, string> = {
+      MORNING: 'Mañana',
+      AFTERNOON: 'Tarde',
+      NIGHT: 'Noche',
+      MORNING_SHIFT: 'Mañana',
+      AFTERNOON_SHIFT: 'Tarde',
+      NIGHT_SHIFT: 'Noche'
+    };
+    const normalized = (value ?? '').trim().toUpperCase().replace(/\s+/g, '_');
+    return labels[normalized] ?? value ?? '—';
+  }
+
+  protected trainingRoomLabel(value: string | null | undefined): string {
+    if (!value) return 'Sala Win';
+    const normalized = value.trim().toUpperCase().replace(/[_\s]+/g, ' ');
+    return normalized === 'SALA FIBRA' ? 'Sala Win' : value;
+  }
+
+  protected trainingInstructorLabel(value: string | null | undefined): string {
+    const words = (value ?? '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return 'Sin capacitador';
+    return words.length >= 3 ? `${words[0]} ${words[2]}` : words.join(' ');
   }
 
   protected meetDateLabel(): string {

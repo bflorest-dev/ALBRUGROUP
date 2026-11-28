@@ -388,16 +388,18 @@
     <section class="group-workspace" aria-labelledby="group-workspace-title">
       <header class="group-workspace__header">
         <div>
-          <span class="workspace-header__live"><span aria-hidden="true"></span> Preparar capacitación</span>
-          <h2 id="group-workspace-title">Grupos de capacitación</h2>
-          <p>Organiza a los postulantes aprobados y envíalos al grupo que corresponda.</p>
+          <div class="group-workspace__title">
+            <span class="group-workspace__title-icon" aria-hidden="true"><i class="ti ti-users-group"></i></span>
+            <h2 id="group-workspace-title">Asignación a capacitación</h2>
+          </div>
+          <p>Distribuye postulantes aprobados entre los grupos disponibles.</p>
         </div>
         <div class="group-workspace__header-right">
           <div class="group-workspace__summary">
             <strong>{{ approvedPendingGroup().length }}</strong>
             <span>aprobados por asignar</span>
           </div>
-          <button type="button" class="button button--ghost" (click)="openCreateDrawer()">
+          <button type="button" class="button button--primary group-workspace__new-button" (click)="openCreateDrawer()">
             <i class="ti ti-plus" aria-hidden="true"></i> Nuevo grupo
           </button>
         </div>
@@ -421,12 +423,26 @@
           } @else {
             <div class="approved-pool__list">
               @for (row of approvedPendingGroup(); track row.id) {
-                <label class="approved-candidate" [class.approved-candidate--selected]="isGroupPostulacionSelected(row.id)">
-                  <input type="checkbox" [checked]="isGroupPostulacionSelected(row.id)" (change)="toggleGroupPostulacion(row.id)" />
-                  <span class="person-cell__avatar">{{ initials(row.postulante.nombres, row.postulante.apellidos) }}</span>
-                  <span class="approved-candidate__identity"><strong>{{ row.postulante.nombres }} {{ row.postulante.apellidos }}</strong><small>{{ row.postulante.documento }} · {{ label(row.puestoObjetivo) }}</small></span>
-                  <span class="approved-candidate__context"><strong>{{ label(row.negocio) }}</strong><small>Aprobado · {{ date(row.fechaPostulacion) }}</small></span>
-                </label>
+                <div class="approved-candidate" [class.approved-candidate--selected]="isGroupPostulacionSelected(row.id)">
+                  <label class="approved-candidate__select">
+                    <input type="checkbox" [checked]="isGroupPostulacionSelected(row.id)" (change)="toggleGroupPostulacion(row.id)" />
+                    <span class="person-cell__avatar group-state-icon group-state-icon--approved" title="Aprobado" aria-label="Aprobado">
+                      <i class="ti ti-user-check" aria-hidden="true"></i>
+                    </span>
+                    <span class="approved-candidate__identity">
+                      <strong>{{ displayName(row.postulante) }}</strong>
+                      <small>{{ row.postulante.documento || '@' + (row.postulante.usuarioMeta || '') }} · {{ label(row.puestoObjetivo) }}</small>
+                    </span>
+                    <span class="approved-candidate__contact-lines">
+                      <small><i class="ti ti-device-mobile" aria-hidden="true"></i>{{ row.postulante.celular || 'Sin celular' }}</small>
+                      <small><i class="ti ti-phone" aria-hidden="true"></i>{{ row.postulante.numeroExclusivoLlamadas || 'Sin número exclusivo' }}</small>
+                    </span>
+                    <span class="approved-candidate__context"><strong>{{ label(row.negocio) }}</strong><small>Aprobado · {{ date(row.fechaPostulacion) }}</small></span>
+                  </label>
+                  <button type="button" class="approved-candidate__contact" (click)="openApprovedCandidate(row)" [attr.aria-label]="'Gestionar contacto de ' + displayName(row.postulante)">
+                    <i class="ti ti-phone-call" aria-hidden="true"></i><span>Gestionar</span>
+                  </button>
+                </div>
               }
             </div>
           }
@@ -452,12 +468,12 @@
           } @else {
             <div class="group-cards">
               @for (group of trainingFacade.groups(); track group.id) {
-                <article class="gcard" [class.gcard--open]="expandedGroupId() === group.id">
-                  <button type="button" class="gcard__top" (click)="toggleGroupExpanded(group.id)" [attr.aria-expanded]="expandedGroupId() === group.id">
+                <article class="gcard" [class.gcard--open]="isGroupExpanded(group.id)" [class.gcard--claro]="group.negocio === 'CLARO'" [class.gcard--win]="group.negocio === 'WIN'">
+                  <button type="button" class="gcard__top" (click)="toggleGroupExpanded(group.id)" [attr.aria-expanded]="isGroupExpanded(group.id)" [attr.aria-label]="(isGroupExpanded(group.id) ? 'Contraer ' : 'Expandir ') + group.codigo">
                     <i class="ti ti-chevron-right gcard__chev" aria-hidden="true"></i>
                     <span class="gcard__code">
                       <strong>{{ group.codigo }}</strong>
-                      <small>{{ groupLabel(group.turno) }} · {{ groupLabel(group.sala) }} · {{ trainingFacade.capacitadorNombre(group.idCapacitador) }} · inicia {{ date(group.fechaInicio) }}</small>
+                      <small>{{ trainingShiftLabel(group.turno) }} · {{ trainingRoomLabel(group.sala) }} · {{ trainingInstructorLabel(trainingFacade.capacitadorNombre(group.idCapacitador)) }} · inicia {{ date(group.fechaInicio) }}</small>
                     </span>
                     <span class="gcard__right">
                       <span class="status-badge status-badge--grupo">{{ groupLabel(group.estado) }}</span>
@@ -473,17 +489,23 @@
                     </button>
                   </div>
 
-                  @if (expandedGroupId() === group.id) {
+                  @if (isGroupExpanded(group.id)) {
                     <div class="gcard__members">
                       @if (!group.detalles.length) {
                         <p class="gcard__empty">Aún sin postulantes asignados.</p>
                       } @else {
                         @for (detalle of group.detalles; track detalle.id) {
                           <div class="mrow">
-                            <span class="person-cell__avatar person-cell__avatar--mini">{{ initials(detalle.postulacion.postulante.nombres, detalle.postulacion.postulante.apellidos) }}</span>
+                            <span
+                              class="person-cell__avatar person-cell__avatar--mini group-state-icon"
+                              [class]="'person-cell__avatar person-cell__avatar--mini group-state-icon ' + participantStateClass(detalle.estadoCapacitacion)"
+                              [attr.title]="participantStateLabel(detalle.estadoCapacitacion)"
+                              [attr.aria-label]="participantStateLabel(detalle.estadoCapacitacion)">
+                              <i [class]="'ti ' + participantStateIcon(detalle.estadoCapacitacion)" aria-hidden="true"></i>
+                            </span>
                             <span class="mrow__id">
                               <strong>{{ groupMemberName(detalle) }}</strong>
-                              <small>{{ detalle.postulacion.postulante.documento }}</small>
+                              <small>{{ detalle.postulacion.postulante.documento || '@' + (detalle.postulacion.postulante.usuarioMeta || '') }} · {{ label(detalle.postulacion.puestoObjetivo) }}</small>
                             </span>
             <span class="mrow__contact">
                               <span><i class="ti ti-device-mobile" aria-hidden="true"></i><strong>{{ groupMemberCellular(detalle) }}</strong></span>
