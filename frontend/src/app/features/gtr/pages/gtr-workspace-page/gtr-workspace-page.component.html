@@ -74,19 +74,24 @@
             (click)="facade.openNewLead()"
           ></button>
           @if (facade.canShowRetroactiveIntake()) {
-            <button
-              pButton
-              type="button"
-              icon="pi pi-clock"
-              severity="secondary"
-              [outlined]="true"
-              [rounded]="true"
-              pTooltip="Registrar lead con fecha alternativa"
+            <span
+              class="gtr-hero__retroactive-action"
+              [pTooltip]="facade.retroactiveIntakeTooltip()"
               tooltipPosition="bottom"
-              aria-label="Registrar lead con fecha alternativa"
-              [disabled]="!facade.canMutateOperationalData()"
-              (click)="facade.openRetroactiveLead()"
-            ></button>
+            >
+              <button
+                pButton
+                type="button"
+                icon="pi pi-clock"
+                severity="secondary"
+                [outlined]="true"
+                [rounded]="true"
+                [title]="facade.retroactiveIntakeTooltip()"
+                aria-label="Registrar lead con fecha alternativa"
+                [disabled]="!facade.canMutateOperationalData() || !facade.canUseRetroactiveIntake()"
+                (click)="facade.openRetroactiveLead()"
+              ></button>
+            </span>
           }
         }
         <button

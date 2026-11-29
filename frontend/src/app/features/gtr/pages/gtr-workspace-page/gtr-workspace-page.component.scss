@@ -500,6 +500,7 @@ label {
   align-items: center;
   display: flex;
   gap: .65rem;
+  grid-column: 1 / -1;
   min-width: 0;
 }
 
@@ -525,8 +526,21 @@ label {
   font-size: .75rem;
 }
 
+.retroactive-intake label {
+  min-width: 0;
+}
+
+:host ::ng-deep .retroactive-intake .p-select,
 :host ::ng-deep .retroactive-intake .p-datepicker {
   width: 100%;
+  min-width: 0;
+}
+
+:host ::ng-deep .retroactive-intake .p-select-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 640px) {

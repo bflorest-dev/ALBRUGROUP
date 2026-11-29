@@ -12,6 +12,7 @@ import {
 import { BrowserSessionService } from '../../../core/services/browser-session.service';
 import { CurrentUserTeamScopeService } from '../../../core/services/current-user-team-scope.service';
 import { OperationalGateService } from '../../../core/services/operational-gate.service';
+import { SessionService } from '../../../core/services/session.service';
 import { EstadoAsistencia } from '../../../shared/models/schedule/estado-asistencia';
 import { AttendanceRealtimeService } from '../../../core/services/attendance-realtime.service';
 import { PresenceRealtimeService } from '../../../core/services/presence-realtime.service';
@@ -242,6 +243,7 @@ export class GtrWorkspaceFacade {
   private readonly operationalGateService = inject(OperationalGateService);
   private readonly browserSessionService = inject(BrowserSessionService);
   private readonly currentUserTeamScopeService = inject(CurrentUserTeamScopeService);
+  private readonly sessionService = inject(SessionService);
 
   private static intakeIdentityValidator(control: AbstractControl): { identityRequired?: true; phoneIncomplete?: true } | null {
     const group = control as FormGroup;
@@ -548,8 +550,15 @@ export class GtrWorkspaceFacade {
   });
   readonly isRetroactiveIntake = computed(() => this.intakeMode() === 'retroactivo');
   readonly canShowRetroactiveIntake = computed(() => {
-    if (this.section() === 'ranking') {
+    return this.section() !== 'ranking';
+  });
+  readonly canUseRetroactiveIntake = computed(() => {
+    if (!this.canShowRetroactiveIntake()) {
       return false;
+    }
+    // El ADMIN puede corregir ingresos desde cualquier hora; la ventana solo aplica al GTR operativo.
+    if (this.sessionService.activeRole() === 'ADMINISTRADOR') {
+      return true;
     }
     if (!RESTRICT_RETROACTIVE_INTAKE_BY_TIME) {
       return true;
@@ -557,6 +566,11 @@ export class GtrWorkspaceFacade {
     const hour = this.getLimaDateParts(this.currentOperationalClock()).hour;
     return hour >= 4 && hour < 9;
   });
+  readonly retroactiveIntakeTooltip = computed(() =>
+    this.canUseRetroactiveIntake()
+      ? 'Registrar lead con fecha alternativa'
+      : 'Disponible de 04:00 a 08:59, hora de Lima'
+  );
   readonly intakeDialogTitle = computed(() =>
     this.isRetroactiveIntake() ? 'Registrar lead con fecha alternativa' : 'Nuevo Lead'
   );
@@ -1671,6 +1685,9 @@ export class GtrWorkspaceFacade {
 
   openRetroactiveLead(): void {
     if (!this.ensureCanMutate()) {
+      return;
+    }
+    if (!this.canUseRetroactiveIntake()) {
       return;
     }
     this.clearMessages();
