@@ -621,11 +621,11 @@ export class PersonalScheduleFacade {
     };
     try {
       await firstValueFrom(this.adjustmentService.declararDiaNoLaborable(request).pipe(timeout(REQUEST_TIMEOUT_MS)));
-      this.adjustmentSuccess.set(esGlobal ? 'Día libre declarado para todos.' : 'Día libre declarado para este empleado.');
+      this.adjustmentSuccess.set(esGlobal ? 'Excepción declarada para todos los empleados.' : 'Excepción declarada para este empleado.');
       await this.finishAdjustmentMutation();
       return true;
     } catch (error) {
-      this.adjustmentError.set(formatApiErrorMessage(error as HttpErrorResponse, 'No se pudo declarar el día libre.'));
+      this.adjustmentError.set(formatApiErrorMessage(error as HttpErrorResponse, 'No se pudo declarar la excepción.'));
       return false;
     } finally {
       this.isSavingAdjustment.set(false);

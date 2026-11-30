@@ -48,6 +48,50 @@ type DrawerSubview = 'none' | 'mostrar-datos' | 'editar-datos' | 'confirmar-baja
 type DayAdjustmentSubview = Exclude<DrawerSubview, 'none' | 'mostrar-datos' | 'editar-datos' | 'confirmar-baja' | 'contrato-form' | 'gestionar-equipo' | 'gestionar-proveedores' | 'gestionar-empresas' | 'historial-roles' | 'editar-horario' | 'seleccionar-dia' | 'editar-dia' | 'editar-dia-opciones'>;
 type EditDataSection = 'personal' | 'contacto-ubicacion' | 'corporativo' | 'financiero';
 
+export interface DayOffTypeOption {
+  label: string;
+  value: TipoDiaNoLaborable;
+  description: string;
+  effects: string[];
+  allowsRange: boolean;
+  appliesGlobally: boolean;
+}
+
+export const DAY_OFF_TYPE_OPTIONS: DayOffTypeOption[] = [
+  {
+    label: 'Permiso',
+    value: 'PERMISO',
+    description: 'Justifica la ausencia del empleado sin cambiar su meta contractual.',
+    effects: ['Evita sumar faltas', 'No reduce las horas objetivo', 'Reduce las horas programadas'],
+    allowsRange: false,
+    appliesGlobally: false
+  },
+  {
+    label: 'Feriado',
+    value: 'FERIADO',
+    description: 'Declara una fecha no laborable para toda la operación.',
+    effects: ['Evita sumar faltas', 'Reduce las horas objetivo', 'Reduce las horas programadas'],
+    allowsRange: false,
+    appliesGlobally: true
+  },
+  {
+    label: 'Vacaciones',
+    value: 'VACACIONES',
+    description: 'Libera al empleado de su jornada durante un período de vacaciones.',
+    effects: ['Evita sumar faltas', 'Reduce las horas objetivo', 'Reduce las horas programadas'],
+    allowsRange: true,
+    appliesGlobally: false
+  },
+  {
+    label: 'Descanso médico',
+    value: 'DESCANSO_MEDICO',
+    description: 'Libera al empleado de su jornada durante el período médico indicado.',
+    effects: ['Evita sumar faltas', 'Reduce las horas objetivo', 'Reduce las horas programadas'],
+    allowsRange: true,
+    appliesGlobally: false
+  }
+];
+
 export interface DrawerScopeCapabilities {
   team: boolean;
   provider: boolean;
@@ -223,25 +267,27 @@ export class EmployeeWorkspaceDrawerComponent {
   protected readonly adjustmentLunchDate = signal(this.today());
   protected readonly adjustmentDayOffDate = signal(this.today());
   protected readonly adjustmentDayOffHasta = signal('');
-  protected readonly adjustmentDayOffType = signal<TipoDiaNoLaborable>('FERIADO');
-  protected readonly adjustmentDayOffGlobal = signal(false);
+  protected readonly adjustmentDayOffType = signal<TipoDiaNoLaborable | ''>('');
   protected readonly adjustmentDayOffReason = signal('');
-  protected readonly tipoDiaNoLaborableOptions: { label: string; value: TipoDiaNoLaborable }[] = [
-    { label: 'Feriado', value: 'FERIADO' },
-    { label: 'Vacaciones', value: 'VACACIONES' },
-    { label: 'Descanso médico', value: 'DESCANSO_MEDICO' },
-    { label: 'Permiso', value: 'PERMISO' }
-  ];
+  protected readonly tipoDiaNoLaborableOptions = DAY_OFF_TYPE_OPTIONS;
+  protected readonly adjustmentDayOffTypeOption = computed(() =>
+    DAY_OFF_TYPE_OPTIONS.find((option) => option.value === this.adjustmentDayOffType()) ?? null
+  );
 
-  /** Un feriado siempre es para todos; el check "para todos" queda forzado. */
+  protected onDayOffTypeChange(value: string): void {
+    const option = DAY_OFF_TYPE_OPTIONS.find((item) => item.value === value);
+    this.adjustmentDayOffType.set(option?.value ?? '');
+    if (!option?.allowsRange) this.adjustmentDayOffHasta.set('');
+  }
+
+  /** Un feriado siempre es para todos; los demás tipos quedan limitados al empleado actual. */
   protected dayOffEsFeriado(): boolean {
     return this.adjustmentDayOffType() === 'FERIADO';
   }
 
   /** Vacaciones y descanso médico suelen abarcar varios días → se habilita el rango (desde–hasta). */
   protected dayOffEsRango(): boolean {
-    const tipo = this.adjustmentDayOffType();
-    return tipo === 'VACACIONES' || tipo === 'DESCANSO_MEDICO';
+    return this.adjustmentDayOffTypeOption()?.allowsRange ?? false;
   }
 
   @ViewChild(ScheduleExtensionTimelineComponent) private extensionEditor?: ScheduleExtensionTimelineComponent;
@@ -1092,8 +1138,7 @@ export class EmployeeWorkspaceDrawerComponent {
     this.adjustmentLunchDate.set(this.adjustmentDate());
     this.adjustmentDayOffDate.set(this.adjustmentDate());
     this.adjustmentDayOffHasta.set('');
-    this.adjustmentDayOffType.set('FERIADO');
-    this.adjustmentDayOffGlobal.set(false);
+    this.adjustmentDayOffType.set('');
     this.adjustmentDayOffReason.set('');
     this.clearActionFeedback();
     this.subview.set(view);
@@ -1119,7 +1164,7 @@ export class EmployeeWorkspaceDrawerComponent {
       case 'ajuste-jornada-extra': return 'Habilitar jornada en día libre';
       case 'ajuste-compensar-falta': return 'Compensar falta con día libre';
       case 'ajuste-almuerzo': return 'Modificar almuerzo del día';
-      case 'ajuste-dia-libre': return 'Declarar día libre';
+      case 'ajuste-dia-libre': return 'Declarar excepción';
       default: return 'Ajuste del día';
     }
   }
@@ -1184,11 +1229,16 @@ export class EmployeeWorkspaceDrawerComponent {
       );
       if (saved) await this.finishDayAdjustment();
     } else if (view === 'ajuste-dia-libre') {
+      const tipo = this.adjustmentDayOffType();
+      if (!tipo) {
+        this.scheduleFacade.adjustmentError.set('Selecciona el tipo de excepción.');
+        return;
+      }
       const saved = await this.scheduleFacade.submitDiaLibre(
         this.adjustmentDayOffDate(),
-        this.adjustmentDayOffType(),
-        this.adjustmentDayOffReason().trim() || 'Día libre declarado',
-        this.adjustmentDayOffGlobal(),
+        tipo,
+        this.adjustmentDayOffReason().trim() || 'Excepción declarada',
+        false,
         this.dayOffEsRango() ? (this.adjustmentDayOffHasta() || undefined) : undefined
       );
       if (saved) await this.finishDayAdjustment();

@@ -226,7 +226,7 @@ public class DataLoader {
 
     private void crearCatalogoComercialBase() {
         Proveedor win = saveProveedor("WIN", Set.of(1, 2, 15, 25), 3);
-        Proveedor claro = saveProveedor("CLARO", Set.of(1, 2, 15, 25), 5);
+        Proveedor claro = saveProveedor("CLARO", Set.of(1, 2, 15, 25), 6);
         Proveedor mifibra = saveProveedor("MIFIBRA",  Set.of(1, 2, 15, 25), 3);
         Proveedor perufibra = saveProveedor("PERUFIBRA", Set.of(1, 2, 15, 25), 3);
 

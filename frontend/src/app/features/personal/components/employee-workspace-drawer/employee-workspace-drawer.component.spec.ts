@@ -1,6 +1,12 @@
 import '@angular/compiler';
 import { describe, expect, it } from 'vitest';
-import { canEditScheduleForEmployee, canEditVigenteContract, canViewContractSection, scopeCapabilitiesForRoles } from './employee-workspace-drawer.component';
+import {
+  DAY_OFF_TYPE_OPTIONS,
+  canEditScheduleForEmployee,
+  canEditVigenteContract,
+  canViewContractSection,
+  scopeCapabilitiesForRoles
+} from './employee-workspace-drawer.component';
 
 describe('capacidades de ámbito del drawer de PERSONAL', () => {
   it('muestra únicamente equipos para roles de equipo', () => {
@@ -32,5 +38,24 @@ describe('capacidades de ámbito del drawer de PERSONAL', () => {
     expect(canEditScheduleForEmployee('ADMINISTRADOR', true, false)).toBe(true);
     expect(canEditScheduleForEmployee('RRHH', true, false)).toBe(false);
     expect(canEditScheduleForEmployee('ADMINISTRADOR', false, false)).toBe(false);
+  });
+
+  it('expone las excepciones en el orden operativo y sin alcance global accidental', () => {
+    expect(DAY_OFF_TYPE_OPTIONS.map((option) => option.value)).toEqual([
+      'PERMISO', 'FERIADO', 'VACACIONES', 'DESCANSO_MEDICO'
+    ]);
+    expect(DAY_OFF_TYPE_OPTIONS.find((option) => option.value === 'FERIADO')?.appliesGlobally).toBe(true);
+    expect(DAY_OFF_TYPE_OPTIONS.filter((option) => option.value !== 'FERIADO').every((option) => !option.appliesGlobally)).toBe(true);
+  });
+
+  it('mantiene el contrato de cálculo informado para permisos y rangos', () => {
+    const permiso = DAY_OFF_TYPE_OPTIONS.find((option) => option.value === 'PERMISO');
+    const vacaciones = DAY_OFF_TYPE_OPTIONS.find((option) => option.value === 'VACACIONES');
+
+    expect(permiso?.effects).toEqual([
+      'Evita sumar faltas', 'No reduce las horas objetivo', 'Reduce las horas programadas'
+    ]);
+    expect(permiso?.allowsRange).toBe(false);
+    expect(vacaciones?.allowsRange).toBe(true);
   });
 });

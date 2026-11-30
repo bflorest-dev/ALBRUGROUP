@@ -378,17 +378,41 @@
             <div class="adjustment-form">
               <div class="adjustment-form__intro">
                 <span class="adjustment-form__icon adjustment-form__icon--danger"><i class="ti ti-calendar-off"></i></span>
-                <div><strong>Declarar un día no laborable</strong><p>Elige si la declaración corresponde solo a este empleado o a toda la operación.</p></div>
+                <div><strong>Excepción de asistencia</strong><p>Registra una excepción que modifica la jornada esperada del empleado.</p></div>
               </div>
-              <div class="form-grid">
-                <label class="form-field"><span>{{ dayOffEsRango() ? 'Desde' : 'Fecha' }}</span><input type="date" [value]="adjustmentDayOffDate()" (change)="adjustmentDayOffDate.set($any($event.target).value)" /></label>
+              <label class="form-field exception-type-field">
+                <span>Tipo de excepción</span>
+                <select
+                  aria-label="Tipo de excepción"
+                  [value]="adjustmentDayOffType()"
+                  [disabled]="isSavingAdjustment()"
+                  (change)="onDayOffTypeChange($any($event.target).value)"
+                >
+                  <option value="" disabled>Selecciona el tipo de excepción</option>
+                  @for (option of tipoDiaNoLaborableOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+                </select>
+              </label>
+              @if (adjustmentDayOffTypeOption(); as selectedType) {
+                <section class="exception-type-info" aria-live="polite" aria-labelledby="exception-type-info-title">
+                  <div class="exception-type-info__heading">
+                    <span class="exception-type-info__icon"><i class="ti ti-info-circle" aria-hidden="true"></i></span>
+                    <div><strong id="exception-type-info-title">{{ selectedType.label }}</strong><p>{{ selectedType.description }}</p></div>
+                  </div>
+                  <ul>
+                    @for (effect of selectedType.effects; track effect) { <li>{{ effect }}</li> }
+                  </ul>
+                </section>
+              }
+              <div class="form-grid exception-fields">
+                <label class="form-field"><span>{{ dayOffEsRango() ? 'Desde' : 'Fecha' }}</span><input type="date" [value]="adjustmentDayOffDate()" [disabled]="isSavingAdjustment()" (change)="adjustmentDayOffDate.set($any($event.target).value)" /></label>
                 @if (dayOffEsRango()) {
-                  <label class="form-field"><span>Hasta</span><input type="date" [value]="adjustmentDayOffHasta()" [min]="adjustmentDayOffDate()" (change)="adjustmentDayOffHasta.set($any($event.target).value)" /></label>
+                  <label class="form-field"><span>Hasta</span><input type="date" [value]="adjustmentDayOffHasta()" [min]="adjustmentDayOffDate()" [disabled]="isSavingAdjustment()" (change)="adjustmentDayOffHasta.set($any($event.target).value)" /></label>
                 }
-                <label class="form-field"><span>Tipo</span><select [value]="adjustmentDayOffType()" (change)="adjustmentDayOffType.set($any($event.target).value)">@for (option of tipoDiaNoLaborableOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select></label>
-                <label class="check-field form-field--wide"><input type="checkbox" [checked]="dayOffEsFeriado() || adjustmentDayOffGlobal()" [disabled]="dayOffEsFeriado()" (change)="adjustmentDayOffGlobal.set($any($event.target).checked)" /><span>Declarar para todos los empleados@if (dayOffEsFeriado()) { <small> · un feriado siempre es para todos</small> }</span></label>
-                <label class="form-field form-field--wide"><span>Motivo</span><input type="text" maxlength="300" placeholder="Ej: Feriado nacional" [value]="adjustmentDayOffReason()" (input)="adjustmentDayOffReason.set($any($event.target).value)" /></label>
               </div>
+              @if (dayOffEsFeriado()) {
+                <p class="exception-scope-note" role="status"><i class="ti ti-users" aria-hidden="true"></i><span>Este feriado se aplicará a todos los empleados.</span></p>
+              }
+              <label class="form-field exception-comment-field"><span>Comentario</span><input type="text" maxlength="300" placeholder="Describe el motivo o documento de respaldo" [disabled]="isSavingAdjustment()" [value]="adjustmentDayOffReason()" (input)="adjustmentDayOffReason.set($any($event.target).value)" /></label>
             </div>
           }
         </section>
@@ -676,7 +700,7 @@
               <button type="button" class="adjustment-action-row" [disabled]="!scheduleFacade.canMutateOperationalData()" (click)="openDayAdjustment('ajuste-almuerzo')"><span class="adjustment-action-row__icon adjustment-action-row__icon--lunch"><i class="ti ti-sun"></i></span><span><strong>Modificar almuerzo</strong><small>Mueve, habilita o quita el almuerzo programado.</small></span><i class="ti ti-chevron-right"></i></button>
               <button type="button" class="adjustment-action-row" [disabled]="!scheduleFacade.canMutateOperationalData()" (click)="openDayAdjustment('ajuste-jornada-extra')"><span class="adjustment-action-row__icon adjustment-action-row__icon--calendar"><i class="ti ti-calendar-plus"></i></span><span><strong>Habilitar jornada en día libre</strong><small>Permite trabajar en un descanso o feriado.</small></span><i class="ti ti-chevron-right"></i></button>
               <button type="button" class="adjustment-action-row" [disabled]="!scheduleFacade.canMutateOperationalData()" (click)="openDayAdjustment('ajuste-compensar-falta')"><span class="adjustment-action-row__icon adjustment-action-row__icon--comp"><i class="ti ti-calendar-repeat"></i></span><span><strong>Compensar falta con día libre</strong><small>Registra una jornada para recuperar horas.</small></span><i class="ti ti-chevron-right"></i></button>
-              <button type="button" class="adjustment-action-row" [disabled]="!scheduleFacade.canMutateOperationalData()" (click)="openDayAdjustment('ajuste-dia-libre')"><span class="adjustment-action-row__icon adjustment-action-row__icon--danger"><i class="ti ti-calendar-off"></i></span><span><strong>Declarar día libre</strong><small>Feriado, vacaciones, permiso o descanso.</small></span><i class="ti ti-chevron-right"></i></button>
+              <button type="button" class="adjustment-action-row" [disabled]="!scheduleFacade.canMutateOperationalData()" (click)="openDayAdjustment('ajuste-dia-libre')"><span class="adjustment-action-row__icon adjustment-action-row__icon--danger"><i class="ti ti-calendar-off"></i></span><span><strong>Declarar excepción</strong><small>Feriado, vacaciones, permiso o descanso médico.</small></span><i class="ti ti-chevron-right"></i></button>
             </div>
           </div>
         </details>
@@ -804,9 +828,9 @@
         <button
           type="button"
           class="primary-button push-right"
-          [disabled]="isSavingAdjustment() || isLoadingAdjustment() || (adjustmentView === 'ajuste-dia-libre' && !adjustmentDayOffDate()) || ((adjustmentView === 'ajuste-jornada-extra' || adjustmentView === 'ajuste-compensar-falta') && (!adjustmentExtraEntrada() || !adjustmentExtraSalida()))"
+          [disabled]="isSavingAdjustment() || isLoadingAdjustment() || (adjustmentView === 'ajuste-dia-libre' && (!adjustmentDayOffDate() || !adjustmentDayOffType())) || ((adjustmentView === 'ajuste-jornada-extra' || adjustmentView === 'ajuste-compensar-falta') && (!adjustmentExtraEntrada() || !adjustmentExtraSalida()))"
           (click)="saveDayAdjustment()"
-        >{{ isSavingAdjustment() ? 'Guardando…' : (adjustmentView === 'ajuste-almuerzo' ? 'Guardar almuerzo' : adjustmentView === 'ajuste-corrimiento' ? 'Correr horario' : adjustmentView === 'ajuste-dia-libre' ? 'Declarar día libre' : 'Guardar ajuste') }}</button>
+        >{{ isSavingAdjustment() ? 'Guardando…' : (adjustmentView === 'ajuste-almuerzo' ? 'Guardar almuerzo' : adjustmentView === 'ajuste-corrimiento' ? 'Correr horario' : adjustmentView === 'ajuste-dia-libre' ? 'DECLARAR EXCEPCIÓN' : 'Guardar ajuste') }}</button>
       } @else if (subview() === 'seleccionar-dia') {
         <button type="button" class="ghost-button" (click)="closeSubview()">Cancelar</button>
         <button type="submit" form="specific-schedule-day-form" class="primary-button push-right" [disabled]="isLoadingSpecificScheduleDay()">{{ isLoadingSpecificScheduleDay() ? 'Consultando…' : 'Continuar' }}</button>
@@ -829,6 +853,14 @@
         }
         @if (contract() && canEditContract()) { <button type="button" class="ghost-button" (click)="openEditContract()"><i class="ti ti-pencil" aria-hidden="true"></i>Editar contrato</button> }
       } @else if (section() === 'horario') {
+        <button
+          type="button"
+          class="drawer-footer-shortcut"
+          aria-label="Declarar excepción"
+          title="Declarar excepción"
+          [disabled]="!scheduleFacade.canMutateOperationalData()"
+          (click)="openDayAdjustment('ajuste-dia-libre')"
+        ><i class="ti ti-calendar-off" aria-hidden="true"></i></button>
         @if (schedule()) {
           <app-schedule-footer-actions
             [canReprogram]="scheduleFacade.canMutateOperationalData() && (!selectedScheduleDay() || selectedScheduleDay()!.fecha >= today() || scheduleFacade.canApplyRetroactiveCorrection())"
