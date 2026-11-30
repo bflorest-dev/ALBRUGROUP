@@ -236,6 +236,31 @@
     }
 }
 
+.editor-bar__day-options {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.55rem 0.8rem;
+}
+
+.editor-bar__principal-button {
+    min-height: 40px;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--schedule-accent, #b5680e);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--schedule-accent, #b5680e);
+    font: 600 0.75rem 'Archivo', sans-serif;
+    cursor: pointer;
+
+    &:disabled {
+      border-color: var(--app-border-soft);
+      color: var(--role-muted);
+      cursor: default;
+    }
+}
+
 .editor-bar__lunch-check {
     display: flex;
     align-items: center;
@@ -457,12 +482,6 @@
     &:hover {
       color: var(--role-panel-text);
     }
-  }
-
-  &__rest--choice {
-    border: 0;
-    cursor: pointer;
-    font-family: inherit;
   }
 
   &__rest--principal {

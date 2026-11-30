@@ -465,6 +465,7 @@
               [showDate]="true"
               [showCompensable]="true"
               [allowPastDates]="scheduleFacade.canApplyRetroactiveCorrection()"
+              [autoFirstPrincipal]="scheduleFacade.isCreatingFutureSchedule()"
               dateLabel="Fecha de inicio"
               [refreshKey]="scheduleFacade.editorKey()"
             />

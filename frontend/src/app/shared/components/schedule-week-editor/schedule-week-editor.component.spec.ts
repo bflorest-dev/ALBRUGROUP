@@ -57,4 +57,31 @@ describe('ScheduleWeekEditorComponent', () => {
     expect(form.get('detalles.1.laborable')?.value).toBe('false');
     expect(form.get('detalles.6.laborable')?.value).toBe('false');
   });
+
+  it('permite seleccionar un descanso y convertirlo en laborable', () => {
+    const form = component.horarioForm!;
+    const editor = component as unknown as {
+      selectDay(index: number): void;
+      toggleLaborable(checked: boolean): void;
+    };
+
+    editor.selectDay(6);
+    editor.toggleLaborable(true);
+
+    expect(form.get('detalles.6.laborable')?.value).toBe('true');
+    expect(form.get('detalles.6.descansoPrincipal')?.value).toBe('false');
+  });
+
+  it('en un horario nuevo usa siempre el primer descanso como principal', () => {
+    const form = component.horarioForm!;
+    form.get('detalles.1.laborable')?.setValue('false');
+    form.get('detalles.1.descansoPrincipal')?.setValue('false');
+    form.get('detalles.6.descansoPrincipal')?.setValue('true');
+
+    fixture.componentRef.setInput('autoFirstPrincipal', true);
+    fixture.detectChanges();
+
+    expect(form.get('detalles.1.descansoPrincipal')?.value).toBe('true');
+    expect(form.get('detalles.6.descansoPrincipal')?.value).toBe('false');
+  });
 });

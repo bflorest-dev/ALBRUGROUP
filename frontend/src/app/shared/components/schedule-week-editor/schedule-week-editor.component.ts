@@ -107,6 +107,8 @@ export class ScheduleWeekEditorComponent implements OnChanges {
   @Input() allowPastDates = false;
   /** Cambia cuando el consumidor vuelve a cargar el mismo FormGroup con otra versión. */
   @Input() refreshKey = 0;
+  /** En un horario nuevo, el primer día no laborable siempre es el descanso principal. */
+  @Input() autoFirstPrincipal = false;
   /** Presenta la jornada sin controles ni edición; conserva las barras para lectura y captura. */
   @Input() readOnly = false;
   /** Datos efectivos semanales; cuando no se envían, el componente conserva su comportamiento base. */
@@ -247,9 +249,13 @@ export class ScheduleWeekEditorComponent implements OnChanges {
    * El usuario puede elegir el descanso principal solo al editar el horario base y cuando hay más de un
    * descanso. Con un único descanso es principal por definición (el backend lo marca solo).
    */
-  protected readonly canChoosePrincipal = computed(() =>
-    !this.readOnly && !this.singleDayMode && !this.jornadaPeriodo && this.restCount() >= 2
-  );
+  protected canChoosePrincipal(): boolean {
+    return !this.readOnly
+      && !this.singleDayMode
+      && !this.jornadaPeriodo
+      && !this.autoFirstPrincipal
+      && this.restCount() >= 2;
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (this.singleDayMode) {
@@ -265,7 +271,8 @@ export class ScheduleWeekEditorComponent implements OnChanges {
     const formChanged = this.horarioForm !== this.boundForm;
     const refreshRequested = this.refreshKey !== this.boundRefreshKey;
     const periodChanged = 'jornadaPeriodo' in changes;
-    if (!formChanged && !refreshRequested && !periodChanged) return;
+    const principalModeChanged = 'autoFirstPrincipal' in changes;
+    if (!formChanged && !refreshRequested && !periodChanged && !principalModeChanged) return;
     this.boundRefreshKey = this.refreshKey;
     if (formChanged) {
       this.boundForm = this.horarioForm;
@@ -278,7 +285,7 @@ export class ScheduleWeekEditorComponent implements OnChanges {
         this.refresh();
       });
     }
-    if (!this.readOnly && !this.singleDayMode) this.normalizeDescansoPrincipal();
+    if (!this.readOnly && !this.singleDayMode) this.normalizeDescansoPrincipal(this.autoFirstPrincipal);
     this.refresh();
     this.selected.set(null);
     this.resetBufferToPattern();
@@ -606,6 +613,20 @@ export class ScheduleWeekEditorComponent implements OnChanges {
     this.prevEntrada = r.e || null;
   }
 
+  protected handleRowKeydown(row: RawDay, event: Event): void {
+    const keyEvent = event as KeyboardEvent;
+    if (keyEvent.key !== 'Enter' && keyEvent.key !== ' ') return;
+    if (this.readOnly) this.selectReadOnlyDay(row);
+    else if (!this.singleDayMode) this.selectDay(row.index);
+    else return;
+    keyEvent.preventDefault();
+  }
+
+  protected selectedDescansoPrincipal(): boolean {
+    const index = this.selected();
+    return index !== null && this.rows()[index]?.descansoPrincipal === true;
+  }
+
   protected selectReadOnlyDay(day: RawDay): void {
     if (!this.readOnly || !day.date || !this.jornadaPeriodo) return;
     const selected = this.jornadaPeriodo.dias.find((item) => item.fecha === day.date);
@@ -684,7 +705,7 @@ export class ScheduleWeekEditorComponent implements OnChanges {
     this.error.set(null);
     this.bLab.set(checked);
     this.detalles().at(i).get('laborable')?.setValue(checked ? 'true' : 'false');
-    this.normalizeDescansoPrincipal();
+    this.normalizeDescansoPrincipal(this.autoFirstPrincipal);
     this.refresh();
   }
 
@@ -702,10 +723,12 @@ export class ScheduleWeekEditorComponent implements OnChanges {
    * Garantiza exactamente un descanso principal entre los descansos (o ninguno si no hay descansos) y
    * limpia la marca en cualquier día laborable. Escribe sin emitir para no re-disparar el refresh.
    */
-  private normalizeDescansoPrincipal(): void {
+  private normalizeDescansoPrincipal(forceFirst = false): void {
     const controls = this.detalles().controls;
     const rests = controls.filter((ctrl) => ctrl.get('laborable')?.value !== 'true');
-    const principal = rests.find((ctrl) => ctrl.get('descansoPrincipal')?.value === 'true') ?? rests[0] ?? null;
+    const principal = forceFirst
+      ? rests[0] ?? null
+      : rests.find((ctrl) => ctrl.get('descansoPrincipal')?.value === 'true') ?? rests[0] ?? null;
     controls.forEach((ctrl) => {
       const field = ctrl.get('descansoPrincipal');
       if (!field) return;

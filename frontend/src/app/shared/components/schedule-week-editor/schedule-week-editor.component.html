@@ -74,10 +74,20 @@
         } @else if (selected() === null) {
           <button pButton class="schedule-apply-button" type="button" size="small" icon="pi pi-copy" label="Aplicar a todos" (click)="applyToAll()"></button>
         } @else {
-          <label class="editor-bar__laborable">
-            <input type="checkbox" [checked]="bLab()" (change)="toggleLaborable($any($event.target).checked)" />
-            <span>Laborable</span>
-          </label>
+          <div class="editor-bar__day-options">
+            <label class="editor-bar__laborable">
+              <input type="checkbox" [checked]="bLab()" (change)="toggleLaborable($any($event.target).checked)" />
+              <span>Laborable</span>
+            </label>
+            @if (!bLab() && canChoosePrincipal()) {
+              <button
+                type="button"
+                class="editor-bar__principal-button"
+                [disabled]="selectedDescansoPrincipal()"
+                (click)="setDescansoPrincipal(selected()!)"
+              >{{ selectedDescansoPrincipal() ? 'Descanso principal' : 'Hacer principal' }}</button>
+            }
+          </div>
         }
       </div>
     </div>
@@ -96,30 +106,23 @@
         [class.timeline__row--readonly]="readOnly"
         [class.timeline__row--selected]="singleDayMode || (readOnly ? selectedDate === bar.date : selected() === bar.index)"
         [class.timeline__row--today]="bar.esHoy"
-        [attr.role]="readOnly ? 'button' : null"
-        [attr.tabindex]="readOnly ? 0 : null"
-        [attr.aria-label]="readOnly ? bar.rowLabel + '. Seleccionar día' : (singleDayMode ? bar.rowLabel : null)"
+        [attr.role]="readOnly || !singleDayMode ? 'button' : null"
+        [attr.tabindex]="readOnly || !singleDayMode ? 0 : null"
+        [attr.aria-label]="readOnly ? bar.rowLabel + '. Seleccionar día' : (!singleDayMode ? bar.rowLabel + '. Seleccionar día' : null)"
         (click)="readOnly ? selectReadOnlyDay(bar) : (!singleDayMode && selectDay(bar.index))"
-        (keydown.enter)="readOnly && selectReadOnlyDay(bar)"
-        (keydown.space)="readOnly && selectReadOnlyDay(bar); $event.preventDefault()"
+        (keydown.enter)="handleRowKeydown(bar, $event)"
+        (keydown.space)="handleRowKeydown(bar, $event)"
       >
         <span class="timeline__day" [class.timeline__day--today]="bar.esHoy">{{ bar.short }}</span>
         <div class="timeline__track">
           @if (bar.empty) {
             <span class="timeline__empty">Sin horario</span>
           } @else if (bar.restLabel) {
-            @if (canChoosePrincipal()) {
-              <button
-                type="button"
-                class="timeline__rest timeline__rest--choice"
-                [class.timeline__rest--principal]="bar.descansoPrincipal"
-                [attr.aria-pressed]="bar.descansoPrincipal"
-                [attr.title]="bar.descansoPrincipal ? 'Descanso principal: libera un día del objetivo mensual' : 'Marcar como descanso principal'"
-                (click)="setDescansoPrincipal(bar.index); $event.stopPropagation()"
-              >{{ bar.descansoPrincipal ? 'Descanso principal' : 'Descanso secundario' }}</button>
-            } @else {
-              <span class="timeline__rest" [class.timeline__rest--principal]="bar.descansoPrincipal" tabindex="0" [attr.title]="bar.rowLabel" [attr.aria-label]="bar.rowLabel">{{ bar.descansoPrincipal && !singleDayMode && !jornadaPeriodo ? 'Descanso principal' : bar.restLabel }}</span>
-            }
+            <span
+              class="timeline__rest"
+              [class.timeline__rest--principal]="bar.descansoPrincipal"
+              [attr.title]="bar.rowLabel"
+            >{{ bar.descansoPrincipal && !singleDayMode && !jornadaPeriodo ? 'Descanso principal' : bar.restLabel }}</span>
           } @else if (bar.hasWindow) {
             @for (segment of bar.segments; track segment.key) {
               <div
@@ -174,7 +177,11 @@
 
   @if (!readOnly && !singleDayMode) {
     <p class="week-editor__hint">
-      * Haz click en algun dia para editarlo, vuelve hacerle click para volver a editar todos
+      @if (autoFirstPrincipal) {
+        El primer día marcado como descanso será el descanso principal. Selecciona un día para editarlo o convertirlo en laborable.
+      } @else {
+        Selecciona un día para editarlo. Los descansos también se pueden convertir en laborables desde esta barra.
+      }
     </p>
   }
 
