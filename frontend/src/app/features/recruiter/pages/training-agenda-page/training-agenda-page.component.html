@@ -93,30 +93,52 @@
 <!-- drawer de gestión -->
 @if (selectedGroup(); as grupo) {
   <div class="scrim" (click)="closeGroup()"></div>
-  <aside class="drawer">
-    <div class="dr__h">
+  <aside class="drawer" [class.drawer--training]="!canManage">
+    <div class="dr__h dr__h--training">
       <div>
-        <h2>{{ grupo.codigo }}</h2>
-        <p>Inicia {{ fmtLong(grupo.fechaInicio) }}</p>
+        <h2>Grupo {{ grupo.codigo }}</h2>
+        <p>{{ label(grupo.negocio) }} · {{ turnoLabel(grupo.turno) }} · {{ trainingDateRange(grupo) }}</p>
       </div>
-      <button type="button" class="dr__close" (click)="closeGroup()" aria-label="Cerrar">×</button>
+      <div class="dr__h-actions">
+        <span class="badge" [class]="'badge ' + estadoClass(grupo.estado)">{{ estadoLabel(grupo.estado) }}</span>
+        <button type="button" class="dr__close" (click)="closeGroup()" aria-label="Cerrar">×</button>
+      </div>
     </div>
 
     <div class="dr__body">
+      @if (canManage) {
       <div class="dr__meta">
         <div class="mcell"><span>Turno</span><b>{{ turnoLabel(grupo.turno) }}</b></div>
         <div class="mcell"><span>Sala</span><b>{{ label(grupo.sala) }}</b></div>
         <div class="mcell"><span>Capacitador</span><b>{{ capacitadorNombre(grupo.idCapacitador) }}</b></div>
         <div class="mcell"><span>Estado</span><b><span class="badge" [class]="'badge ' + estadoClass(grupo.estado)">{{ estadoLabel(grupo.estado) }}</span></b></div>
       </div>
+      }
+
+      @if (!canManage) {
+        <section class="training-overview" aria-label="Resumen de la capacitación">
+          <div class="training-overview__heading">
+            <div>
+              <span class="training-overview__label">Jornada de capacitación</span>
+              <strong>{{ grupo.detalles.length }} participante{{ grupo.detalles.length === 1 ? '' : 's' }}</strong>
+            </div>
+            <span class="training-overview__range">{{ trainingDateRange(grupo) }}</span>
+          </div>
+          <div class="training-overview__stats">
+            <div><strong>{{ groupPendingCount(grupo) }}</strong><span>con asistencia pendiente</span></div>
+            <div><strong>{{ groupReadyCount(grupo) }}</strong><span>listos para veredicto</span></div>
+            <div><strong>{{ groupFinalCount(grupo) }}</strong><span>resultados registrados</span></div>
+          </div>
+        </section>
+      }
 
       @if (opMsg()) { <div class="banner banner--ok">{{ opMsg() }}</div> }
       @if (opError()) { <div class="banner banner--error">{{ opError() }}</div> }
 
       <div class="sec">
         <div class="sec__h">
-          <h3>Postulantes asignados</h3>
-          <small>{{ grupo.detalles.length }} asignado{{ grupo.detalles.length === 1 ? '' : 's' }}</small>
+          <h3>{{ canManage ? 'Postulantes asignados' : 'Participantes' }}</h3>
+          <small>{{ grupo.detalles.length }} participante{{ grupo.detalles.length === 1 ? '' : 's' }}</small>
         </div>
         @if (selectedGroupDetailLoading()) {
           <p class="empty-note">Cargando participantes…</p>
@@ -156,67 +178,116 @@
                     <button type="button" class="mini mini--danger" [disabled]="opBusy()" (click)="openBaja(detalle.postulacion, grupo)" [attr.aria-label]="'Dar de baja a ' + nombreCompleto(detalle.postulacion)"><i class="ti ti-user-off" aria-hidden="true"></i>Baja</button>
                   </div>
                 } @else {
-                  <div class="training-workflow">
-                    <fieldset class="attendance-fieldset">
-                      <legend>Asistencia diaria</legend>
-                      <div class="attendance-days">
-                        @for (day of attendanceDays(grupo, detalle); track day.dateStr) {
-                          <div class="attendance-day">
-                            <span>{{ day.label }}</span>
-                            <div class="segmented segmented--tiny" role="group" [attr.aria-label]="'Asistencia del ' + day.label">
-                              <button type="button" [class.active]="attendanceState(detalle.postulacion.id, day.dateStr) === 'ASISTIO'" [disabled]="day.future || !canEditAttendance(grupo, detalle)" (click)="setAttendance(detalle.postulacion.id, day.dateStr, 'ASISTIO')" aria-label="Asistió">✓</button>
-                              <button type="button" [class.active]="attendanceState(detalle.postulacion.id, day.dateStr) === 'NO_ASISTIO'" [disabled]="day.future || !canEditAttendance(grupo, detalle)" (click)="setAttendance(detalle.postulacion.id, day.dateStr, 'NO_ASISTIO')" aria-label="No asistió">×</button>
-                            </div>
+                  <article class="training-participant" [class.training-participant--expanded]="isTrainingDetailExpanded(detalle.id)">
+                    <button
+                      type="button"
+                      class="training-participant__summary"
+                      [attr.aria-expanded]="isTrainingDetailExpanded(detalle.id)"
+                      [attr.aria-controls]="'training-participant-' + detalle.id"
+                      (click)="toggleTrainingDetail(detalle.id)"
+                    >
+                      <span class="training-state" [class]="'training-state ' + trainingStateClass(detalle.estadoCapacitacion)">
+                        <i [class]="trainingStateIcon(detalle.estadoCapacitacion)" aria-hidden="true"></i>
+                      </span>
+                      <span class="training-participant__identity">
+                        <strong>{{ nombreCompleto(detalle.postulacion) }}</strong>
+                        <small>DNI {{ documento(detalle.postulacion) }} · Asignado {{ shortDate(detalle.fechaAsignacion) }}</small>
+                      </span>
+                      <span class="training-participant__progress">
+                        <strong>{{ attendanceProgressLabel(grupo, detalle) }}</strong>
+                        <small>asistencia</small>
+                      </span>
+                      <span class="training-participant__status" [class]="'training-participant__status ' + trainingStateClass(detalle.estadoCapacitacion)">
+                        <span>{{ resultStateLabel(detalle.estadoCapacitacion) }}</span>
+                        <i class="ti" [class.ti-chevron-down]="!isTrainingDetailExpanded(detalle.id)" [class.ti-chevron-up]="isTrainingDetailExpanded(detalle.id)" aria-hidden="true"></i>
+                      </span>
+                    </button>
+
+                    @if (isTrainingDetailExpanded(detalle.id)) {
+                      <div class="training-participant__details" [id]="'training-participant-' + detalle.id">
+                        <div class="training-participant__details-head">
+                          <div>
+                            <span>Seguimiento individual</span>
+                            <strong>{{ attendanceResolvedCount(grupo, detalle) }} de {{ attendanceDays(grupo, detalle).length }} días registrados</strong>
                           </div>
-                        }
-                      </div>
-                    </fieldset>
-
-                    @if (canEditAttendance(grupo, detalle)) {
-                      <div class="training-attendance-save">
-                        <label class="inline-field">
-                          <span>Comentario</span>
-                          <input type="text" [value]="attendanceCommentValue(detalle.postulacion.id)" (input)="setAttendanceComment(detalle.postulacion.id, $any($event.target).value)" placeholder="Comentario" />
-                        </label>
-                        <button type="button" class="mini" [disabled]="attendanceBusy() !== null" (click)="saveAttendance(grupo, detalle)">
-                          {{ attendanceBusy() === detalle.id ? 'Guardando…' : 'Guardar asistencia' }}
-                        </button>
-                      </div>
-                    }
-
-                    @if (canShowResult(grupo, detalle)) {
-                      <fieldset class="verdict-fieldset">
-                        <legend>Veredicto final</legend>
-                        <div class="segmented" role="group" aria-label="Veredicto final">
-                          @for (option of resultOptions; track option) {
-                            <button type="button" [class.active]="resultValue(detalle) === option" [class.danger]="option === 'DESAPROBADO'" (click)="setResultValue(detalle.id, option)">{{ option === 'APROBADO' ? 'Aprobar' : 'Desaprobar' }}</button>
+                          @if (detalle.estadoCapacitacion === 'RETIRADO') {
+                            <span class="training-detail-note">Registro histórico</span>
                           }
                         </div>
-                        @if (resultValue(detalle) === 'DESAPROBADO') {
-                          <select [value]="resultMotivoValue(detalle.id)" (change)="setResultMotivo(detalle.id, $any($event.target).value)" aria-label="Motivo de desaprobación">
-                            <option value="">Seleccionar motivo</option>
-                            @for (motivo of resultMotivos(); track motivo.codigo) { <option [value]="motivo.codigo">{{ motivo.descripcion }}</option> }
-                          </select>
-                        }
-                        <input type="text" [value]="resultObservacionValue(detalle.id)" (input)="setResultObservacion(detalle.id, $any($event.target).value)" placeholder="Comentario" aria-label="Comentario del veredicto" />
-                        <button type="button" class="mini" [disabled]="resultBusy() !== null" (click)="saveTrainingResult(grupo, detalle)">
-                          {{ resultBusy() === detalle.id ? 'Guardando…' : 'Guardar veredicto' }}
-                        </button>
-                      </fieldset>
-                    } @else if (resultLocked(detalle)) {
-                      <div class="final-state" [class.final-state--danger]="detalle.estadoCapacitacion === 'DESAPROBADO'" [class.final-state--muted]="detalle.estadoCapacitacion === 'RETIRADO'">
-                        <strong>{{ resultStateLabel(detalle.estadoCapacitacion) }}</strong>
-                        @if (detalle.motivoResultado) { <span>{{ label(detalle.motivoResultado) }}</span> }
-                      </div>
-                    } @else if (grupo.fechaFin && todayIso < grupo.fechaFin) {
-                      <p class="training-note">El veredicto se habilita desde {{ fmtLong(grupo.fechaFin) }}.</p>
-                    }
 
-                    @if (attendanceErrorByDetail()[detalle.id]) { <p class="row-error" aria-live="polite">{{ attendanceErrorByDetail()[detalle.id] }}</p> }
-                    @if (resultErrorByDetail()[detalle.id]) { <p class="row-error" aria-live="polite">{{ resultErrorByDetail()[detalle.id] }}</p> }
-                    @if (attendanceMessageByDetail()[detalle.id]) { <p class="row-success" aria-live="polite">{{ attendanceMessageByDetail()[detalle.id] }}</p> }
-                    <button type="button" class="mini mini--danger training-baja" [disabled]="resultBusy() !== null || attendanceBusy() !== null" (click)="openBaja(detalle.postulacion, grupo)" [attr.aria-label]="'Dar de baja a ' + nombreCompleto(detalle.postulacion)"><i class="ti ti-user-off" aria-hidden="true"></i> Dar de baja</button>
-                  </div>
+                        <fieldset class="attendance-fieldset">
+                          <legend>Asistencia diaria <small>Lunes a sábado · días futuros bloqueados</small></legend>
+                          <div class="attendance-days">
+                            @for (day of attendanceDays(grupo, detalle); track day.dateStr) {
+                              <div class="attendance-day">
+                                <span>{{ day.label }}</span>
+                                <div class="segmented segmented--tiny" role="group" [attr.aria-label]="'Asistencia del ' + day.label">
+                                  <button type="button" [class.active]="attendanceState(detalle.postulacion.id, day.dateStr) === 'ASISTIO'" [disabled]="day.future || !canEditAttendance(grupo, detalle)" (click)="setAttendance(detalle.postulacion.id, day.dateStr, 'ASISTIO')" aria-label="Asistió">✓</button>
+                                  <button type="button" [class.active]="attendanceState(detalle.postulacion.id, day.dateStr) === 'NO_ASISTIO'" [disabled]="day.future || !canEditAttendance(grupo, detalle)" (click)="setAttendance(detalle.postulacion.id, day.dateStr, 'NO_ASISTIO')" aria-label="No asistió">×</button>
+                                </div>
+                              </div>
+                            }
+                          </div>
+                        </fieldset>
+
+                        @if (canEditAttendance(grupo, detalle)) {
+                          <div class="training-attendance-save">
+                            <label class="inline-field">
+                              <span>Comentario</span>
+                              <input type="text" [value]="attendanceCommentValue(detalle.postulacion.id)" (input)="setAttendanceComment(detalle.postulacion.id, $any($event.target).value)" placeholder="Comentario" />
+                            </label>
+                            <button type="button" class="mini" [disabled]="attendanceBusy() !== null" (click)="saveAttendance(grupo, detalle)">
+                              {{ attendanceBusy() === detalle.id ? 'Guardando…' : 'Guardar asistencia' }}
+                            </button>
+                          </div>
+                        } @else if (!resultLocked(detalle) && grupo.estado === 'ABIERTO') {
+                          <p class="training-note">La asistencia se habilita cuando inicia el grupo.</p>
+                        }
+
+                        @if (canShowResult(grupo, detalle)) {
+                          <fieldset class="verdict-fieldset">
+                            <div class="verdict-heading">
+                              <div>
+                                <span class="verdict-heading__label">Veredicto final</span>
+                                <small>Define el resultado de la capacitación.</small>
+                              </div>
+                              <span class="verdict-heading__date">Desde {{ shortDate(grupo.fechaFin ?? grupo.fechaInicio) }}</span>
+                            </div>
+                            <div class="segmented" role="group" aria-label="Veredicto final">
+                              @for (option of resultOptions; track option) {
+                                <button type="button" [class.active]="resultValue(detalle) === option" [class.danger]="option === 'DESAPROBADO'" (click)="setResultValue(detalle.id, option)">{{ option === 'APROBADO' ? 'Aprobar' : 'Desaprobar' }}</button>
+                              }
+                            </div>
+                            @if (resultValue(detalle) === 'DESAPROBADO') {
+                              <select [value]="resultMotivoValue(detalle.id)" (change)="setResultMotivo(detalle.id, $any($event.target).value)" aria-label="Motivo de desaprobación">
+                                <option value="">Seleccionar motivo</option>
+                                @for (motivo of resultMotivos(); track motivo.codigo) { <option [value]="motivo.codigo">{{ motivo.descripcion }}</option> }
+                              </select>
+                            }
+                            <input type="text" [value]="resultObservacionValue(detalle.id)" (input)="setResultObservacion(detalle.id, $any($event.target).value)" placeholder="Comentario" aria-label="Comentario del veredicto" />
+                            <button type="button" class="mini" [disabled]="resultBusy() !== null" (click)="saveTrainingResult(grupo, detalle)">
+                              {{ resultBusy() === detalle.id ? 'Guardando…' : 'Guardar veredicto' }}
+                            </button>
+                          </fieldset>
+                        } @else if (resultLocked(detalle)) {
+                          <div class="final-state" [class.final-state--danger]="detalle.estadoCapacitacion === 'DESAPROBADO'" [class.final-state--muted]="detalle.estadoCapacitacion === 'RETIRADO'">
+                            <i [class]="trainingStateIcon(detalle.estadoCapacitacion)" aria-hidden="true"></i>
+                            <div><strong>{{ resultStateLabel(detalle.estadoCapacitacion) }}</strong>@if (detalle.motivoResultado) { <span>{{ label(detalle.motivoResultado) }}</span> }</div>
+                          </div>
+                        } @else if (grupo.fechaFin && todayIso < grupo.fechaFin) {
+                          <p class="training-note">El veredicto se habilita desde {{ shortDate(grupo.fechaFin) }}.</p>
+                        }
+
+                        @if (attendanceErrorByDetail()[detalle.id]) { <p class="row-error" role="alert">{{ attendanceErrorByDetail()[detalle.id] }}</p> }
+                        @if (resultErrorByDetail()[detalle.id]) { <p class="row-error" role="alert">{{ resultErrorByDetail()[detalle.id] }}</p> }
+                        @if (attendanceMessageByDetail()[detalle.id] || resultMessageByDetail()[detalle.id]) { <p class="row-success" role="status">{{ attendanceMessageByDetail()[detalle.id] || resultMessageByDetail()[detalle.id] }}</p> }
+
+                        <div class="training-participant__actions">
+                          <button type="button" class="mini mini--danger" [disabled]="resultBusy() !== null || attendanceBusy() !== null" (click)="openBaja(detalle.postulacion, grupo)" [attr.aria-label]="'Dar de baja a ' + nombreCompleto(detalle.postulacion)"><i class="ti ti-user-off" aria-hidden="true"></i> Dar de baja</button>
+                        </div>
+                      </div>
+                    }
+                  </article>
                 }
               </div>
             }
@@ -259,6 +330,11 @@
         <button type="button" class="btn" [disabled]="opBusy() || !selectedPoolIds().length" (click)="assignSelected()">
           Asignar seleccionados ({{ selectedPoolIds().length }})
         </button>
+      </div>
+    } @else if (!canManage) {
+      <div class="dr__foot dr__foot--training">
+        <span><i class="ti ti-info-circle" aria-hidden="true"></i> Los cambios se guardan por participante.</span>
+        <button type="button" class="btn" (click)="closeGroup()">Cerrar</button>
       </div>
     }
   </aside>

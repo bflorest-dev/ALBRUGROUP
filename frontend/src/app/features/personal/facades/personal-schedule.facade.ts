@@ -502,11 +502,14 @@ export class PersonalScheduleFacade {
   }
 
   async submitJornadaExtraordinaria(fecha: string, inicio: string, fin: string, motivo: string, razon: RazonAjuste): Promise<boolean> {
+    // Jornada en un día liberado pasado: solo ADMIN, con autorización retroactiva explícita.
+    const retroactiva = fecha < this.today() && this.canApplyRetroactiveCorrection();
     return this.submitSingleAdjustment({
       inicio: `${fecha}T${inicio}:00`,
       fin: `${fecha}T${fin}:00`,
       motivo,
-      razon
+      razon,
+      correccionRetroactiva: retroactiva || undefined
     }, razon === 'COMPENSACION' ? 'Compensación registrada.' : 'Jornada habilitada.');
   }
 

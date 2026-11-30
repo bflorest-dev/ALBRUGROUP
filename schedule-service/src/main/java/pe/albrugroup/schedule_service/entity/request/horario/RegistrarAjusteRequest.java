@@ -33,4 +33,10 @@ public class RegistrarAjusteRequest {
 
     @NotNull(message = "razon es obligatoria")
     private RazonAjuste razon;
+
+    /**
+     * Autoriza registrar una jornada extraordinaria en una fecha PASADA (solo ADMINISTRADOR y solo sobre
+     * un día liberado: descanso o feriado). Para hoy/futuro no aplica.
+     */
+    private Boolean correccionRetroactiva;
 }

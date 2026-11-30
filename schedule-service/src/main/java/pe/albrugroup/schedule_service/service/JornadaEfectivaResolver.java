@@ -170,6 +170,17 @@ public class JornadaEfectivaResolver {
         );
     }
 
+    /**
+     * ¿El día es intrínsecamente NO laborable (descanso del horario, o feriado/vacaciones/descanso médico/
+     * permiso de calendario), SIN considerar una excepción puntual? Sirve para impedir que un CAMBIO_COMPLETO
+     * convierta un día liberado en laborable: sobre un día liberado el trabajo se registra como jornada
+     * extraordinaria (tramo extra), que conserva el estado liberado.
+     */
+    boolean esDiaLiberadoBase(Horario horario, LocalDate fecha) {
+        DiaNoLaborable diaNoLaborable = resolverDiaNoLaborable(horario.getIdEmpleado(), fecha);
+        return !resolverBase(horario, fecha, diaNoLaborable, null).laborable();
+    }
+
     private TramoJornadaResponse toBaseTramo(LocalDate fecha, BaseDiaria base) {
         return TramoJornadaResponse.builder()
                 .inicio(base.inicio())

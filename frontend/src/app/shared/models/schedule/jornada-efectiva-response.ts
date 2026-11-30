@@ -13,6 +13,8 @@ export type RazonAjuste =
 /** Request del ajuste v2 (con razón): mismo cuerpo del ajuste + la razón. */
 export interface RegistrarAjusteV2Request extends AjusteJornadaRequest {
   razon: RazonAjuste;
+  /** Solo ADMIN: habilita una jornada extraordinaria en una fecha pasada (día liberado). */
+  correccionRetroactiva?: boolean;
 }
 
 export interface TramoJornadaResponse {

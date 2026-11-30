@@ -435,7 +435,8 @@ public class AjusteJornadaService {
     public AjusteJornadaResponse registrarV2(Long idEmpleado, RegistrarAjusteRequest request) {
         AjusteJornadaRequest base = AjusteJornadaRequest.builder()
                 .inicio(request.getInicio()).fin(request.getFin()).motivo(request.getMotivo()).build();
-        ValidatedAdjustment validated = validarYNormalizar(idEmpleado, base);
+        ValidatedAdjustment validated = validarYNormalizar(
+                idEmpleado, base, Boolean.TRUE.equals(request.getCorreccionRetroactiva()));
 
         // Desplazamiento del base (para el limite del corrimiento por supervisor).
         JornadaEfectivaResolver.BaseDiaria baseDiaria = jornadaResolver.resolverBase(validated.horario(), validated.fecha());
@@ -494,6 +495,11 @@ public class AjusteJornadaService {
         });
         ajusteRepository.saveAll(reemplazados);
         publicarCambio(idEmpleado, validated.fecha());
+        // Jornada extraordinaria retroactiva: el dia ya paso, asi que la fila de asistencia y el resumen
+        // mensual (incluso de un mes cerrado) deben materializar el tramo extra para que planilla lo lea.
+        if (validated.fecha().isBefore(LocalDate.now(operationalClock))) {
+            marcacionService.sincronizarAsistenciaConJornadaEfectiva(idEmpleado, validated.fecha());
+        }
         return toResponse(nuevo);
     }
 
@@ -686,6 +692,11 @@ public class AjusteJornadaService {
     }
 
     private ValidatedAdjustment validarYNormalizar(Long idEmpleado, AjusteJornadaRequest request) {
+        return validarYNormalizar(idEmpleado, request, false);
+    }
+
+    private ValidatedAdjustment validarYNormalizar(
+            Long idEmpleado, AjusteJornadaRequest request, boolean retroactivoSolicitado) {
         LocalDateTime inicio = request.getInicio();
         LocalDateTime fin = request.getFin();
         if (!inicio.toLocalDate().equals(fin.toLocalDate())) {
@@ -696,9 +707,6 @@ public class AjusteJornadaService {
         }
         LocalDate hoy = LocalDate.now(operationalClock);
         LocalDate fecha = inicio.toLocalDate();
-        if (fecha.isBefore(hoy)) {
-            throw new BadRequestException("Solo se pueden registrar ajustes para hoy o una fecha futura");
-        }
         if (fecha.isBefore(properties.getEffectiveFrom())) {
             throw new BadRequestException("La fecha es anterior al inicio del nuevo sistema de jornadas");
         }
@@ -711,6 +719,18 @@ public class AjusteJornadaService {
                 : JornadaEfectivaResolver.overlaps(inicio, fin, base.inicio(), base.fin())
                 ? OrigenAjusteJornada.REEMPLAZO_BASE
                 : OrigenAjusteJornada.TRAMO_ADICIONAL;
+
+        // Fechas pasadas: solo se permiten para habilitar una jornada en un dia LIBERADO (descanso/feriado),
+        // es decir una JORNADA_EXTRAORDINARIA, con autorizacion retroactiva de ADMINISTRADOR. El resto de
+        // ajustes (corrimientos, tramos sobre dias laborables) siguen siendo solo hoy/futuro.
+        if (fecha.isBefore(hoy)) {
+            boolean retroValido = retroactivoSolicitado
+                    && origen == OrigenAjusteJornada.JORNADA_EXTRAORDINARIA
+                    && currentUser.roles().contains("ADMINISTRADOR");
+            if (!retroValido) {
+                throw new BadRequestException("Solo se pueden registrar ajustes para hoy o una fecha futura");
+            }
+        }
 
         String normalizacion = null;
         Asistencia asistencia = asistenciaRepository.findByIdEmpleadoAndFecha(idEmpleado, fecha).orElse(null);

@@ -166,7 +166,7 @@ public class AttendanceMonitorResolver {
         if (!scheduleEngineProperties.enabledForOperationalReads(fecha)) {
             return null;
         }
-        return jornadaEfectivaResolver.resolver(idEmpleado, fecha);
+        return jornadaEfectivaResolver.resolverSiExiste(idEmpleado, fecha).orElse(null);
     }
 
     private ProgramacionDiaria resolverProgramacion(Horario horario, LocalDate fecha) {

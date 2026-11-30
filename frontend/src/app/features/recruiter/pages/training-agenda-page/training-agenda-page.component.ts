@@ -95,6 +95,7 @@ export class TrainingAgendaPageComponent implements OnInit {
   protected readonly selectedGroupId = signal<number | null>(null);
   protected readonly selectedGroupDetail = signal<GrupoCapacitacionResponse | null>(null);
   protected readonly selectedGroupDetailLoading = signal(false);
+  protected readonly expandedTrainingDetailId = signal<number | null>(null);
   protected readonly pool = signal<PostulacionResponse[]>([]);
   protected readonly selectedPoolIds = signal<number[]>([]);
   protected readonly movingDetalleId = signal<number | null>(null);
@@ -314,6 +315,7 @@ export class TrainingAgendaPageComponent implements OnInit {
     this.selectedGroupId.set(chip.id);
     this.selectedGroupDetail.set(null);
     this.selectedPoolIds.set([]);
+    this.expandedTrainingDetailId.set(null);
     this.cancelMove();
     this.opMsg.set('');
     this.opError.set('');
@@ -330,6 +332,7 @@ export class TrainingAgendaPageComponent implements OnInit {
     this.selectedGroupId.set(null);
     this.selectedGroupDetail.set(null);
     this.selectedGroupDetailLoading.set(false);
+    this.expandedTrainingDetailId.set(null);
     this.cancelMove();
     this.attendanceByPostulacion.set({});
     this.attendanceDraft.set({});
@@ -349,6 +352,14 @@ export class TrainingAgendaPageComponent implements OnInit {
           if (this.selectedGroupId() === groupId) {
             this.selectedGroupDetail.set(grupo);
             this.selectedGroupDetailLoading.set(false);
+            if (!this.canManage) {
+              const expandedId = this.expandedTrainingDetailId();
+              const expandedStillExists = expandedId !== null && grupo.detalles.some(detalle => detalle.id === expandedId);
+              if (!expandedStillExists) {
+                const firstActionable = grupo.detalles.find(detalle => !this.resultLocked(detalle));
+                this.expandedTrainingDetailId.set(firstActionable?.id ?? grupo.detalles[0]?.id ?? null);
+              }
+            }
             if (!this.canManage) this.loadAttendance(groupId);
           }
         },
@@ -658,6 +669,68 @@ export class TrainingAgendaPageComponent implements OnInit {
     if (estado === 'DESAPROBADO') return 'Desaprobado';
     if (estado === 'RETIRADO') return 'Retirado';
     return 'En capacitación';
+  }
+
+  protected toggleTrainingDetail(idDetalle: number): void {
+    this.expandedTrainingDetailId.update(current => current === idDetalle ? null : idDetalle);
+  }
+
+  protected isTrainingDetailExpanded(idDetalle: number): boolean {
+    return this.expandedTrainingDetailId() === idDetalle;
+  }
+
+  protected trainingStateIcon(estado: string): string {
+    if (estado === 'APROBADO') return 'ti ti-circle-check';
+    if (estado === 'DESAPROBADO') return 'ti ti-circle-x';
+    if (estado === 'RETIRADO') return 'ti ti-user-off';
+    return 'ti ti-user';
+  }
+
+  protected trainingStateClass(estado: string): string {
+    if (estado === 'APROBADO') return 'training-state--approved';
+    if (estado === 'DESAPROBADO') return 'training-state--rejected';
+    if (estado === 'RETIRADO') return 'training-state--retired';
+    return 'training-state--active';
+  }
+
+  protected trainingDateRange(grupo: GrupoCapacitacionResponse): string {
+    const inicio = this.shortDate(grupo.fechaInicio);
+    return grupo.fechaFin ? `${inicio} – ${this.shortDate(grupo.fechaFin)}` : inicio;
+  }
+
+  protected attendanceResolvedCount(
+    grupo: GrupoCapacitacionResponse,
+    detalle: { fechaAsignacion: string | null; postulacion: { id: number } }
+  ): number {
+    return this.attendanceDays(grupo, detalle)
+      .filter(day => this.attendanceState(detalle.postulacion.id, day.dateStr) !== null)
+      .length;
+  }
+
+  protected attendanceProgressLabel(
+    grupo: GrupoCapacitacionResponse,
+    detalle: { fechaAsignacion: string | null; postulacion: { id: number } }
+  ): string {
+    return `${this.attendanceResolvedCount(grupo, detalle)}/${this.attendanceDays(grupo, detalle).length} días`;
+  }
+
+  protected groupPendingCount(grupo: GrupoCapacitacionResponse): number {
+    return grupo.detalles.filter(detalle =>
+      !this.resultLocked(detalle) && this.attendancePending(grupo, detalle)
+    ).length;
+  }
+
+  protected groupReadyCount(grupo: GrupoCapacitacionResponse): number {
+    return grupo.detalles.filter(detalle => this.canShowResult(grupo, detalle)).length;
+  }
+
+  protected groupFinalCount(grupo: GrupoCapacitacionResponse): number {
+    return grupo.detalles.filter(detalle => this.resultLocked(detalle)).length;
+  }
+
+  protected shortDate(dateStr: string): string {
+    const [, month, day] = dateStr.split('-').map(Number);
+    return `${day} ${MESES[month - 1].slice(0, 3).toUpperCase()}`;
   }
 
   protected attendancePending(grupo: GrupoCapacitacionResponse, detalle: { fechaAsignacion: string | null; postulacion: { id: number } }): boolean {

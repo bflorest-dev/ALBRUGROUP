@@ -940,6 +940,10 @@ export class EmployeeWorkspaceDrawerComponent {
     this.clearActionFeedback();
     this.resetDayConfirming.set(false);
     this.scheduleFacade.adjustmentDate.set(day.fecha);
+    if (this.isLiberatedDay(day)) {
+      this.openDayAdjustment('ajuste-jornada-extra', day.fecha);
+      return;
+    }
     this.subview.set(this.selectedDayHasChanges() ? 'editar-dia-opciones' : 'editar-dia');
   }
 
@@ -975,7 +979,18 @@ export class EmployeeWorkspaceDrawerComponent {
     this.resetDayConfirming.set(false);
     this.clearActionFeedback();
     this.scheduleFacade.adjustmentDate.set(day.fecha);
+    // Un día liberado (descanso base o feriado/vacaciones) no se "reprograma" reemplazando la jornada:
+    // trabajarlo se registra como jornada extraordinaria (tramo extra), que conserva el día liberado.
+    if (this.isLiberatedDay(day)) {
+      this.openDayAdjustment('ajuste-jornada-extra', day.fecha);
+      return;
+    }
     this.subview.set(day.cambios.length ? 'editar-dia-opciones' : 'editar-dia');
+  }
+
+  /** Día sin obligación de jornada base: descanso del horario o día liberado de calendario. */
+  private isLiberatedDay(day: JornadaEfectivaPeriodoDiaResponse): boolean {
+    return day.estado === 'DESCANSO_BASE' || day.estado === 'DIA_LIBRE';
   }
 
   protected openSingleDayEditor(): void {
@@ -983,6 +998,10 @@ export class EmployeeWorkspaceDrawerComponent {
     if (!day) return;
     this.clearActionFeedback();
     this.resetDayConfirming.set(false);
+    if (this.isLiberatedDay(day)) {
+      this.openDayAdjustment('ajuste-jornada-extra', day.fecha);
+      return;
+    }
     this.subview.set('editar-dia');
   }
 

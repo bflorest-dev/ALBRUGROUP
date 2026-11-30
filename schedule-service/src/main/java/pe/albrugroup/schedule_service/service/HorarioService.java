@@ -53,6 +53,7 @@ public class HorarioService implements IHorario {
     private final CurrentUser currentUser;
     private final AttendanceRealtimeNotifier attendanceRealtimeNotifier;
     private final MarcacionService marcacionService;
+    private final JornadaEfectivaResolver jornadaResolver;
 
     @Override
     @Transactional
@@ -379,6 +380,7 @@ public class HorarioService implements IHorario {
     public ExcepcionHorarioResponse registrarExcepcion(Long idHorario, RegistrarExcepcionHorarioRequest request) {
         Horario horario = getHorarioById(idHorario);
         validarCambioCompleto(request);
+        validarCambioCompletoNoPisaDiaLiberado(horario, request);
         validarFechaDentroDeVigencia(horario, request.getFecha());
         excepcionHorarioRepository.findByHorarioIdAndFecha(idHorario, request.getFecha())
                 .ifPresent(value -> {
@@ -405,6 +407,7 @@ public class HorarioService implements IHorario {
     public ExcepcionHorarioResponse actualizarExcepcion(Long idHorario, Long idExcepcion, RegistrarExcepcionHorarioRequest request) {
         Horario horario = getHorarioById(idHorario);
         validarCambioCompleto(request);
+        validarCambioCompletoNoPisaDiaLiberado(horario, request);
         validarFechaDentroDeVigencia(horario, request.getFecha());
         ExcepcionHorario excepcion = getExcepcionById(idHorario, idExcepcion);
 
@@ -431,6 +434,22 @@ public class HorarioService implements IHorario {
                 null
         );
         return mapper.toResponse(savedExcepcion);
+    }
+
+    /**
+     * Un CAMBIO_COMPLETO reemplaza la jornada base del día. No puede usarse sobre un día LIBERADO (descanso
+     * del horario, o feriado/vacaciones/descanso médico/permiso de calendario): eso lo convertiría en
+     * laborable y le quitaría el estado liberado (objetivo y pago). Para registrar trabajo en un día liberado
+     * se usa una jornada extraordinaria (tramo extra), que conserva el liberado y lo paga como horas extra.
+     */
+    private void validarCambioCompletoNoPisaDiaLiberado(Horario horario, RegistrarExcepcionHorarioRequest request) {
+        if (request.getTipo() != TipoExcepcionHorario.CAMBIO_COMPLETO) {
+            return;
+        }
+        if (jornadaResolver.esDiaLiberadoBase(horario, request.getFecha())) {
+            throw new BadRequestException(
+                    "Este día es un descanso o día liberado. Para registrar trabajo usa 'Habilitar jornada en día libre' (jornada extraordinaria), que conserva el día liberado y lo paga como horas extra");
+        }
     }
 
     private void validarCambioCompleto(RegistrarExcepcionHorarioRequest request) {
