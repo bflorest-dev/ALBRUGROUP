@@ -31,7 +31,7 @@ public interface HorarioRepository extends JpaRepository<Horario, Long> {
             SELECT CASE WHEN COUNT(h) > 0 THEN true ELSE false END FROM Horario h
             WHERE h.idEmpleado = :idEmpleado
             AND (:excludeId IS NULL OR h.id <> :excludeId)
-            AND (:fechaFin IS NULL OR h.fechaInicio <= :fechaFin)
+            AND (CAST(:fechaFin AS date) IS NULL OR h.fechaInicio <= :fechaFin)
             AND (h.fechaFin IS NULL OR h.fechaFin >= :fechaInicio)
             """)
     boolean existsSolapamiento(@Param("idEmpleado") Long idEmpleado,
@@ -43,7 +43,7 @@ public interface HorarioRepository extends JpaRepository<Horario, Long> {
             SELECT h FROM Horario h
             WHERE h.idEmpleado = :idEmpleado
             AND (:excludeId IS NULL OR h.id <> :excludeId)
-            AND (:fechaFin IS NULL OR h.fechaInicio <= :fechaFin)
+            AND (CAST(:fechaFin AS date) IS NULL OR h.fechaInicio <= :fechaFin)
             AND (h.fechaFin IS NULL OR h.fechaFin >= :fechaInicio)
             ORDER BY h.fechaInicio ASC
             """)

@@ -78,6 +78,16 @@ describe('PersonalAttendanceFacade', () => {
     });
   });
 
+  it('recarga el mes al volver a abrir la pestaña del mismo empleado', async () => {
+    const getCumplimientoDetalle = vi.fn(() => of({ empleados: [{ idEmpleado: 42, dias: [day({})] }] }));
+    const facade = setup({ getCumplimientoDetalle }, { getReporteDia: vi.fn() });
+
+    await facade.initialize(42);
+    await facade.open(42);
+
+    expect(getCumplimientoDetalle).toHaveBeenCalledTimes(2);
+  });
+
   it('expande un día, guarda el reporte y reutiliza el cache al abrirlo nuevamente', async () => {
     const report = { idEmpleado: 42, fecha: '2026-09-01' } as ReporteDiaResponse;
     const getReporteDia = vi.fn(() => of(report));

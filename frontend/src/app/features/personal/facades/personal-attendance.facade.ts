@@ -115,6 +115,14 @@ export class PersonalAttendanceFacade {
     await this.loadMonth();
   }
 
+  async open(employeeId: number): Promise<void> {
+    if (employeeId === this.employeeId && this.days().length) {
+      await this.loadMonth();
+      return;
+    }
+    await this.initialize(employeeId);
+  }
+
   reset(): void {
     this.employeeId = 0;
     this.selectedMonth.set(this.currentMonthValue());

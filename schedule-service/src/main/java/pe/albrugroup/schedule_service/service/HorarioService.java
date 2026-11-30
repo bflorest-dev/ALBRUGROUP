@@ -303,10 +303,9 @@ public class HorarioService implements IHorario {
         if (ajusteJornadaRepository.existsByHorarioId(idHorario)) {
             throw new ConflictException("No se puede eliminar un horario que tiene ajustes de jornada asociados", idHorario);
         }
-        if (excepcionHorarioRepository.existsByHorarioId(idHorario)) {
-            throw new ConflictException("No se puede eliminar un horario que tiene excepciones asociadas", idHorario);
-        }
 
+        // Las excepciones son dependencias propias del horario y se eliminan junto con él
+        // mediante cascade + orphanRemoval. No deben impedir borrar una versión histórica.
         horarioRepository.delete(horario);
         attendanceRealtimeNotifier.publishAfterCommit(
                 "HORARIO_AFECTADO",

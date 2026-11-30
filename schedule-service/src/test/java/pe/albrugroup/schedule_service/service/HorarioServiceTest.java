@@ -8,11 +8,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pe.albrugroup.schedule_service.configuration.CurrentUser;
 import pe.albrugroup.schedule_service.configuration.OperationalDateTime;
+import pe.albrugroup.schedule_service.entity.ExcepcionHorario;
 import pe.albrugroup.schedule_service.entity.Horario;
 import pe.albrugroup.schedule_service.entity.HorarioDetalle;
 import pe.albrugroup.schedule_service.entity.PoliticaModalidad;
 import pe.albrugroup.schedule_service.entity.enums.Dia;
 import pe.albrugroup.schedule_service.entity.enums.ModalidadContrato;
+import pe.albrugroup.schedule_service.entity.enums.TipoExcepcionHorario;
 import pe.albrugroup.schedule_service.entity.request.horario.BloqueHorarioRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.CorregirHorarioRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.ReemplazarHorarioRequest;
@@ -269,7 +271,7 @@ class HorarioServiceTest {
     }
 
     @Test
-    void eliminaUnaVersionAnteriorSinDependencias() {
+    void eliminaUnaVersionAnteriorAunqueTengaExcepciones() {
         Horario anterior = Horario.builder()
                 .id(2L)
                 .idEmpleado(10L)
@@ -277,16 +279,22 @@ class HorarioServiceTest {
                 .fechaInicio(OperationalDateTime.today().minusDays(30))
                 .fechaFin(OperationalDateTime.today().minusDays(11))
                 .build();
+        anterior.setExcepciones(List.of(ExcepcionHorario.builder()
+                .horario(anterior)
+                .fecha(OperationalDateTime.today().minusDays(20))
+                .tipo(TipoExcepcionHorario.DIA_LIBRE)
+                .motivo("Prueba")
+                .build()));
         when(horarioRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(anterior));
         when(horarioRepository.findHorarioVigente(10L, OperationalDateTime.today())).thenReturn(Optional.of(horarioActual()));
         when(horarioRepository.countByIdEmpleado(10L)).thenReturn(2L);
         when(asistenciaRepository.existsByIdHorario(2L)).thenReturn(false);
         when(ajusteJornadaRepository.existsByHorarioId(2L)).thenReturn(false);
-        when(excepcionHorarioRepository.existsByHorarioId(2L)).thenReturn(false);
 
         service.eliminarHorario(2L);
 
         verify(horarioRepository).delete(anterior);
+        verify(excepcionHorarioRepository, never()).existsByHorarioId(2L);
     }
 
     @Test

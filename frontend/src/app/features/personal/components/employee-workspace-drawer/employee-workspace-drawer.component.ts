@@ -899,6 +899,7 @@ export class EmployeeWorkspaceDrawerComponent {
     if (!saved) return;
     this.subview.set('none');
     this.actionSuccess.set(this.scheduleFacade.success());
+    await this.refreshAttendanceAfterScheduleMutation();
     this.employeeChanged.emit();
   }
 
@@ -926,6 +927,7 @@ export class EmployeeWorkspaceDrawerComponent {
     }
     this.schedulePendingDeletion.set(null);
     this.actionSuccess.set(this.scheduleFacade.success());
+    await this.refreshAttendanceAfterScheduleMutation();
     this.employeeChanged.emit();
   }
 
@@ -934,6 +936,7 @@ export class EmployeeWorkspaceDrawerComponent {
     if (!saved) return;
     this.subview.set('none');
     this.actionSuccess.set(this.scheduleFacade.success());
+    await this.refreshAttendanceAfterScheduleMutation();
     this.employeeChanged.emit();
   }
 
@@ -946,7 +949,12 @@ export class EmployeeWorkspaceDrawerComponent {
     if (!applied) return;
     this.subview.set('none');
     this.actionSuccess.set(this.scheduleFacade.success());
+    await this.refreshAttendanceAfterScheduleMutation();
     this.employeeChanged.emit();
+  }
+
+  private async refreshAttendanceAfterScheduleMutation(): Promise<void> {
+    await this.attendanceFacade.refresh();
   }
 
   protected canCorrimientoCompensable(): boolean {

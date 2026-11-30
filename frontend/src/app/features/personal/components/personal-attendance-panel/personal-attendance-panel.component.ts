@@ -76,7 +76,7 @@ export class PersonalAttendancePanelComponent {
       const employeeId = this.employeeId();
       this.attendance.canDisplayOperationalData();
       untracked(() => {
-        if (employeeId) this.attendance.initialize(employeeId);
+        if (employeeId) this.attendance.open(employeeId);
         else this.attendance.reset();
       });
     });
