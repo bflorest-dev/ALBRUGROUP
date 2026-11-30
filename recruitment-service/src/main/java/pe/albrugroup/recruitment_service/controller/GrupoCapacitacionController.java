@@ -15,6 +15,7 @@ import pe.albrugroup.recruitment_service.entity.request.ActualizarDetalleGrupoCa
 import pe.albrugroup.recruitment_service.entity.request.ActualizarResultadoCapacitacionRequest;
 import pe.albrugroup.recruitment_service.entity.request.AgregarPostulacionGrupoCapacitacionRequest;
 import pe.albrugroup.recruitment_service.entity.request.AsignarPostulacionesGrupoCapacitacionRequest;
+import pe.albrugroup.recruitment_service.entity.request.RegistrarAsistenciasCapacitacionRequest;
 import pe.albrugroup.recruitment_service.entity.request.GrupoCapacitacionRequest;
 import pe.albrugroup.recruitment_service.entity.request.ReprogramarGrupoCapacitacionRequest;
 import pe.albrugroup.recruitment_service.entity.request.TrasladarPostulacionesGrupoCapacitacionRequest;
@@ -23,6 +24,7 @@ import pe.albrugroup.recruitment_service.entity.request.PageRequest;
 import java.time.LocalDate;
 import pe.albrugroup.recruitment_service.entity.response.GrupoCapacitacionDetalleResponse;
 import pe.albrugroup.recruitment_service.entity.response.GrupoCapacitacionResponse;
+import pe.albrugroup.recruitment_service.entity.response.AsistenciaCapacitacionResponse;
 import pe.albrugroup.recruitment_service.entity.response.PageResponse;
 import pe.albrugroup.recruitment_service.service.GrupoCapacitacionService;
 
@@ -152,6 +154,27 @@ public class GrupoCapacitacionController {
                 grupoCapacitacionService.actualizarResultadoCapacitacion(
                         idGrupoCapacitacion, idPostulacion, request, negocio
                 )
+        );
+    }
+
+    @GetMapping("/{idGrupoCapacitacion}/asistencias")
+    @PreAuthorize("hasAuthority('UPDATE_ASISTENCIAS_CAPACITACION')")
+    public ResponseEntity<java.util.List<AsistenciaCapacitacionResponse>> listarAsistencias(
+            @PathVariable @Positive Long idGrupoCapacitacion,
+            @RequestParam Negocio negocio
+    ) {
+        return ResponseEntity.ok(grupoCapacitacionService.listarAsistencias(idGrupoCapacitacion, negocio));
+    }
+
+    @PutMapping("/{idGrupoCapacitacion}/asistencias")
+    @PreAuthorize("hasAuthority('UPDATE_ASISTENCIAS_CAPACITACION')")
+    public ResponseEntity<java.util.List<AsistenciaCapacitacionResponse>> registrarAsistencias(
+            @PathVariable @Positive Long idGrupoCapacitacion,
+            @Valid @RequestBody RegistrarAsistenciasCapacitacionRequest request,
+            @RequestParam Negocio negocio
+    ) {
+        return ResponseEntity.ok(
+                grupoCapacitacionService.registrarAsistencias(idGrupoCapacitacion, request, negocio)
         );
     }
 }

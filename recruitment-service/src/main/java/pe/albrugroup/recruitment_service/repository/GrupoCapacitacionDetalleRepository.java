@@ -22,6 +22,17 @@ public interface GrupoCapacitacionDetalleRepository extends JpaRepository<GrupoC
             select gcd
             from GrupoCapacitacionDetalle gcd
             join fetch gcd.postulacion p
+            where gcd.grupoCapacitacion.id = :idGrupo
+              and gcd.postulacion.id = :idPostulacion
+            """)
+    Optional<GrupoCapacitacionDetalle> findWithPostulacionByGrupoIdAndPostulacionId(
+            Long idGrupo, Long idPostulacion
+    );
+
+    @Query("""
+            select gcd
+            from GrupoCapacitacionDetalle gcd
+            join fetch gcd.postulacion p
             join fetch p.postulante
             join fetch p.ofertaLaboral
             where p.etapa = pe.albrugroup.recruitment_service.entity.enums.Etapa.CONTRATACION

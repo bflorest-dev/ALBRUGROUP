@@ -19,4 +19,5 @@ public class HorarioDetalleResponse {
     private LocalTime inicioAlmuerzo;
     private LocalTime finAlmuerzo;
     private Boolean laborable;
+    private Boolean descansoPrincipal;
 }

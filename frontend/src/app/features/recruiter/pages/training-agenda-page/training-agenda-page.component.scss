@@ -190,6 +190,8 @@
 
 .mrows { display: flex; flex-direction: column; gap: 6px; }
 .mrow { align-items: center; border: 1px solid var(--recruitment-line); border-radius: .6rem; display: flex; gap: .5rem; padding: .4rem .5rem; }
+.mrow--training { align-items: stretch; flex-direction: column; gap: .7rem; padding: .75rem; }
+.mrow__person { align-items: center; display: flex; gap: .5rem; min-width: 0; }
 .av { align-items: center; background: #eef5f3; border: 1px solid #c7ddd8; border-radius: 50%; color: var(--recruitment-teal-dark); display: inline-flex; flex: 0 0 auto; font-size: .6rem; font-weight: 800; height: 1.9rem; justify-content: center; width: 1.9rem; }
 .mrow__id { flex: 1; min-width: 0; }
 .mrow__id strong { display: block; font-size: .74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -213,6 +215,36 @@
 .prow { align-items: center; border: 1px dashed var(--recruitment-line); border-radius: .6rem; cursor: pointer; display: flex; gap: .5rem; padding: .35rem .5rem; }
 .prow input { accent-color: var(--recruitment-teal); height: 1rem; width: 1rem; }
 .empty-note { color: var(--recruitment-muted); font-size: .72rem; font-style: italic; margin: 0; }
+
+.training-workflow { border-top: 1px solid var(--recruitment-line); display: grid; gap: .65rem; padding-top: .65rem; }
+.attendance-fieldset, .verdict-fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
+.attendance-fieldset legend, .verdict-fieldset legend { color: var(--recruitment-muted); font-size: .62rem; font-weight: 800; margin-bottom: .35rem; }
+.attendance-days { display: grid; gap: .4rem; grid-template-columns: repeat(auto-fit, minmax(7.1rem, 1fr)); }
+.attendance-day { align-items: center; background: var(--recruitment-canvas); border: 1px solid var(--recruitment-line); border-radius: .45rem; display: flex; gap: .35rem; justify-content: space-between; padding: .28rem .35rem .28rem .45rem; }
+.attendance-day > span { color: var(--recruitment-ink); font-size: .62rem; font-weight: 700; }
+.segmented { display: inline-flex; }
+.segmented button { background: #fff; border: 1px solid #c9dad6; color: var(--recruitment-muted); cursor: pointer; font: inherit; font-size: .62rem; font-weight: 700; min-height: 1.8rem; padding: .25rem .55rem; }
+.segmented button:first-child { border-radius: .45rem 0 0 .45rem; }
+.segmented button:last-child { border-left: 0; border-radius: 0 .45rem .45rem 0; }
+.segmented button.active { background: var(--recruitment-teal); border-color: var(--recruitment-teal); color: #fff; }
+.segmented button.danger.active { background: var(--anulado); border-color: var(--anulado); }
+.segmented button:disabled { cursor: not-allowed; opacity: .45; }
+.segmented--tiny button { min-height: 1.45rem; padding: .14rem .4rem; }
+.training-attendance-save { align-items: end; display: flex; gap: .5rem; justify-content: space-between; }
+.inline-field { display: grid; flex: 1; gap: .2rem; }
+.inline-field span { color: var(--recruitment-muted); font-size: .58rem; font-weight: 700; }
+.inline-field input, .verdict-fieldset select, .verdict-fieldset > input { background: #fff; border: 1px solid #c9dad6; border-radius: .45rem; color: var(--recruitment-ink); font: inherit; font-size: .66rem; min-height: 1.8rem; padding: .25rem .5rem; }
+.verdict-fieldset { border-top: 1px solid var(--recruitment-line); display: grid; gap: .45rem; padding-top: .6rem; }
+.verdict-fieldset select { max-width: 100%; }
+.verdict-fieldset .mini { justify-self: end; }
+.final-state { align-items: center; background: var(--abierto-soft); border: 1px solid #bfe0d9; border-radius: .45rem; color: var(--recruitment-teal-dark); display: flex; font-size: .68rem; gap: .4rem; padding: .45rem .55rem; }
+.final-state--danger { background: var(--anulado-soft); border-color: #f3c6cf; color: var(--anulado); }
+.final-state--muted { background: #f6f7f7; border-color: var(--recruitment-line); color: var(--recruitment-muted); }
+.training-note, .row-error, .row-success { font-size: .62rem; margin: 0; }
+.training-note { color: var(--recruitment-muted); }
+.row-error { background: var(--anulado-soft); border: 1px solid #f3c6cf; border-radius: .4rem; color: var(--anulado); padding: .4rem .5rem; }
+.row-success { color: var(--recruitment-teal-dark); }
+.training-baja { justify-self: start; }
 
 .dr__foot { background: #fff; border-top: 1px solid var(--recruitment-line); display: flex; gap: .5rem; justify-content: flex-end; padding: 12px 16px; }
 

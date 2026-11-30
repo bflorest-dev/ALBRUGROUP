@@ -20,6 +20,7 @@ export interface HorarioResponse {
     inicioAlmuerzo: string;
     finAlmuerzo: string;
     laborable: boolean;
+    descansoPrincipal: boolean;
   }>;
   excepciones: ExcepcionHorarioResponse[];
 }

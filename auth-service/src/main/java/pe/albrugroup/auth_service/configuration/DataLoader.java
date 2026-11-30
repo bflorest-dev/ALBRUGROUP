@@ -84,6 +84,7 @@ public class DataLoader {
         savePermiso("ASSIGN_GRUPOS_CAPACITACION", "Puede asignar postulaciones a grupos de capacitacion", "GRUPO_CAPACITACION", "ASSIGN");
         savePermiso("UPDATE_GRUPOS_CAPACITACION", "Puede actualizar detalles de grupos de capacitacion", "GRUPO_CAPACITACION", "UPDATE");
         savePermiso("UPDATE_RESULTADOS_CAPACITACION", "Puede registrar resultados de participantes durante la capacitacion", "GRUPO_CAPACITACION", "UPDATE_RESULT");
+        savePermiso("UPDATE_ASISTENCIAS_CAPACITACION", "Puede registrar asistencia diaria de postulantes en capacitacion", "GRUPO_CAPACITACION", "UPDATE_ATTENDANCE");
 
         // RECRUITMENT-SERVICE - EVENTOS
         savePermiso("READ_EVENTOS_RECRUITMENT", "Puede ver el historico de eventos de recruitment", "EVENTO_RECRUITMENT", "READ");
@@ -396,7 +397,6 @@ public class DataLoader {
                 getPermiso("READ_GRUPOS_CAPACITACION"),
                 getPermiso("READ_EVENTOS_RECRUITMENT"),
                 getPermiso("READ_HISTORIAL_POSTULANTES"),
-                getPermiso("TYPIFY_POSTULACIONES"),
 
                 getPermiso("READ_EMPLEADOS"),
                 getPermiso("READ_PERSONAL_RECRUITMENT"),
@@ -406,6 +406,7 @@ public class DataLoader {
 
                 getPermiso("READ_TIPIFICACIONES_CAPACITACION"),
                 getPermiso("UPDATE_RESULTADOS_CAPACITACION"),
+                getPermiso("UPDATE_ASISTENCIAS_CAPACITACION"),
                 getPermiso("CLOSE_POSTULACIONES"),
                 getPermiso("READ_ASISTENCIAS_SELF"),
                 getPermiso("UPDATE_ASISTENCIAS")

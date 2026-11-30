@@ -459,6 +459,25 @@
     }
   }
 
+  &__rest--choice {
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  &__rest--principal {
+    color: var(--schedule-accent, #b5680e);
+    font-weight: 600;
+    background: repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 6px,
+      color-mix(in srgb, var(--schedule-accent, #b5680e) 28%, transparent) 6px,
+      color-mix(in srgb, var(--schedule-accent, #b5680e) 28%, transparent) 12px
+    );
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--schedule-accent, #b5680e) 45%, transparent);
+  }
+
   &__segment:focus-visible,
   &__lunch:focus-visible,
   &__rest:focus-visible {

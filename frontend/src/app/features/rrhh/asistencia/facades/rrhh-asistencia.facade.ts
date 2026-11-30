@@ -1203,12 +1203,14 @@ export class RrhhAsistenciaFacade {
     const raw = this.horarioForm.getRawValue();
     const requiereAlmuerzo = this.requiresLunchBreak(this.currentScheduleModalidad());
     for (const row of this.horarioForm.controls.detalles.controls) {
+      const esDescanso = row.controls.dia.getRawValue() === raw.diaDescanso;
       row.patchValue({
         horaEntrada: raw.horaEntrada,
         horaSalida: raw.horaSalida,
         inicioAlmuerzo: requiereAlmuerzo ? raw.inicioAlmuerzo : '',
         finAlmuerzo: requiereAlmuerzo ? raw.finAlmuerzo : '',
-        laborable: row.controls.dia.getRawValue() === raw.diaDescanso ? 'false' : 'true'
+        laborable: esDescanso ? 'false' : 'true',
+        descansoPrincipal: esDescanso ? 'true' : 'false'
       });
     }
   }
@@ -1236,7 +1238,8 @@ export class RrhhAsistenciaFacade {
         // Almuerzo POR DÍA (desacoplado de la modalidad): lleva las horas solo si el día las tiene.
         inicioAlmuerzo: detalle.inicioAlmuerzo || null,
         finAlmuerzo: detalle.finAlmuerzo || null,
-        laborable: detalle.laborable === 'true'
+        laborable: detalle.laborable === 'true',
+        descansoPrincipal: detalle.laborable !== 'true' && detalle.descansoPrincipal === 'true'
       }))
     };
   }
@@ -1298,7 +1301,8 @@ export class RrhhAsistenciaFacade {
           // Vacío si el día no tiene almuerzo (nullable por día): así el toggle carga apagado.
           inicioAlmuerzo: d?.inicioAlmuerzo ?? '',
           finAlmuerzo: d?.finAlmuerzo ?? '',
-          laborable: d?.laborable === false ? 'false' : 'true'
+          laborable: d?.laborable === false ? 'false' : 'true',
+          descansoPrincipal: !d?.laborable && d?.descansoPrincipal ? 'true' : 'false'
         };
       })
     });
@@ -1313,7 +1317,8 @@ export class RrhhAsistenciaFacade {
         horaSalida: ['18:00', [Validators.required]],
         inicioAlmuerzo: ['13:00'],
         finAlmuerzo: ['14:00'],
-        laborable: [dia === 'DOMINGO' ? 'false' : 'true', [Validators.required]]
+        laborable: [dia === 'DOMINGO' ? 'false' : 'true', [Validators.required]],
+        descansoPrincipal: [dia === 'DOMINGO' ? 'true' : 'false']
       })
     );
   }

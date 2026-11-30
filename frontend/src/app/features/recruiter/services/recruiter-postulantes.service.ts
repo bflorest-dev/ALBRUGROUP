@@ -177,6 +177,13 @@ export class RecruiterPostulantesService {
     );
   }
 
+  obtenerCatalogoCapacitacion(): Observable<CatalogoTipificacionResponse> {
+    return this.http.get<CatalogoTipificacionResponse>(
+      `${this.recruitmentUrl}/tipificaciones/CAPACITACION/catalogo`,
+      { params: new HttpParams().set('puestoObjetivo', 'ASESOR_VENTAS') }
+    );
+  }
+
   listarGruposCapacitacionAbiertos(negocio: RecruitmentNegocio): Observable<PageResponse<GrupoCapacitacionResponse>> {
     const params = new HttpParams()
       .set('estado', 'ABIERTO')

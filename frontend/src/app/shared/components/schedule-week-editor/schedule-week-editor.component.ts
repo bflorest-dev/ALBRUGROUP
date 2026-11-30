@@ -26,6 +26,7 @@ interface RawDay {
   date: string | null;
   esHoy: boolean;
   laborable: boolean;
+  descansoPrincipal: boolean;
   e: string;
   s: string;
   li: string;
@@ -239,6 +240,17 @@ export class ScheduleWeekEditorComponent implements OnChanges {
     return i === null ? 'Editando: todos los días' : `Editando: ${DAY_LABELS[this.rows()[i]?.dia] ?? ''}`;
   });
 
+  /** Cantidad de descansos del horario base en edición. */
+  protected readonly restCount = computed(() => this.rows().filter((r) => !r.laborable).length);
+
+  /**
+   * El usuario puede elegir el descanso principal solo al editar el horario base y cuando hay más de un
+   * descanso. Con un único descanso es principal por definición (el backend lo marca solo).
+   */
+  protected readonly canChoosePrincipal = computed(() =>
+    !this.readOnly && !this.singleDayMode && !this.jornadaPeriodo && this.restCount() >= 2
+  );
+
   ngOnChanges(changes: SimpleChanges): void {
     if (this.singleDayMode) {
       const day = this.singleDay;
@@ -266,6 +278,7 @@ export class ScheduleWeekEditorComponent implements OnChanges {
         this.refresh();
       });
     }
+    if (!this.readOnly && !this.singleDayMode) this.normalizeDescansoPrincipal();
     this.refresh();
     this.selected.set(null);
     this.resetBufferToPattern();
@@ -318,6 +331,7 @@ export class ScheduleWeekEditorComponent implements OnChanges {
     const rows = this.detalles().controls.map((ctrl, index) => {
       const dia = String(ctrl.get('dia')?.value ?? '');
       const laborable = ctrl.get('laborable')?.value === 'true';
+      const descansoPrincipal = !laborable && ctrl.get('descansoPrincipal')?.value === 'true';
       const e = hhmm5(String(ctrl.get('horaEntrada')?.value ?? ''));
       const s = hhmm5(String(ctrl.get('horaSalida')?.value ?? ''));
       const li = hhmm5(String(ctrl.get('inicioAlmuerzo')?.value ?? ''));
@@ -329,6 +343,7 @@ export class ScheduleWeekEditorComponent implements OnChanges {
         date: null,
         esHoy: dia === dayOfWeek(todayIso()),
         laborable,
+        descansoPrincipal,
         e,
         s,
         li,
@@ -437,6 +452,7 @@ export class ScheduleWeekEditorComponent implements OnChanges {
         date: day.fecha,
         esHoy: day.esHoy,
         laborable: Boolean(base?.laborable),
+        descansoPrincipal: false,
         e: baseStart ?? '',
         s: baseEnd ?? '',
         li: lunchStart ?? '',
@@ -510,6 +526,7 @@ export class ScheduleWeekEditorComponent implements OnChanges {
       date: day.fecha,
       esHoy: day.esHoy,
       laborable: day.jornadaEfectiva.laborable,
+      descansoPrincipal: false,
       e: baseStart ?? '',
       s: baseEnd ?? '',
       li: lunchStart ?? '',
@@ -667,6 +684,34 @@ export class ScheduleWeekEditorComponent implements OnChanges {
     this.error.set(null);
     this.bLab.set(checked);
     this.detalles().at(i).get('laborable')?.setValue(checked ? 'true' : 'false');
+    this.normalizeDescansoPrincipal();
+    this.refresh();
+  }
+
+  /** Marca el descanso del día `index` como principal y vuelve secundarios a los demás descansos. */
+  protected setDescansoPrincipal(index: number): void {
+    const target = this.detalles().at(index);
+    if (!target || target.get('laborable')?.value === 'true') return;
+    this.detalles().controls.forEach((ctrl, i) => {
+      ctrl.get('descansoPrincipal')?.setValue(i === index ? 'true' : 'false', { emitEvent: false });
+    });
+    this.refresh();
+  }
+
+  /**
+   * Garantiza exactamente un descanso principal entre los descansos (o ninguno si no hay descansos) y
+   * limpia la marca en cualquier día laborable. Escribe sin emitir para no re-disparar el refresh.
+   */
+  private normalizeDescansoPrincipal(): void {
+    const controls = this.detalles().controls;
+    const rests = controls.filter((ctrl) => ctrl.get('laborable')?.value !== 'true');
+    const principal = rests.find((ctrl) => ctrl.get('descansoPrincipal')?.value === 'true') ?? rests[0] ?? null;
+    controls.forEach((ctrl) => {
+      const field = ctrl.get('descansoPrincipal');
+      if (!field) return;
+      const shouldBe = ctrl === principal ? 'true' : 'false';
+      if (field.value !== shouldBe) field.setValue(shouldBe, { emitEvent: false });
+    });
   }
 
   private commitIfDay(): void {

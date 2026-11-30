@@ -15,6 +15,9 @@ import { Observable } from 'rxjs';
 import { RecruitmentRealtimeService } from '../../../../core/services/recruitment-realtime.service';
 import { GrupoCapacitacionResponse } from '../../../../shared/models/recruitment/grupo-capacitacion-response';
 import { PostulacionResponse } from '../../../../shared/models/recruitment/postulacion-response';
+import { AsistenciaCapacitacionResponse, EstadoAsistenciaCapacitacion } from '../../../../shared/models/recruitment/asistencia-capacitacion-response';
+import { CatalogoTipificacionResponse } from '../../../../shared/models/recruitment/catalogo-tipificacion-response';
+import { RegistrarAsistenciasCapacitacionRequest } from '../../../../shared/models/recruitment/asistencia-capacitacion-request';
 import { TrainingGroupFormPanelComponent } from '../../components/training-group-form-panel/training-group-form-panel.component';
 import { RecruiterTrainingGroupsFacade } from '../../facades/recruiter-training-groups.facade';
 import { RecruiterPostulantesService } from '../../services/recruiter-postulantes.service';
@@ -50,6 +53,12 @@ interface MonthView {
   cells: DayCell[];
 }
 
+interface AttendanceDay {
+  dateStr: string;
+  label: string;
+  future: boolean;
+}
+
 const MESES = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
@@ -76,7 +85,7 @@ export class TrainingAgendaPageComponent implements OnInit {
   /** true para el Reclutador (gestiona); false para el Capacitador (solo visualiza). */
   protected readonly canManage = this.route.snapshot.data['canManage'] !== false;
 
-  private readonly todayIso = this.iso(new Date());
+  protected readonly todayIso = this.iso(new Date());
 
   protected readonly view = signal(this.firstOfMonth(new Date()));
   protected readonly agenda = signal<GrupoCapacitacionResponse[]>([]);
@@ -97,12 +106,23 @@ export class TrainingAgendaPageComponent implements OnInit {
   protected readonly resultBusy = signal<number | null>(null);
   protected readonly resultMessage = signal('');
   protected readonly resultError = signal('');
+  protected readonly resultErrorByDetail = signal<Record<number, string>>({});
+  protected readonly resultMessageByDetail = signal<Record<number, string>>({});
+  protected readonly resultMotivoDraft = signal<Record<number, string>>({});
+  protected readonly resultObservacionDraft = signal<Record<number, string>>({});
+  protected readonly attendanceByPostulacion = signal<Record<number, AsistenciaCapacitacionResponse[]>>({});
+  protected readonly attendanceDraft = signal<Record<string, EstadoAsistenciaCapacitacion>>({});
+  protected readonly attendanceComment = signal<Record<number, string>>({});
+  protected readonly attendanceBusy = signal<number | null>(null);
+  protected readonly attendanceErrorByDetail = signal<Record<number, string>>({});
+  protected readonly attendanceMessageByDetail = signal<Record<number, string>>({});
+  protected readonly capacitacionCatalog = signal<CatalogoTipificacionResponse | null>(null);
   protected readonly bajaPostulacion = signal<PostulacionResponse | null>(null);
   protected readonly bajaContext = signal('');
   protected readonly bajaRelated = signal('');
   protected readonly bajaBusy = signal(false);
   protected readonly bajaError = signal('');
-  protected readonly resultOptions = ['ASIGNADO', 'EN_CAPACITACION', 'APROBADO', 'DESAPROBADO'];
+  protected readonly resultOptions = ['APROBADO', 'DESAPROBADO'];
 
   protected readonly dragGroupId = signal<number | null>(null);
   protected readonly dragOverDate = signal<string | null>(null);
@@ -155,6 +175,9 @@ export class TrainingAgendaPageComponent implements OnInit {
   ngOnInit(): void {
     this.initialized = true;
     this.loadAgenda();
+    if (!this.canManage) {
+      this.loadCapacitacionCatalog();
+    }
     this.realtime.watchTopic('/topic/grupos-capacitacion')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.refresh());
@@ -198,6 +221,15 @@ export class TrainingAgendaPageComponent implements OnInit {
       .subscribe({
         next: (page) => this.pool.set(page.content),
         error: () => this.pool.set([])
+      });
+  }
+
+  private loadCapacitacionCatalog(): void {
+    this.postulantesApi.obtenerCatalogoCapacitacion()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: catalogo => this.capacitacionCatalog.set(catalogo),
+        error: () => this.capacitacionCatalog.set(null)
       });
   }
 
@@ -285,6 +317,11 @@ export class TrainingAgendaPageComponent implements OnInit {
     this.cancelMove();
     this.opMsg.set('');
     this.opError.set('');
+    this.attendanceByPostulacion.set({});
+    this.attendanceDraft.set({});
+    this.attendanceErrorByDetail.set({});
+    this.attendanceMessageByDetail.set({});
+    this.resultErrorByDetail.set({});
     this.loadSelectedGroupDetail(chip.id);
     if (this.canManage) this.loadPool();
   }
@@ -294,6 +331,8 @@ export class TrainingAgendaPageComponent implements OnInit {
     this.selectedGroupDetail.set(null);
     this.selectedGroupDetailLoading.set(false);
     this.cancelMove();
+    this.attendanceByPostulacion.set({});
+    this.attendanceDraft.set({});
   }
 
   private refreshSelectedGroupDetail(): void {
@@ -310,6 +349,7 @@ export class TrainingAgendaPageComponent implements OnInit {
           if (this.selectedGroupId() === groupId) {
             this.selectedGroupDetail.set(grupo);
             this.selectedGroupDetailLoading.set(false);
+            if (!this.canManage) this.loadAttendance(groupId);
           }
         },
         error: () => {
@@ -319,6 +359,21 @@ export class TrainingAgendaPageComponent implements OnInit {
             this.opError.set('No fue posible cargar el detalle del grupo.');
           }
         }
+      });
+  }
+
+  private loadAttendance(groupId: number): void {
+    this.groupsApi.listarAsistencias(groupId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: registros => {
+          const agrupadas: Record<number, AsistenciaCapacitacionResponse[]> = {};
+          for (const registro of registros) {
+            (agrupadas[registro.idPostulacion] ??= []).push(registro);
+          }
+          this.attendanceByPostulacion.set(agrupadas);
+        },
+        error: () => this.opError.set('No fue posible cargar la asistencia del grupo.')
       });
   }
 
@@ -424,34 +479,211 @@ export class TrainingAgendaPageComponent implements OnInit {
   }
 
   protected resultValue(detalle: { id: number; estadoCapacitacion: string }): string {
-    return this.resultDraft()[detalle.id] ?? detalle.estadoCapacitacion;
+    return this.resultDraft()[detalle.id] ?? '';
   }
 
   protected setResultValue(idDetalle: number, value: string): void {
     this.resultDraft.update(current => ({ ...current, [idDetalle]: value }));
     this.resultMessage.set('');
     this.resultError.set('');
+    this.resultErrorByDetail.update(current => ({ ...current, [idDetalle]: '' }));
   }
 
-  protected saveTrainingResult(grupo: GrupoCapacitacionResponse, detalle: { id: number; postulacion: { id: number; }; estadoCapacitacion: string }): void {
-    if (this.canManage || grupo.estado !== 'EN_CURSO' || this.resultBusy() !== null) return;
+  protected resultMotivoValue(idDetalle: number): string {
+    return this.resultMotivoDraft()[idDetalle] ?? '';
+  }
+
+  protected resultObservacionValue(idDetalle: number): string {
+    return this.resultObservacionDraft()[idDetalle] ?? '';
+  }
+
+  protected setResultMotivo(idDetalle: number, value: string): void {
+    this.resultMotivoDraft.update(current => ({ ...current, [idDetalle]: value }));
+    this.resultErrorByDetail.update(current => ({ ...current, [idDetalle]: '' }));
+  }
+
+  protected setResultObservacion(idDetalle: number, value: string): void {
+    this.resultObservacionDraft.update(current => ({ ...current, [idDetalle]: value }));
+  }
+
+  protected resultMotivos(): { codigo: string; descripcion: string }[] {
+    const tipificacion = this.capacitacionCatalog()?.tipificaciones.find(item => item.codigo === 'DESAPROBADO');
+    return tipificacion?.subtipificaciones.map(item => ({ codigo: item.codigo, descripcion: item.descripcion })) ?? [];
+  }
+
+  protected saveTrainingResult(
+    grupo: GrupoCapacitacionResponse,
+    detalle: { id: number; postulacion: { id: number; }; estadoCapacitacion: string }
+  ): void {
+    if (this.canManage || !this.canShowResult(grupo, detalle) || this.resultBusy() !== null) return;
+    const resultado = this.resultValue(detalle);
+    const motivo = this.resultMotivoValue(detalle.id) || null;
+    if (!resultado || (resultado === 'DESAPROBADO' && !motivo)) {
+      this.resultErrorByDetail.update(current => ({
+        ...current,
+        [detalle.id]: resultado === 'DESAPROBADO'
+          ? 'Selecciona el motivo de desaprobación.'
+          : 'Selecciona un veredicto final.'
+      }));
+      return;
+    }
     this.resultBusy.set(detalle.id);
     this.resultMessage.set('');
     this.resultError.set('');
     this.groupsApi.actualizarResultadoCapacitacion(grupo.id, detalle.postulacion.id, {
-      estadoCapacitacion: this.resultValue(detalle),
-      fechaResultado: this.iso(new Date())
+      estadoCapacitacion: resultado,
+      motivo,
+      observacion: this.resultObservacionValue(detalle.id) || null
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.resultBusy.set(null);
-        this.resultMessage.set('Resultado guardado.');
+        this.resultMessageByDetail.update(current => ({ ...current, [detalle.id]: 'Veredicto guardado.' }));
+        this.loadSelectedGroupDetail(grupo.id);
         this.loadAgenda();
       },
-      error: () => {
+      error: error => {
         this.resultBusy.set(null);
-        this.resultError.set('No se pudo guardar el resultado del participante.');
+        this.resultErrorByDetail.update(current => ({
+          ...current,
+          [detalle.id]: error?.error?.message || 'No se pudo guardar el veredicto del participante.'
+        }));
       }
     });
+  }
+
+  protected attendanceDays(grupo: GrupoCapacitacionResponse, detalle: { fechaAsignacion: string | null }): AttendanceDay[] {
+    if (!grupo.fechaInicio || !grupo.fechaFin) return [];
+    const start = detalle.fechaAsignacion && detalle.fechaAsignacion > grupo.fechaInicio
+      ? detalle.fechaAsignacion
+      : grupo.fechaInicio;
+    const days: AttendanceDay[] = [];
+    for (let date = start; date <= grupo.fechaFin; date = this.addDays(date, 1)) {
+      if (!this.isTrainingDay(date)) continue;
+      const [, month, day] = date.split('-').map(Number);
+      days.push({
+        dateStr: date,
+        label: `${day} ${MESES[month - 1].slice(0, 3)}`,
+        future: date > this.todayIso
+      });
+    }
+    return days;
+  }
+
+  protected attendanceState(idPostulacion: number, date: string): EstadoAsistenciaCapacitacion | null {
+    const key = this.attendanceKey(idPostulacion, date);
+    return this.attendanceDraft()[key]
+      ?? this.attendanceByPostulacion()[idPostulacion]?.find(item => item.fecha === date)?.estado
+      ?? null;
+  }
+
+  protected setAttendance(idPostulacion: number, date: string, state: EstadoAsistenciaCapacitacion): void {
+    this.attendanceDraft.update(current => ({ ...current, [this.attendanceKey(idPostulacion, date)]: state }));
+    this.attendanceErrorByDetail.update(current => ({ ...current, [idPostulacion]: '' }));
+  }
+
+  protected attendanceCommentValue(idPostulacion: number): string {
+    return this.attendanceComment()[idPostulacion] ?? '';
+  }
+
+  protected setAttendanceComment(idPostulacion: number, value: string): void {
+    this.attendanceComment.update(current => ({ ...current, [idPostulacion]: value }));
+  }
+
+  protected saveAttendance(
+    grupo: GrupoCapacitacionResponse,
+    detalle: { id: number; postulacion: { id: number }; fechaAsignacion: string | null; estadoCapacitacion: string }
+  ): void {
+    if (this.canManage || this.attendanceBusy() !== null || !this.canEditAttendance(grupo, detalle)) return;
+    const registros = this.attendanceDays(grupo, detalle)
+      .flatMap(day => {
+        const estado = this.attendanceState(detalle.postulacion.id, day.dateStr);
+        const draft = this.attendanceDraft()[this.attendanceKey(detalle.postulacion.id, day.dateStr)];
+        return draft && !day.future && estado ? [{
+          idPostulacion: detalle.postulacion.id,
+          fecha: day.dateStr,
+          estado,
+          observacion: this.attendanceCommentValue(detalle.postulacion.id) || null
+        }] : [];
+      })
+      ;
+    if (!registros.length) {
+      this.attendanceErrorByDetail.update(current => ({ ...current, [detalle.id]: 'Selecciona al menos un día para guardar.' }));
+      return;
+    }
+    this.attendanceBusy.set(detalle.id);
+    this.attendanceErrorByDetail.update(current => ({ ...current, [detalle.id]: '' }));
+    this.groupsApi.registrarAsistencias(grupo.id, { registros })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.attendanceBusy.set(null);
+          this.attendanceMessageByDetail.update(current => ({ ...current, [detalle.id]: 'Asistencia guardada.' }));
+          this.loadAttendance(grupo.id);
+          this.clearAttendanceDraft(detalle.postulacion.id);
+        },
+        error: error => {
+          this.attendanceBusy.set(null);
+          this.attendanceErrorByDetail.update(current => ({
+            ...current,
+            [detalle.id]: error?.error?.message || 'No se pudo guardar la asistencia.'
+          }));
+        }
+      });
+  }
+
+  protected canEditAttendance(grupo: GrupoCapacitacionResponse, detalle: { estadoCapacitacion: string }): boolean {
+    return (grupo.estado === 'EN_CURSO' || grupo.estado === 'CERRADO')
+      && detalle.estadoCapacitacion !== 'RETIRADO'
+      && detalle.estadoCapacitacion !== 'APROBADO'
+      && detalle.estadoCapacitacion !== 'DESAPROBADO';
+  }
+
+  protected canShowResult(
+    grupo: GrupoCapacitacionResponse,
+    detalle: { estadoCapacitacion: string }
+  ): boolean {
+    return !this.canManage
+      && (grupo.estado === 'EN_CURSO' || grupo.estado === 'CERRADO')
+      && !!grupo.fechaFin
+      && this.todayIso >= grupo.fechaFin
+      && !['RETIRADO', 'APROBADO', 'DESAPROBADO'].includes(detalle.estadoCapacitacion);
+  }
+
+  protected resultLocked(detalle: { estadoCapacitacion: string }): boolean {
+    return ['RETIRADO', 'APROBADO', 'DESAPROBADO'].includes(detalle.estadoCapacitacion);
+  }
+
+  protected resultStateLabel(estado: string): string {
+    if (estado === 'APROBADO') return 'Aprobado';
+    if (estado === 'DESAPROBADO') return 'Desaprobado';
+    if (estado === 'RETIRADO') return 'Retirado';
+    return 'En capacitación';
+  }
+
+  protected attendancePending(grupo: GrupoCapacitacionResponse, detalle: { fechaAsignacion: string | null; postulacion: { id: number } }): boolean {
+    return this.attendanceDays(grupo, detalle).some(day => !day.future && !this.attendanceState(detalle.postulacion.id, day.dateStr));
+  }
+
+  private attendanceKey(idPostulacion: number, date: string): string {
+    return `${idPostulacion}:${date}`;
+  }
+
+  private clearAttendanceDraft(idPostulacion: number): void {
+    const prefix = `${idPostulacion}:`;
+    this.attendanceDraft.update(current => Object.fromEntries(
+      Object.entries(current).filter(([key]) => !key.startsWith(prefix))
+    ));
+  }
+
+  private addDays(date: string, days: number): string {
+    const [year, month, day] = date.split('-').map(Number);
+    const result = new Date(year, month - 1, day + days);
+    return this.iso(result);
+  }
+
+  private isTrainingDay(date: string): boolean {
+    const [year, month, day] = date.split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, day)).getUTCDay() !== 0;
   }
 
   private runOp(

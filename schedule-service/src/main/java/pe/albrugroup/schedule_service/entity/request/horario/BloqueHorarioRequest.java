@@ -29,4 +29,12 @@ public class BloqueHorarioRequest {
     @Builder.Default
     @NotNull(message = "laborable es obligatorio")
     private Boolean laborable = Boolean.TRUE;
+
+    /**
+     * Solo aplica a días de descanso (laborable=false). El descanso principal libera un día del
+     * objetivo mensual; los secundarios no. Si el horario tiene un único descanso se marca
+     * principal automáticamente en el backend.
+     */
+    @Builder.Default
+    private Boolean descansoPrincipal = Boolean.FALSE;
 }

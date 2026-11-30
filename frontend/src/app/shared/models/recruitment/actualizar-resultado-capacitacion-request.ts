@@ -1,4 +1,5 @@
 export interface ActualizarResultadoCapacitacionRequest {
   estadoCapacitacion: string;
-  fechaResultado?: string | null;
+  motivo?: string | null;
+  observacion?: string | null;
 }

@@ -59,6 +59,7 @@ public class HorarioService implements IHorario {
     public HorarioResponse registrarHorario(RegistrarHorarioRequest request) {
         validarDiasDuplicados(request.getDetalles().stream().map(detalle -> detalle.getDia()).toList());
         normalizarAlmuerzoPorModalidad(request.getModalidad(), request.getDetalles());
+        validarDescansoPrincipal(request.getDetalles());
         HorarioResponse horarioCorregido = resolverSolapamientosParaRegistro(request);
         if (horarioCorregido != null) {
             return horarioCorregido;
@@ -200,6 +201,7 @@ public class HorarioService implements IHorario {
         validarSolapamiento(actual.getIdEmpleado(), request.getFechaInicio(), null, actual.getId());
         validarDiasDuplicados(request.getDetalles().stream().map(detalle -> detalle.getDia()).toList());
         normalizarAlmuerzoPorModalidad(request.getModalidad(), request.getDetalles());
+        validarDescansoPrincipal(request.getDetalles());
 
         Horario nuevo = Horario.builder()
                 .idEmpleado(actual.getIdEmpleado())
@@ -247,6 +249,7 @@ public class HorarioService implements IHorario {
 
         validarDiasDuplicados(request.getDetalles().stream().map(detalle -> detalle.getDia()).toList());
         normalizarAlmuerzoPorModalidad(request.getModalidad(), request.getDetalles());
+        validarDescansoPrincipal(request.getDetalles());
         reprogramarFechaInicioSiCorresponde(horario, request.getFechaInicio(), correccionRetroactiva);
 
         horario.setCompensable(request.getCompensable());
@@ -577,6 +580,50 @@ public class HorarioService implements IHorario {
     private void validarDiasDuplicados(List<?> dias) {
         if (new HashSet<>(dias).size() != dias.size()) {
             throw new BadRequestException("No se puede repetir el dia en los detalles del horario");
+        }
+    }
+
+    /**
+     * Normaliza y valida el descanso principal del horario base. El descanso principal es el único
+     * descanso que libera un día del objetivo mensual; los secundarios no liberan (las horas se
+     * siguen debiendo). Reglas:
+     * - Un día laborable no puede ser descanso principal.
+     * - El horario debe tener al menos un día de descanso.
+     * - Con un único descanso, se marca principal automáticamente.
+     * - Con varios descansos, debe venir exactamente uno marcado como principal.
+     * Muta la lista recibida (normaliza nulos y autoasigna el principal único) antes del mapeo.
+     */
+    private void validarDescansoPrincipal(List<BloqueHorarioRequest> detalles) {
+        detalles.stream()
+                .filter(detalle -> detalle.getDescansoPrincipal() == null)
+                .forEach(detalle -> detalle.setDescansoPrincipal(Boolean.FALSE));
+
+        boolean laborablePrincipal = detalles.stream()
+                .anyMatch(detalle -> Boolean.TRUE.equals(detalle.getLaborable())
+                        && Boolean.TRUE.equals(detalle.getDescansoPrincipal()));
+        if (laborablePrincipal) {
+            throw new BadRequestException("Un día laborable no puede marcarse como descanso principal");
+        }
+
+        List<BloqueHorarioRequest> descansos = detalles.stream()
+                .filter(detalle -> Boolean.FALSE.equals(detalle.getLaborable()))
+                .toList();
+
+        if (descansos.isEmpty()) {
+            throw new BadRequestException("El horario debe tener al menos un día de descanso");
+        }
+
+        if (descansos.size() == 1) {
+            descansos.get(0).setDescansoPrincipal(Boolean.TRUE);
+            return;
+        }
+
+        long principales = descansos.stream()
+                .filter(detalle -> Boolean.TRUE.equals(detalle.getDescansoPrincipal()))
+                .count();
+        if (principales != 1) {
+            throw new BadRequestException(
+                    "Con varios descansos debes indicar exactamente un descanso principal");
         }
     }
 

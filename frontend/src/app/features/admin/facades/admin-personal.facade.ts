@@ -2515,7 +2515,8 @@ export class AdminPersonalFacade implements OnDestroy {
         horaSalida: detalle.horaSalida,
         inicioAlmuerzo: requiereAlmuerzo ? detalle.inicioAlmuerzo : null,
         finAlmuerzo: requiereAlmuerzo ? detalle.finAlmuerzo : null,
-        laborable: detalle.laborable === 'true'
+        laborable: detalle.laborable === 'true',
+        descansoPrincipal: detalle.laborable !== 'true' && detalle.descansoPrincipal === 'true'
       }))
     };
   }
@@ -2530,7 +2531,8 @@ export class AdminPersonalFacade implements OnDestroy {
         horaSalida: [rule.defaultEnd, [Validators.required]],
         inicioAlmuerzo: [rule.defaultLunchStart, [Validators.required]],
         finAlmuerzo: [rule.defaultLunchEnd, [Validators.required]],
-        laborable: [dia === 'DOMINGO' ? 'false' : 'true', [Validators.required]]
+        laborable: [dia === 'DOMINGO' ? 'false' : 'true', [Validators.required]],
+        descansoPrincipal: [dia === 'DOMINGO' ? 'true' : 'false']
       })
     );
   }
@@ -2543,12 +2545,14 @@ export class AdminPersonalFacade implements OnDestroy {
 
     const requiereAlmuerzo = this.requiresLunchBreak(modalidad);
     for (const row of this.horarioForm.controls.detalles.controls) {
+      const esDescanso = row.controls.dia.getRawValue() === raw.diaDescanso;
       row.patchValue({
         horaEntrada: raw.horaEntrada,
         horaSalida: raw.horaSalida,
         inicioAlmuerzo: requiereAlmuerzo ? raw.inicioAlmuerzo : '',
         finAlmuerzo: requiereAlmuerzo ? raw.finAlmuerzo : '',
-        laborable: row.controls.dia.getRawValue() === raw.diaDescanso ? 'false' : 'true'
+        laborable: esDescanso ? 'false' : 'true',
+        descansoPrincipal: esDescanso ? 'true' : 'false'
       });
     }
   }
@@ -2891,7 +2895,8 @@ export class AdminPersonalFacade implements OnDestroy {
             horaSalida: todayException.horaSalida?.slice(0, 5) ?? '18:00',
             inicioAlmuerzo: todayException.inicioAlmuerzo?.slice(0, 5) ?? '',
             finAlmuerzo: todayException.finAlmuerzo?.slice(0, 5) ?? '',
-            laborable: 'true'
+            laborable: 'true',
+            descansoPrincipal: 'false'
           },
           { emitEvent: false }
         );
@@ -2902,7 +2907,8 @@ export class AdminPersonalFacade implements OnDestroy {
             horaSalida: detalle.horaSalida?.slice(0, 5) ?? '18:00',
             inicioAlmuerzo: detalle.inicioAlmuerzo?.slice(0, 5) ?? '',
             finAlmuerzo: detalle.finAlmuerzo?.slice(0, 5) ?? '',
-            laborable: String(detalle.laborable)
+            laborable: String(detalle.laborable),
+            descansoPrincipal: !detalle.laborable && detalle.descansoPrincipal ? 'true' : 'false'
           },
           { emitEvent: false }
         );

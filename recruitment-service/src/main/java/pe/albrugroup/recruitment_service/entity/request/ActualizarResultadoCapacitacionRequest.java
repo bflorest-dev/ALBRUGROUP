@@ -8,8 +8,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import pe.albrugroup.recruitment_service.entity.enums.EstadoCapacitacionPostulante;
 
-import java.time.LocalDate;
-
 @Builder
 @Getter
 @Setter
@@ -20,5 +18,7 @@ public class ActualizarResultadoCapacitacionRequest {
     @NotNull(message = "El resultado de capacitacion es obligatorio")
     private EstadoCapacitacionPostulante estadoCapacitacion;
 
-    private LocalDate fechaResultado;
+    private String motivo;
+
+    private String observacion;
 }

@@ -4,10 +4,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pe.albrugroup.recruitment_service.configuration.CurrentUser;
+import pe.albrugroup.recruitment_service.entity.AsistenciaCapacitacion;
 import pe.albrugroup.recruitment_service.entity.GrupoCapacitacion;
 import pe.albrugroup.recruitment_service.entity.GrupoCapacitacionDetalle;
 import pe.albrugroup.recruitment_service.entity.Postulacion;
+import pe.albrugroup.recruitment_service.entity.Tipificacion;
 import pe.albrugroup.recruitment_service.entity.enums.Accion;
+import pe.albrugroup.recruitment_service.entity.enums.EstadoAsistenciaCapacitacion;
 import pe.albrugroup.recruitment_service.entity.enums.EstadoBandejaPostulacion;
 import pe.albrugroup.recruitment_service.entity.enums.EstadoCapacitacionPostulante;
 import pe.albrugroup.recruitment_service.entity.enums.EstadoGrupoCapacitacion;
@@ -18,8 +22,11 @@ import pe.albrugroup.recruitment_service.entity.enums.PuestoObjetivo;
 import pe.albrugroup.recruitment_service.entity.request.ActualizarDetalleGrupoCapacitacionRequest;
 import pe.albrugroup.recruitment_service.entity.request.ActualizarResultadoCapacitacionRequest;
 import pe.albrugroup.recruitment_service.entity.request.AgregarPostulacionGrupoCapacitacionRequest;
+import pe.albrugroup.recruitment_service.entity.request.AsistenciaCapacitacionRequest;
 import pe.albrugroup.recruitment_service.entity.request.GrupoCapacitacionRequest;
 import pe.albrugroup.recruitment_service.entity.request.PageRequest;
+import pe.albrugroup.recruitment_service.entity.request.RegistrarAsistenciasCapacitacionRequest;
+import pe.albrugroup.recruitment_service.entity.response.AsistenciaCapacitacionResponse;
 import pe.albrugroup.recruitment_service.entity.response.GrupoCapacitacionDetalleResponse;
 import pe.albrugroup.recruitment_service.entity.response.GrupoCapacitacionResponse;
 import pe.albrugroup.recruitment_service.entity.response.PageResponse;
@@ -29,12 +36,18 @@ import pe.albrugroup.recruitment_service.exception.ConflictException;
 import pe.albrugroup.recruitment_service.exception.NotFoundException;
 import pe.albrugroup.recruitment_service.repository.GrupoCapacitacionDetalleRepository;
 import pe.albrugroup.recruitment_service.repository.GrupoCapacitacionRepository;
+import pe.albrugroup.recruitment_service.repository.AsistenciaCapacitacionRepository;
 import pe.albrugroup.recruitment_service.repository.GestionReclutamientoRepository;
 import pe.albrugroup.recruitment_service.repository.PostulacionRepository;
+import pe.albrugroup.recruitment_service.repository.SubtipificacionRepository;
+import pe.albrugroup.recruitment_service.repository.TipificacionRepository;
 import pe.albrugroup.recruitment_service.service.mapper.GrupoCapacitacionMapper;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -53,14 +66,18 @@ public class GrupoCapacitacionService {
 
     private final GrupoCapacitacionRepository grupoCapacitacionRepository;
     private final GrupoCapacitacionDetalleRepository detalleRepository;
+    private final AsistenciaCapacitacionRepository asistenciaRepository;
     private final GestionReclutamientoRepository gestionReclutamientoRepository;
     private final PostulacionRepository postulacionRepository;
+    private final TipificacionRepository tipificacionRepository;
+    private final SubtipificacionRepository subtipificacionRepository;
     private final GrupoCapacitacionMapper grupoCapacitacionMapper;
     private final EventoService eventoService;
     private final PaginationService paginationService;
     private final PostulacionRealtimeNotifier postulacionRealtimeNotifier;
     private final GrupoCapacitacionRealtimeNotifier grupoCapacitacionRealtimeNotifier;
     private final GrupoCapacitacionLifecycleService grupoCapacitacionLifecycleService;
+    private final CurrentUser currentUser;
 
     public GrupoCapacitacionResponse crearGrupo(GrupoCapacitacionRequest request) {
         grupoCapacitacionLifecycleService.sincronizarEstados();
@@ -144,7 +161,7 @@ public class GrupoCapacitacionService {
                 .grupoCapacitacion(grupo)
                 .postulacion(postulacion)
                 .estadoCapacitacion(EstadoCapacitacionPostulante.ASIGNADO)
-                .fechaAsignacion(grupo.getFechaInicio())
+                .fechaAsignacion(fechaAsignacionEfectiva(grupo))
                 .build();
 
         GrupoCapacitacionDetalle detalleGuardado = detalleRepository.save(detalle);
@@ -271,7 +288,7 @@ public class GrupoCapacitacionService {
 
             detalle.setGrupoCapacitacion(destino);
             detalle.setEstadoCapacitacion(EstadoCapacitacionPostulante.ASIGNADO);
-            detalle.setFechaAsignacion(destino.getFechaInicio());
+            detalle.setFechaAsignacion(fechaAsignacionEfectiva(destino));
             GrupoCapacitacionDetalle detalleGuardado = detalleRepository.save(detalle);
 
             eventoService.registrarEvento(
@@ -374,7 +391,7 @@ public class GrupoCapacitacionService {
         }
 
         GrupoCapacitacionDetalle detalleGuardado = detalleRepository.save(detalle);
-        registrarEventoResultadoCapacitacion(detalleGuardado);
+        registrarEventoResultadoCapacitacion(detalleGuardado, detalleGuardado.getMotivoResultado(), detalleGuardado.getObservacionResultado());
         postulacionRealtimeNotifier.publishAfterCommit(
                 "ACTUALIZACION_DETALLE_CAPACITACION",
                 "CAPACITACION",
@@ -401,10 +418,11 @@ public class GrupoCapacitacionService {
     ) {
         grupoCapacitacionLifecycleService.sincronizarEstados();
         GrupoCapacitacion grupo = obtenerGrupoConDetalles(idGrupoCapacitacion, negocio);
-        validarGrupoEnCurso(grupo);
+        validarGrupoParaResultado(grupo);
 
-        if (request.getEstadoCapacitacion() == EstadoCapacitacionPostulante.RETIRADO) {
-            throw new BadRequestException("El Capacitador no puede retirar postulantes desde este endpoint");
+        if (request.getEstadoCapacitacion() != EstadoCapacitacionPostulante.APROBADO
+                && request.getEstadoCapacitacion() != EstadoCapacitacionPostulante.DESAPROBADO) {
+            throw new BadRequestException("El resultado final solo puede ser APROBADO o DESAPROBADO");
         }
 
         GrupoCapacitacionDetalle detalle = detalleRepository
@@ -414,17 +432,58 @@ public class GrupoCapacitacionService {
                 ));
 
         Postulacion postulacion = detalle.getPostulacion();
+        if (detalle.getEstadoCapacitacion() == EstadoCapacitacionPostulante.RETIRADO) {
+            throw new ConflictException("El participante fue retirado y no admite un veredicto final");
+        }
+        if (detalle.getIdEmpleadoContratado() != null) {
+            throw new ConflictException("El participante ya tiene una contratación confirmada");
+        }
+        if (detalle.getEstadoCapacitacion() == EstadoCapacitacionPostulante.APROBADO
+                || detalle.getEstadoCapacitacion() == EstadoCapacitacionPostulante.DESAPROBADO) {
+            if (detalle.getEstadoCapacitacion() != request.getEstadoCapacitacion()) {
+                throw new ConflictException("El veredicto final de este participante ya fue registrado");
+            }
+            return grupoCapacitacionMapper.toResponse(detalle);
+        }
+
+        validarAsistenciasCompletas(detalle, grupo);
+        long faltas = asistenciaRepository.countByDetalleIdAndEstado(
+                detalle.getId(), EstadoAsistenciaCapacitacion.NO_ASISTIO
+        );
+
+        EstadoCapacitacionPostulante resultado = request.getEstadoCapacitacion();
+        String motivo = normalizarTexto(request.getMotivo());
+        if (faltas > 1) {
+            resultado = EstadoCapacitacionPostulante.DESAPROBADO;
+            motivo = "FALTAS";
+        }
+        if (resultado == EstadoCapacitacionPostulante.DESAPROBADO) {
+            validarMotivoDesaprobacion(motivo);
+        } else {
+            motivo = null;
+        }
+
         Etapa etapaAnterior = postulacion.getEtapa();
         EstadoPostulacion estadoAnterior = postulacion.getEstado();
         EstadoBandejaPostulacion estadoBandejaAnterior = postulacion.getEstadoBandeja();
 
-        detalle.setEstadoCapacitacion(request.getEstadoCapacitacion());
-        detalle.setFechaResultado(request.getFechaResultado() != null
-                ? request.getFechaResultado()
-                : LocalDate.now(GrupoCapacitacionLifecycleService.LIMA_ZONE));
+        detalle.setEstadoCapacitacion(resultado);
+        detalle.setMotivoResultado(motivo);
+        detalle.setObservacionResultado(normalizarTexto(request.getObservacion()));
+        detalle.setFechaResultado(LocalDate.now(GrupoCapacitacionLifecycleService.LIMA_ZONE));
+
+        if (resultado == EstadoCapacitacionPostulante.APROBADO) {
+            postulacion.setEtapa(Etapa.CONTRATACION);
+            postulacion.setEstado(EstadoPostulacion.EN_PROCESO);
+            postulacion.setEstadoBandeja(EstadoBandejaPostulacion.EN_GESTION);
+        } else {
+            postulacion.setEstado(EstadoPostulacion.CERRADA);
+            postulacion.setEstadoBandeja(EstadoBandejaPostulacion.RECHAZADO);
+        }
 
         GrupoCapacitacionDetalle detalleGuardado = detalleRepository.save(detalle);
-        registrarEventoResultadoCapacitacion(detalleGuardado);
+        registrarEventoResultadoCapacitacion(detalleGuardado, motivo, request.getObservacion());
+        postulacionRepository.save(postulacion);
         postulacionRealtimeNotifier.publishAfterCommit(
                 "ACTUALIZACION_DETALLE_CAPACITACION",
                 "CAPACITACION",
@@ -441,7 +500,11 @@ public class GrupoCapacitacionService {
         return grupoCapacitacionMapper.toResponse(detalleGuardado);
     }
 
-    private void registrarEventoResultadoCapacitacion(GrupoCapacitacionDetalle detalle) {
+    private void registrarEventoResultadoCapacitacion(
+            GrupoCapacitacionDetalle detalle,
+            String motivo,
+            String observacion
+    ) {
         if (detalle.getEstadoCapacitacion() == EstadoCapacitacionPostulante.APROBADO) {
             eventoService.registrarEvento(
                     detalle.getPostulacion(),
@@ -449,9 +512,12 @@ public class GrupoCapacitacionService {
                     null,
                     null,
                     null,
+                    "APROBADO",
                     null,
-                    null,
-                    "Aprobado en el grupo de capacitacion " + detalle.getGrupoCapacitacion().getCodigo()
+                    normalizarObservacionEvento(
+                            "Aprobado en el grupo de capacitacion " + detalle.getGrupoCapacitacion().getCodigo(),
+                            observacion
+                    )
             );
         }
 
@@ -462,9 +528,12 @@ public class GrupoCapacitacionService {
                     null,
                     null,
                     null,
-                    null,
-                    null,
-                    "Desaprobado en el grupo de capacitacion " + detalle.getGrupoCapacitacion().getCodigo()
+                    "DESAPROBADO",
+                    motivo,
+                    normalizarObservacionEvento(
+                            "Desaprobado en el grupo de capacitacion " + detalle.getGrupoCapacitacion().getCodigo(),
+                            observacion
+                    )
             );
         }
     }
@@ -479,24 +548,7 @@ public class GrupoCapacitacionService {
     }
 
     private GrupoCapacitacionResponse mapearGrupoVisible(GrupoCapacitacion grupo) {
-        GrupoCapacitacionResponse response = grupoCapacitacionMapper.toResumenResponse(grupo);
-        if (response.getDetalles() != null) {
-            response.setDetalles(response.getDetalles().stream()
-                    .filter(this::esDetalleActivo)
-                    .toList());
-        }
-        return response;
-    }
-
-    private boolean esDetalleActivo(GrupoCapacitacionDetalleResponse detalle) {
-        if (detalle == null || detalle.getEstadoCapacitacion() == EstadoCapacitacionPostulante.RETIRADO) {
-            return false;
-        }
-        PostulacionResponse postulacion = detalle.getPostulacion();
-        return postulacion != null
-                && postulacion.getEstado() != EstadoPostulacion.CERRADA
-                && postulacion.getEstado() != EstadoPostulacion.FINALIZADA
-                && postulacion.getEstadoBandeja() != EstadoBandejaPostulacion.NO_INTERESADO;
+        return grupoCapacitacionMapper.toResumenResponse(grupo);
     }
 
     private void validarNegocioCompatible(GrupoCapacitacion grupo, Postulacion postulacion) {
@@ -539,10 +591,215 @@ public class GrupoCapacitacionService {
         }
     }
 
-    private void validarGrupoEnCurso(GrupoCapacitacion grupo) {
-        if (grupo.getEstado() != EstadoGrupoCapacitacion.EN_CURSO) {
-            throw new ConflictException("Solo se pueden registrar resultados mientras el grupo está EN_CURSO");
+    public List<AsistenciaCapacitacionResponse> listarAsistencias(Long idGrupoCapacitacion, Negocio negocio) {
+        grupoCapacitacionLifecycleService.sincronizarEstados();
+        obtenerGrupoConDetalles(idGrupoCapacitacion, negocio);
+        return asistenciaRepository.findByDetalleGrupoCapacitacionIdOrderByFechaAsc(idGrupoCapacitacion)
+                .stream()
+                .map(this::toAsistenciaResponse)
+                .toList();
+    }
+
+    public List<AsistenciaCapacitacionResponse> registrarAsistencias(
+            Long idGrupoCapacitacion,
+            RegistrarAsistenciasCapacitacionRequest request,
+            Negocio negocio
+    ) {
+        grupoCapacitacionLifecycleService.sincronizarEstados();
+        GrupoCapacitacion grupo = obtenerGrupoConDetalles(idGrupoCapacitacion, negocio);
+        validarGrupoParaAsistencia(grupo);
+
+        LocalDate hoy = LocalDate.now(GrupoCapacitacionLifecycleService.LIMA_ZONE);
+        Set<String> claves = new HashSet<>();
+        List<AsistenciaCapacitacionResponse> respuestas = new java.util.ArrayList<>();
+
+        for (AsistenciaCapacitacionRequest requestItem : request.getRegistros()) {
+            String clave = requestItem.getIdPostulacion() + "|" + requestItem.getFecha();
+            if (!claves.add(clave)) {
+                throw new BadRequestException("No se puede enviar más de una asistencia para la misma postulación y fecha");
+            }
+
+            GrupoCapacitacionDetalle detalle = detalleRepository
+                    .findByGrupoCapacitacionIdAndPostulacionId(idGrupoCapacitacion, requestItem.getIdPostulacion())
+                    .orElseThrow(() -> new NotFoundException(
+                            "No existe un participante con la postulación indicada en el grupo enviado"
+                    ));
+            validarDetalleEditableParaAsistencia(detalle);
+
+            LocalDate desde = fechaInicioEfectiva(detalle);
+            if (requestItem.getFecha().isBefore(desde)
+                    || requestItem.getFecha().isAfter(grupo.getFechaFin())
+                    || requestItem.getFecha().isAfter(hoy)
+                    || !esDiaCapacitacion(requestItem.getFecha())) {
+                throw new ConflictException(
+                        "La fecha de asistencia debe ser de lunes a sábado, estar dentro del periodo del participante y no puede ser futura"
+                );
+            }
+
+            AsistenciaCapacitacion asistencia = asistenciaRepository
+                    .findByDetalleIdAndFecha(detalle.getId(), requestItem.getFecha())
+                    .orElseGet(() -> AsistenciaCapacitacion.builder()
+                            .detalle(detalle)
+                            .fecha(requestItem.getFecha())
+                            .build());
+            boolean cambio = asistencia.getId() == null
+                    || asistencia.getEstado() != requestItem.getEstado()
+                    || !java.util.Objects.equals(asistencia.getObservacion(), normalizarObservacion(requestItem.getObservacion()));
+
+            asistencia.setEstado(requestItem.getEstado());
+            asistencia.setObservacion(normalizarObservacion(requestItem.getObservacion()));
+            asistencia.setIdEmpleadoRegistrador(currentUser.empleadoID());
+            AsistenciaCapacitacion guardada = asistenciaRepository.save(asistencia);
+
+            if (cambio) {
+                eventoService.registrarEvento(
+                        detalle.getPostulacion(),
+                        Accion.ASISTENCIA_CAPACITACION,
+                        null,
+                        null,
+                        null,
+                        "ASISTENCIA_CAPACITACION",
+                        requestItem.getEstado().name(),
+                        "Asistencia del " + requestItem.getFecha() + ": " + requestItem.getEstado().name()
+                );
+            }
+
+            postulacionRealtimeNotifier.publishAfterCommit(
+                    "ASISTENCIA_CAPACITACION",
+                    "CAPACITACION",
+                    detalle.getPostulacion(),
+                    detalle.getPostulacion().getEtapa(),
+                    detalle.getPostulacion().getEstado(),
+                    detalle.getPostulacion().getEstadoBandeja(),
+                    grupo.getId(),
+                    detalle.getPostulacion().getPuestoObjetivo()
+            );
+            respuestas.add(toAsistenciaResponse(guardada));
         }
+
+        grupoCapacitacionRealtimeNotifier.publishAfterCommit(
+                "ACTUALIZACION_ASISTENCIA_CAPACITACION",
+                "CAPACITACION",
+                grupo
+        );
+        return respuestas;
+    }
+
+    private void validarGrupoParaAsistencia(GrupoCapacitacion grupo) {
+        LocalDate hoy = LocalDate.now(GrupoCapacitacionLifecycleService.LIMA_ZONE);
+        if (grupo.getEstado() == EstadoGrupoCapacitacion.ANULADO
+                || grupo.getFechaInicio() == null
+                || grupo.getFechaFin() == null
+                || grupo.getFechaInicio().isAfter(hoy)) {
+            throw new ConflictException("La asistencia solo puede registrarse durante el periodo de capacitacion");
+        }
+        if (grupo.getEstado() != EstadoGrupoCapacitacion.EN_CURSO
+                && grupo.getEstado() != EstadoGrupoCapacitacion.CERRADO) {
+            throw new ConflictException("El grupo no está disponible para registrar asistencia");
+        }
+    }
+
+    private void validarGrupoParaResultado(GrupoCapacitacion grupo) {
+        LocalDate hoy = LocalDate.now(GrupoCapacitacionLifecycleService.LIMA_ZONE);
+        if (grupo.getEstado() == EstadoGrupoCapacitacion.ANULADO
+                || grupo.getFechaFin() == null
+                || hoy.isBefore(grupo.getFechaFin())) {
+            throw new ConflictException("El veredicto final estará disponible desde el último día de capacitación");
+        }
+        if (grupo.getEstado() != EstadoGrupoCapacitacion.EN_CURSO
+                && grupo.getEstado() != EstadoGrupoCapacitacion.CERRADO) {
+            throw new ConflictException("El grupo no está disponible para registrar el veredicto final");
+        }
+    }
+
+    private void validarDetalleEditableParaAsistencia(GrupoCapacitacionDetalle detalle) {
+        if (detalle.getEstadoCapacitacion() == EstadoCapacitacionPostulante.RETIRADO
+                || detalle.getEstadoCapacitacion() == EstadoCapacitacionPostulante.APROBADO
+                || detalle.getEstadoCapacitacion() == EstadoCapacitacionPostulante.DESAPROBADO
+                || detalle.getIdEmpleadoContratado() != null
+                || detalle.getPostulacion().getEstado() == EstadoPostulacion.FINALIZADA) {
+            throw new ConflictException("Este participante ya no admite cambios de asistencia");
+        }
+    }
+
+    private void validarAsistenciasCompletas(GrupoCapacitacionDetalle detalle, GrupoCapacitacion grupo) {
+        LocalDate desde = fechaInicioEfectiva(detalle);
+        LocalDate hasta = grupo.getFechaFin();
+        Set<LocalDate> fechasAplicables = new HashSet<>();
+        for (LocalDate fecha = desde; !fecha.isAfter(hasta); fecha = fecha.plusDays(1)) {
+            if (esDiaCapacitacion(fecha)) {
+                fechasAplicables.add(fecha);
+            }
+        }
+        Set<LocalDate> fechasRegistradas = asistenciaRepository
+                .findByDetalleIdAndFechaBetween(detalle.getId(), desde, hasta)
+                .stream()
+                .map(AsistenciaCapacitacion::getFecha)
+                .filter(this::esDiaCapacitacion)
+                .collect(java.util.stream.Collectors.toSet());
+        if (!fechasRegistradas.containsAll(fechasAplicables)) {
+            throw new ConflictException("Registra la asistencia de todos los días aplicables antes de evaluar");
+        }
+    }
+
+    private boolean esDiaCapacitacion(LocalDate fecha) {
+        return fecha.getDayOfWeek() != java.time.DayOfWeek.SUNDAY;
+    }
+
+    private LocalDate fechaInicioEfectiva(GrupoCapacitacionDetalle detalle) {
+        LocalDate inicioGrupo = detalle.getGrupoCapacitacion().getFechaInicio();
+        LocalDate fechaAsignacion = detalle.getFechaAsignacion();
+        if (inicioGrupo == null) {
+            throw new ConflictException("El grupo no tiene una fecha de inicio válida");
+        }
+        return fechaAsignacion == null || fechaAsignacion.isBefore(inicioGrupo) ? inicioGrupo : fechaAsignacion;
+    }
+
+    private LocalDate fechaAsignacionEfectiva(GrupoCapacitacion grupo) {
+        LocalDate hoy = LocalDate.now(GrupoCapacitacionLifecycleService.LIMA_ZONE);
+        return grupo.getFechaInicio().isAfter(hoy) ? grupo.getFechaInicio() : hoy;
+    }
+
+    private void validarMotivoDesaprobacion(String motivo) {
+        if (motivo == null) {
+            throw new BadRequestException("El motivo es obligatorio para desaprobar al participante");
+        }
+        Tipificacion tipificacion = tipificacionRepository
+                .findByEtapaAndCodigo(Etapa.CAPACITACION, "DESAPROBADO")
+                .orElseThrow(() -> new ConflictException("No existe el catálogo de motivos de desaprobación de capacitación"));
+        if (subtipificacionRepository.findByTipificacionIdAndCodigo(tipificacion.getId(), motivo).isEmpty()) {
+            throw new BadRequestException("El motivo no corresponde al resultado DESAPROBADO");
+        }
+    }
+
+    private String normalizarTexto(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        String normalizado = texto.trim();
+        return normalizado.isBlank() ? null : normalizado;
+    }
+
+    private String normalizarObservacion(String observacion) {
+        return normalizarTexto(observacion);
+    }
+
+    private String normalizarObservacionEvento(String prefijo, String observacion) {
+        String texto = normalizarTexto(observacion);
+        return texto == null ? prefijo : prefijo + ". " + texto;
+    }
+
+    private AsistenciaCapacitacionResponse toAsistenciaResponse(AsistenciaCapacitacion asistencia) {
+        return AsistenciaCapacitacionResponse.builder()
+                .id(asistencia.getId())
+                .idPostulacion(asistencia.getDetalle().getPostulacion().getId())
+                .fecha(asistencia.getFecha())
+                .estado(asistencia.getEstado())
+                .observacion(asistencia.getObservacion())
+                .idEmpleadoRegistrador(asistencia.getIdEmpleadoRegistrador())
+                .createdAt(asistencia.getCreatedAt())
+                .updatedAt(asistencia.getUpdatedAt())
+                .build();
     }
 
     private void validarPostulacionAptaParaCapacitacion(Postulacion postulacion) {

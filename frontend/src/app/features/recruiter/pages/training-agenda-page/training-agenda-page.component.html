@@ -112,8 +112,6 @@
 
       @if (opMsg()) { <div class="banner banner--ok">{{ opMsg() }}</div> }
       @if (opError()) { <div class="banner banner--error">{{ opError() }}</div> }
-      @if (resultMessage()) { <div class="banner banner--ok">{{ resultMessage() }}</div> }
-      @if (resultError()) { <div class="banner banner--error">{{ resultError() }}</div> }
 
       <div class="sec">
         <div class="sec__h">
@@ -125,11 +123,13 @@
         } @else if (grupo.detalles.length) {
           <div class="mrows">
             @for (detalle of grupo.detalles; track detalle.id) {
-              <div class="mrow">
-                <span class="av">{{ iniciales(detalle.postulacion) }}</span>
-                <div class="mrow__id">
-                  <strong>{{ nombreCompleto(detalle.postulacion) }}</strong>
-                  <small>DNI {{ documento(detalle.postulacion) }} · {{ label(detalle.estadoCapacitacion) }}</small>
+              <div class="mrow" [class.mrow--training]="!canManage">
+                <div class="mrow__person">
+                  <span class="av">{{ iniciales(detalle.postulacion) }}</span>
+                  <div class="mrow__id">
+                    <strong>{{ nombreCompleto(detalle.postulacion) }}</strong>
+                    <small>DNI {{ documento(detalle.postulacion) }} · {{ resultStateLabel(detalle.estadoCapacitacion) }}</small>
+                  </div>
                 </div>
                 @if (canManage && grupo.estado === 'ABIERTO') {
                   <div class="mrow__act">
@@ -155,20 +155,67 @@
                     <small class="muted">grupo iniciado</small>
                     <button type="button" class="mini mini--danger" [disabled]="opBusy()" (click)="openBaja(detalle.postulacion, grupo)" [attr.aria-label]="'Dar de baja a ' + nombreCompleto(detalle.postulacion)"><i class="ti ti-user-off" aria-hidden="true"></i>Baja</button>
                   </div>
-                } @else if (grupo.estado === 'EN_CURSO') {
-                  <div class="mrow__result">
-                    <select [value]="resultValue(detalle)" (change)="setResultValue(detalle.id, $any($event.target).value)" aria-label="Resultado de capacitación">
-                      @for (option of resultOptions; track option) { <option [value]="option">{{ label(option) }}</option> }
-                    </select>
-                    <button type="button" class="mini" [disabled]="resultBusy() !== null" (click)="saveTrainingResult(grupo, detalle)">
-                      {{ resultBusy() === detalle.id ? 'Guardando…' : 'Guardar' }}
-                    </button>
-                    <button type="button" class="mini mini--danger" [disabled]="resultBusy() !== null" (click)="openBaja(detalle.postulacion, grupo)" [attr.aria-label]="'Dar de baja a ' + nombreCompleto(detalle.postulacion)"><i class="ti ti-user-off" aria-hidden="true"></i>Baja</button>
-                  </div>
                 } @else {
-                  <div class="mrow__act">
-                    <small class="muted">Solo lectura</small>
-                    <button type="button" class="mini mini--danger" [disabled]="resultBusy() !== null" (click)="openBaja(detalle.postulacion, grupo)" [attr.aria-label]="'Dar de baja a ' + nombreCompleto(detalle.postulacion)"><i class="ti ti-user-off" aria-hidden="true"></i>Baja</button>
+                  <div class="training-workflow">
+                    <fieldset class="attendance-fieldset">
+                      <legend>Asistencia diaria</legend>
+                      <div class="attendance-days">
+                        @for (day of attendanceDays(grupo, detalle); track day.dateStr) {
+                          <div class="attendance-day">
+                            <span>{{ day.label }}</span>
+                            <div class="segmented segmented--tiny" role="group" [attr.aria-label]="'Asistencia del ' + day.label">
+                              <button type="button" [class.active]="attendanceState(detalle.postulacion.id, day.dateStr) === 'ASISTIO'" [disabled]="day.future || !canEditAttendance(grupo, detalle)" (click)="setAttendance(detalle.postulacion.id, day.dateStr, 'ASISTIO')" aria-label="Asistió">✓</button>
+                              <button type="button" [class.active]="attendanceState(detalle.postulacion.id, day.dateStr) === 'NO_ASISTIO'" [disabled]="day.future || !canEditAttendance(grupo, detalle)" (click)="setAttendance(detalle.postulacion.id, day.dateStr, 'NO_ASISTIO')" aria-label="No asistió">×</button>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    </fieldset>
+
+                    @if (canEditAttendance(grupo, detalle)) {
+                      <div class="training-attendance-save">
+                        <label class="inline-field">
+                          <span>Comentario</span>
+                          <input type="text" [value]="attendanceCommentValue(detalle.postulacion.id)" (input)="setAttendanceComment(detalle.postulacion.id, $any($event.target).value)" placeholder="Comentario" />
+                        </label>
+                        <button type="button" class="mini" [disabled]="attendanceBusy() !== null" (click)="saveAttendance(grupo, detalle)">
+                          {{ attendanceBusy() === detalle.id ? 'Guardando…' : 'Guardar asistencia' }}
+                        </button>
+                      </div>
+                    }
+
+                    @if (canShowResult(grupo, detalle)) {
+                      <fieldset class="verdict-fieldset">
+                        <legend>Veredicto final</legend>
+                        <div class="segmented" role="group" aria-label="Veredicto final">
+                          @for (option of resultOptions; track option) {
+                            <button type="button" [class.active]="resultValue(detalle) === option" [class.danger]="option === 'DESAPROBADO'" (click)="setResultValue(detalle.id, option)">{{ option === 'APROBADO' ? 'Aprobar' : 'Desaprobar' }}</button>
+                          }
+                        </div>
+                        @if (resultValue(detalle) === 'DESAPROBADO') {
+                          <select [value]="resultMotivoValue(detalle.id)" (change)="setResultMotivo(detalle.id, $any($event.target).value)" aria-label="Motivo de desaprobación">
+                            <option value="">Seleccionar motivo</option>
+                            @for (motivo of resultMotivos(); track motivo.codigo) { <option [value]="motivo.codigo">{{ motivo.descripcion }}</option> }
+                          </select>
+                        }
+                        <input type="text" [value]="resultObservacionValue(detalle.id)" (input)="setResultObservacion(detalle.id, $any($event.target).value)" placeholder="Comentario" aria-label="Comentario del veredicto" />
+                        <button type="button" class="mini" [disabled]="resultBusy() !== null" (click)="saveTrainingResult(grupo, detalle)">
+                          {{ resultBusy() === detalle.id ? 'Guardando…' : 'Guardar veredicto' }}
+                        </button>
+                      </fieldset>
+                    } @else if (resultLocked(detalle)) {
+                      <div class="final-state" [class.final-state--danger]="detalle.estadoCapacitacion === 'DESAPROBADO'" [class.final-state--muted]="detalle.estadoCapacitacion === 'RETIRADO'">
+                        <strong>{{ resultStateLabel(detalle.estadoCapacitacion) }}</strong>
+                        @if (detalle.motivoResultado) { <span>{{ label(detalle.motivoResultado) }}</span> }
+                      </div>
+                    } @else if (grupo.fechaFin && todayIso < grupo.fechaFin) {
+                      <p class="training-note">El veredicto se habilita desde {{ fmtLong(grupo.fechaFin) }}.</p>
+                    }
+
+                    @if (attendanceErrorByDetail()[detalle.id]) { <p class="row-error" aria-live="polite">{{ attendanceErrorByDetail()[detalle.id] }}</p> }
+                    @if (resultErrorByDetail()[detalle.id]) { <p class="row-error" aria-live="polite">{{ resultErrorByDetail()[detalle.id] }}</p> }
+                    @if (attendanceMessageByDetail()[detalle.id]) { <p class="row-success" aria-live="polite">{{ attendanceMessageByDetail()[detalle.id] }}</p> }
+                    <button type="button" class="mini mini--danger training-baja" [disabled]="resultBusy() !== null || attendanceBusy() !== null" (click)="openBaja(detalle.postulacion, grupo)" [attr.aria-label]="'Dar de baja a ' + nombreCompleto(detalle.postulacion)"><i class="ti ti-user-off" aria-hidden="true"></i> Dar de baja</button>
                   </div>
                 }
               </div>

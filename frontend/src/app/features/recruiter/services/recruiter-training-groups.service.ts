@@ -5,6 +5,8 @@ import { API_CONSTANTS } from '../../../core/constants/api.constants';
 import { PageResponse } from '../../../shared/models/common/page-response';
 import { ActualizarDetalleGrupoCapacitacionRequest } from '../../../shared/models/recruitment/actualizar-detalle-grupo-capacitacion-request';
 import { ActualizarResultadoCapacitacionRequest } from '../../../shared/models/recruitment/actualizar-resultado-capacitacion-request';
+import { AsistenciaCapacitacionResponse } from '../../../shared/models/recruitment/asistencia-capacitacion-response';
+import { RegistrarAsistenciasCapacitacionRequest } from '../../../shared/models/recruitment/asistencia-capacitacion-request';
 import { AsignarPostulacionesGrupoCapacitacionRequest } from '../../../shared/models/recruitment/asignar-postulaciones-grupo-capacitacion-request';
 import { GrupoCapacitacionRequest } from '../../../shared/models/recruitment/grupo-capacitacion-request';
 import { GrupoCapacitacionDetalleResponse } from '../../../shared/models/recruitment/grupo-capacitacion-detalle-response';
@@ -129,6 +131,24 @@ export class RecruiterTrainingGroupsService {
   ): Observable<GrupoCapacitacionDetalleResponse> {
     return this.http.patch<GrupoCapacitacionDetalleResponse>(
       `${this.groupsUrl}/${idGrupoCapacitacion}/postulaciones/${idPostulacion}:resultado`,
+      request,
+      { params: { negocio: this.negocioScope.active() } }
+    );
+  }
+
+  listarAsistencias(idGrupoCapacitacion: number): Observable<AsistenciaCapacitacionResponse[]> {
+    return this.http.get<AsistenciaCapacitacionResponse[]>(
+      `${this.groupsUrl}/${idGrupoCapacitacion}/asistencias`,
+      { params: { negocio: this.negocioScope.active() } }
+    );
+  }
+
+  registrarAsistencias(
+    idGrupoCapacitacion: number,
+    request: RegistrarAsistenciasCapacitacionRequest
+  ): Observable<AsistenciaCapacitacionResponse[]> {
+    return this.http.put<AsistenciaCapacitacionResponse[]>(
+      `${this.groupsUrl}/${idGrupoCapacitacion}/asistencias`,
       request,
       { params: { negocio: this.negocioScope.active() } }
     );

@@ -108,7 +108,18 @@
           @if (bar.empty) {
             <span class="timeline__empty">Sin horario</span>
           } @else if (bar.restLabel) {
-            <span class="timeline__rest" tabindex="0" [attr.title]="bar.rowLabel" [attr.aria-label]="bar.rowLabel">{{ bar.restLabel }}</span>
+            @if (canChoosePrincipal()) {
+              <button
+                type="button"
+                class="timeline__rest timeline__rest--choice"
+                [class.timeline__rest--principal]="bar.descansoPrincipal"
+                [attr.aria-pressed]="bar.descansoPrincipal"
+                [attr.title]="bar.descansoPrincipal ? 'Descanso principal: libera un día del objetivo mensual' : 'Marcar como descanso principal'"
+                (click)="setDescansoPrincipal(bar.index); $event.stopPropagation()"
+              >{{ bar.descansoPrincipal ? 'Descanso principal' : 'Descanso secundario' }}</button>
+            } @else {
+              <span class="timeline__rest" [class.timeline__rest--principal]="bar.descansoPrincipal" tabindex="0" [attr.title]="bar.rowLabel" [attr.aria-label]="bar.rowLabel">{{ bar.descansoPrincipal && !singleDayMode && !jornadaPeriodo ? 'Descanso principal' : bar.restLabel }}</span>
+            }
           } @else if (bar.hasWindow) {
             @for (segment of bar.segments; track segment.key) {
               <div

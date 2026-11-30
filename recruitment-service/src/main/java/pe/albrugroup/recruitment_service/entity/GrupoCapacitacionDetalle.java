@@ -37,6 +37,10 @@ public class GrupoCapacitacionDetalle {
 
     private LocalDate fechaAsignacion;
     private LocalDate fechaResultado;
+    @Column(length = 100)
+    private String motivoResultado;
+    @Column(length = 500)
+    private String observacionResultado;
     private Long idEmpleadoContratado;
     private LocalDate fechaContratacion;
     private Boolean cumplioTresMeses;

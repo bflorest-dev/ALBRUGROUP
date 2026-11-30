@@ -22,7 +22,8 @@ function buildScheduleForm(): FormGroup {
         horaSalida: ['18:00'],
         inicioAlmuerzo: ['13:00'],
         finAlmuerzo: ['14:00'],
-        laborable: [dia === 'DOMINGO' ? 'false' : 'true']
+        laborable: [dia === 'DOMINGO' ? 'false' : 'true'],
+        descansoPrincipal: [dia === 'DOMINGO' ? 'true' : 'false']
       }))
     )
   });

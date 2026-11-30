@@ -18,6 +18,8 @@ public class GrupoCapacitacionDetalleResponse {
     private EstadoCapacitacionPostulante estadoCapacitacion;
     private LocalDate fechaAsignacion;
     private LocalDate fechaResultado;
+    private String motivoResultado;
+    private String observacionResultado;
     private Long idEmpleadoContratado;
     private LocalDate fechaContratacion;
     private Boolean cumplioTresMeses;

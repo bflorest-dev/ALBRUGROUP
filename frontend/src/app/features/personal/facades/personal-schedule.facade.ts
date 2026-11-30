@@ -749,6 +749,7 @@ export class PersonalScheduleFacade {
       inicioAlmuerzo: string | null;
       finAlmuerzo: string | null;
       laborable: boolean;
+      descansoPrincipal: boolean;
     }>;
   } {
     const raw = this.form.getRawValue();
@@ -761,7 +762,8 @@ export class PersonalScheduleFacade {
         horaSalida: detail.horaSalida,
         inicioAlmuerzo: detail.inicioAlmuerzo || null,
         finAlmuerzo: detail.finAlmuerzo || null,
-        laborable: detail.laborable === 'true'
+        laborable: detail.laborable === 'true',
+        descansoPrincipal: detail.laborable !== 'true' && detail.descansoPrincipal === 'true'
       }))
     };
   }
@@ -801,7 +803,8 @@ export class PersonalScheduleFacade {
           horaSalida: detail?.horaSalida?.slice(0, 5) ?? '18:00',
           inicioAlmuerzo: detail?.inicioAlmuerzo?.slice(0, 5) ?? '',
           finAlmuerzo: detail?.finAlmuerzo?.slice(0, 5) ?? '',
-          laborable: detail?.laborable === false ? 'false' : 'true'
+          laborable: detail?.laborable === false ? 'false' : 'true',
+          descansoPrincipal: detail?.descansoPrincipal ? 'true' : 'false'
         };
       })
     });
@@ -815,7 +818,8 @@ export class PersonalScheduleFacade {
         horaSalida: ['18:00', [Validators.required]],
         inicioAlmuerzo: ['13:00'],
         finAlmuerzo: ['14:00'],
-        laborable: [dia === 'DOMINGO' ? 'false' : 'true', [Validators.required]]
+        laborable: [dia === 'DOMINGO' ? 'false' : 'true', [Validators.required]],
+        descansoPrincipal: [dia === 'DOMINGO' ? 'true' : 'false']
       })
     );
   }
