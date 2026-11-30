@@ -419,7 +419,25 @@
           @if (scheduleFacade.error()) { <p class="feedback error" role="alert">{{ scheduleFacade.error() }}</p> }
           @if (scheduleFacade.success()) { <p class="feedback success" role="status">{{ scheduleFacade.success() }}</p> }
 
-          @if (scheduleFacade.correctionVisible()) {
+          @if (scheduleFacade.saveDecisionVisible()) {
+            <section class="schedule-conflict schedule-save-decision" aria-labelledby="schedule-save-decision-title">
+              <div class="schedule-conflict__icon"><i class="ti ti-git-branch" aria-hidden="true"></i></div>
+              <div>
+                <h4 id="schedule-save-decision-title">¿Cómo deseas aplicar este cambio?</h4>
+                <p>La fecha de inicio cambió sobre una vigencia retroactiva. Elige si debes corregir la versión existente o crear una nueva vigencia y conservar el tramo anterior.</p>
+              </div>
+              <div class="schedule-decision-options">
+                <button type="button" class="schedule-decision-option" [disabled]="scheduleFacade.isSaving()" (click)="confirmScheduleSave('corregir')">
+                  <i class="ti ti-pencil" aria-hidden="true"></i>
+                  <span><strong>Corregir esta versión</strong><small>Mueve la fecha y actualiza el horario existente. No crea otra versión.</small></span>
+                </button>
+                <button type="button" class="schedule-decision-option schedule-decision-option--primary" [disabled]="scheduleFacade.isSaving()" (click)="confirmScheduleSave('reemplazar')">
+                  <i class="ti ti-copy-plus" aria-hidden="true"></i>
+                  <span><strong>Crear nueva vigencia</strong><small>Cierra la versión anterior el día previo y crea la nueva desde la fecha indicada.</small></span>
+                </button>
+              </div>
+            </section>
+          } @else if (scheduleFacade.correctionVisible()) {
             <section class="schedule-conflict" aria-labelledby="schedule-conflict-title">
               <div class="schedule-conflict__icon"><i class="ti ti-calendar-exclamation" aria-hidden="true"></i></div>
               <div>
@@ -680,14 +698,36 @@
             } @else {
               <div class="schedule-history-list">
                 @for (item of scheduleFacade.historyItems(); track item.schedule.id) {
-                  <button type="button" class="schedule-history-item" [class.is-current]="item.kind === 'actual'" (click)="selectScheduleHistory(item.schedule)">
+                  <div class="schedule-history-item" [class.is-current]="item.kind === 'actual'">
+                    <button type="button" class="schedule-history-item__edit" [attr.aria-label]="'Editar horario ' + item.validity" (click)="selectScheduleHistory(item.schedule)">
                     <span class="schedule-history-item__badge" [class.is-current]="item.kind === 'actual'" [class.is-future]="item.kind === 'futuro'">{{ item.label }}</span>
                     <span class="schedule-history-item__body"><strong>{{ item.range }}</strong><small>{{ item.validity }} · descansa {{ item.restDay }}</small></span>
                     <i class="ti ti-pencil" aria-hidden="true"></i>
-                  </button>
+                    </button>
+                    <button
+                      type="button"
+                      class="schedule-history-item__delete"
+                      [attr.aria-label]="item.kind === 'actual' ? 'El horario vigente no se puede eliminar' : 'Eliminar horario ' + item.validity"
+                      [disabled]="item.kind === 'actual' || scheduleFacade.isDeleting() || !scheduleFacade.canMutateOperationalData()"
+                      (click)="openScheduleDeletion(item.schedule)"
+                    ><i class="ti ti-trash" aria-hidden="true"></i></button>
+                  </div>
                 }
               </div>
               <p class="schedule-history-hint">Selecciona una versión para cargarla en el editor.</p>
+            }
+            @if (schedulePendingDeletion(); as pendingSchedule) {
+              <section class="schedule-delete-confirm" aria-labelledby="schedule-delete-title">
+                <div class="schedule-conflict__icon"><i class="ti ti-trash" aria-hidden="true"></i></div>
+                <div>
+                  <h4 id="schedule-delete-title">¿Eliminar esta versión?</h4>
+                  <p>Se eliminará la versión {{ pendingSchedule.fechaInicio }} — {{ pendingSchedule.fechaFin ?? 'vigente' }}. Esta acción no se puede deshacer desde la pantalla.</p>
+                </div>
+                <div class="schedule-delete-confirm__actions">
+                  <button type="button" class="ghost-button" [disabled]="scheduleFacade.isDeleting()" (click)="cancelScheduleDeletion()">Conservar horario</button>
+                  <button type="button" class="danger-button" [disabled]="scheduleFacade.isDeleting()" (click)="confirmScheduleDeletion()">{{ scheduleFacade.isDeleting() ? 'Eliminando…' : 'Sí, eliminar horario' }}</button>
+                </div>
+              </section>
             }
           </div>
         </details>
@@ -746,7 +786,9 @@
         <button type="button" class="ghost-button" [disabled]="isSavingEmpresas()" (click)="closeEmpresaManagement()">Cancelar</button>
         <button type="button" class="primary-button push-right" [disabled]="isSavingEmpresas() || !empresaOptions().length" (click)="saveEmpresaManagement()">{{ isSavingEmpresas() ? 'Guardando…' : 'Guardar empresas' }}</button>
       } @else if (subview() === 'editar-horario') {
-        @if (scheduleFacade.correctionVisible()) {
+        @if (scheduleFacade.saveDecisionVisible()) {
+          <button type="button" class="ghost-button" [disabled]="scheduleFacade.isSaving()" (click)="cancelScheduleSaveDecision()">Volver a editar</button>
+        } @else if (scheduleFacade.correctionVisible()) {
           <button type="button" class="ghost-button" [disabled]="scheduleFacade.isApplyingCorrection()" (click)="cancelScheduleCorrection()">Cancelar</button>
           <button type="button" class="ghost-button" [disabled]="scheduleFacade.isApplyingCorrection()" (click)="applyScheduleCorrection('today')">Solo hoy</button>
           <button type="button" class="ghost-button" [disabled]="scheduleFacade.isApplyingCorrection()" (click)="applyScheduleCorrection('tomorrow')">Desde mañana</button>

@@ -30,6 +30,7 @@ import pe.albrugroup.schedule_service.exception.ForbiddenException;
 import pe.albrugroup.schedule_service.exception.NotFoundException;
 import pe.albrugroup.schedule_service.repository.ExcepcionHorarioRepository;
 import pe.albrugroup.schedule_service.repository.AsistenciaRepository;
+import pe.albrugroup.schedule_service.repository.AjusteJornadaRepository;
 import pe.albrugroup.schedule_service.repository.HorarioRepository;
 import pe.albrugroup.schedule_service.service.mapper.HorarioMapper;
 import pe.albrugroup.schedule_service.usecase.IHorario;
@@ -47,6 +48,7 @@ public class HorarioService implements IHorario {
     private final HorarioRepository horarioRepository;
     private final ExcepcionHorarioRepository excepcionHorarioRepository;
     private final AsistenciaRepository asistenciaRepository;
+    private final AjusteJornadaRepository ajusteJornadaRepository;
     private final PoliticaModalidadService politicaModalidadService;
     private final PaginationService paginationService;
     private final HorarioMapper mapper;
@@ -275,6 +277,44 @@ public class HorarioService implements IHorario {
                 null
         );
         return mapper.toResponse(savedHorario);
+    }
+
+    @Override
+    @Transactional
+    public void eliminarHorario(Long idHorario) {
+        Horario horario = horarioRepository.findByIdForUpdate(idHorario)
+                .orElseThrow(() -> new NotFoundException(Horario.class, idHorario));
+
+        Horario vigente = horarioRepository.findHorarioVigente(
+                horario.getIdEmpleado(),
+                OperationalDateTime.today()
+        ).orElse(null);
+        if (vigente != null && vigente.getId().equals(idHorario)) {
+            throw new ConflictException("No se puede eliminar el horario vigente", idHorario);
+        }
+
+        if (horarioRepository.countByIdEmpleado(horario.getIdEmpleado()) <= 1) {
+            throw new ConflictException("No se puede eliminar el unico horario del empleado", idHorario);
+        }
+
+        if (asistenciaRepository.existsByIdHorario(idHorario)) {
+            throw new ConflictException("No se puede eliminar un horario que tiene asistencias asociadas", idHorario);
+        }
+        if (ajusteJornadaRepository.existsByHorarioId(idHorario)) {
+            throw new ConflictException("No se puede eliminar un horario que tiene ajustes de jornada asociados", idHorario);
+        }
+        if (excepcionHorarioRepository.existsByHorarioId(idHorario)) {
+            throw new ConflictException("No se puede eliminar un horario que tiene excepciones asociadas", idHorario);
+        }
+
+        horarioRepository.delete(horario);
+        attendanceRealtimeNotifier.publishAfterCommit(
+                "HORARIO_AFECTADO",
+                "HORARIO",
+                horario.getIdEmpleado(),
+                horario.getFechaInicio(),
+                null
+        );
     }
 
     private void reprogramarFechaInicioSiCorresponde(

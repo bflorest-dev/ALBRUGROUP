@@ -53,6 +53,13 @@ public class HorarioController {
         return ResponseEntity.ok(horarioService.corregirHorario(idHorario, request));
     }
 
+    @DeleteMapping("/{idHorario}")
+    @PreAuthorize("hasAuthority('UPDATE_HORARIOS')")
+    public ResponseEntity<Void> eliminarHorario(@PathVariable @Positive Long idHorario) {
+        horarioService.eliminarHorario(idHorario);
+        return ResponseEntity.noContent().build();
+    }
+
     @PatchMapping("/{idHorario}/finalizar")
     @PreAuthorize("hasAuthority('UPDATE_HORARIOS')")
     public ResponseEntity<HorarioResponse> finalizarHorario(@PathVariable @Positive Long idHorario,

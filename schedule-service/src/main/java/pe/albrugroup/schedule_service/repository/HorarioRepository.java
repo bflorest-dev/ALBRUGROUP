@@ -64,4 +64,6 @@ public interface HorarioRepository extends JpaRepository<Horario, Long> {
                                       @Param("hasta") LocalDate hasta);
 
     Page<Horario> findByIdEmpleado(Long idEmpleado, Pageable pageable);
+
+    long countByIdEmpleado(Long idEmpleado);
 }

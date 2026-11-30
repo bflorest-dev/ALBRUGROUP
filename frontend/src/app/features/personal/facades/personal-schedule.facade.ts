@@ -39,6 +39,7 @@ export interface PersonalScheduleHistoryItem {
 }
 
 export type CorrectionAction = 'today' | 'tomorrow' | 'today-and-tomorrow' | 'custom';
+export type ScheduleSaveDecision = 'corregir' | 'reemplazar';
 
 @Injectable()
 export class PersonalScheduleFacade {
@@ -76,6 +77,8 @@ export class PersonalScheduleFacade {
   readonly correctionReason = signal('Corrección administrativa');
   readonly correctionDate = signal(this.tomorrow());
   readonly isApplyingCorrection = signal(false);
+  readonly saveDecisionVisible = signal(false);
+  readonly isDeleting = signal(false);
   readonly isCreatingFutureSchedule = signal(false);
   readonly editorKey = signal(0);
 
@@ -143,6 +146,7 @@ export class PersonalScheduleFacade {
     this.showEffectiveChanges.set(true);
     this.editingSchedule = schedule;
     this.isCreatingFutureSchedule.set(false);
+    this.saveDecisionVisible.set(false);
     this.clearMessages();
     this.closeCorrection();
     this.resetAdjustmentState();
@@ -157,6 +161,7 @@ export class PersonalScheduleFacade {
     this.contract = null;
     this.editingSchedule = null;
     this.isCreatingFutureSchedule.set(false);
+    this.saveDecisionVisible.set(false);
     this.schedule.set(null);
     this.jornadaPeriodo.set(null);
     this.isLoadingJornadaPeriodo.set(false);
@@ -176,6 +181,7 @@ export class PersonalScheduleFacade {
   openEditor(schedule: HorarioResponse | null = this.schedule()): void {
     this.editingSchedule = schedule;
     this.isCreatingFutureSchedule.set(false);
+    this.saveDecisionVisible.set(false);
     this.resetForm(schedule);
     this.clearMessages();
     this.closeCorrection();
@@ -184,6 +190,7 @@ export class PersonalScheduleFacade {
   openFutureSchedule(): void {
     this.editingSchedule = null;
     this.isCreatingFutureSchedule.set(true);
+    this.saveDecisionVisible.set(false);
     this.resetForm(this.schedule());
     this.form.controls.fechaInicio.setValue(this.tomorrow());
     this.clearMessages();
@@ -193,6 +200,7 @@ export class PersonalScheduleFacade {
   closeEditor(): void {
     this.clearMessages();
     this.closeCorrection();
+    this.saveDecisionVisible.set(false);
     this.isCreatingFutureSchedule.set(false);
     this.editingSchedule = this.schedule();
     this.resetForm(this.schedule());
@@ -351,30 +359,19 @@ export class PersonalScheduleFacade {
         return true;
       }
 
-      // Un cambio de fecha retroactivo debe crear una nueva vigencia para conservar
-      // el tramo anterior y sus marcaciones históricas, en lugar de mover el registro actual.
+      // Si se mueve hacia adelante una vigencia retroactiva, la UI pide elegir entre
+      // corregir el registro actual o crear una nueva versión para conservar el tramo anterior.
       if (
         isRetroactiveCorrection
         && fechaInicio !== current.fechaInicio
         && current.id === this.schedule()?.id
         && fechaInicio > current.fechaInicio
       ) {
-        const replaced = await firstValueFrom(
-          this.service.reemplazarHorario(current.id, {
-            ...request,
-            fechaInicio,
-            correccionRetroactiva: true
-          } satisfies ReemplazarHorarioRequest).pipe(timeout(REQUEST_TIMEOUT_MS))
-        );
-        await this.finishMutation(replaced, 'Horario reemplazado correctamente. Se conservó la vigencia anterior.');
-        return true;
+        this.saveDecisionVisible.set(true);
+        return false;
       }
 
-      await this.correct(current, {
-        ...request,
-        correccionRetroactiva: isRetroactiveCorrection,
-        ...(fechaInicio !== current.fechaInicio ? { fechaInicio } : {})
-      });
+      await this.persistSchedule(current, request, isRetroactiveCorrection, undefined);
       return !this.correctionVisible();
     } catch (error) {
       this.error.set(formatApiErrorMessage(error as HttpErrorResponse, 'No se pudo guardar el horario.'));
@@ -382,6 +379,86 @@ export class PersonalScheduleFacade {
     } finally {
       this.isSaving.set(false);
     }
+  }
+
+  async confirmSaveDecision(decision: ScheduleSaveDecision): Promise<boolean> {
+    if (!this.saveDecisionVisible()) return false;
+
+    const current = this.isCreatingFutureSchedule() ? null : (this.editingSchedule ?? this.schedule());
+    if (!current) {
+      this.saveDecisionVisible.set(false);
+      return false;
+    }
+
+    this.isSaving.set(true);
+    this.saveDecisionVisible.set(false);
+    this.clearMessages();
+    try {
+      const raw = this.form.getRawValue();
+      const fechaInicio = raw.fechaInicio;
+      const request = this.buildRequest(this.contract?.modalidad ?? current.modalidad ?? 'FULL_TIME');
+      const isRetroactiveCorrection = fechaInicio <= this.today();
+      await this.persistSchedule(current, request, isRetroactiveCorrection, decision);
+      return !this.correctionVisible();
+    } catch (error) {
+      this.error.set(formatApiErrorMessage(error as HttpErrorResponse, 'No se pudo guardar el horario.'));
+      return false;
+    } finally {
+      this.isSaving.set(false);
+    }
+  }
+
+  cancelSaveDecision(): void {
+    this.saveDecisionVisible.set(false);
+  }
+
+  async deleteSchedule(schedule: HorarioResponse): Promise<boolean> {
+    if (!this.canMutateOperationalData() || !this.employeeId || !schedule?.id) return false;
+
+    if (schedule.id === this.schedule()?.id) {
+      this.error.set('El horario vigente no se puede eliminar. Puedes editarlo o finalizarlo.');
+      return false;
+    }
+
+    this.isDeleting.set(true);
+    this.clearMessages();
+    try {
+      await firstValueFrom(this.service.eliminarHorario(schedule.id).pipe(timeout(REQUEST_TIMEOUT_MS)));
+      this.success.set('Horario eliminado correctamente.');
+      await this.loadHistory(this.employeeId);
+      return true;
+    } catch (error) {
+      this.error.set(formatApiErrorMessage(error as HttpErrorResponse, 'No se pudo eliminar el horario.'));
+      return false;
+    } finally {
+      this.isDeleting.set(false);
+    }
+  }
+
+  private async persistSchedule(
+    current: HorarioResponse,
+    request: ReturnType<PersonalScheduleFacade['buildRequest']>,
+    isRetroactiveCorrection: boolean,
+    decision: ScheduleSaveDecision | undefined
+  ): Promise<void> {
+    const fechaInicio = this.form.controls.fechaInicio.value;
+    if (decision === 'reemplazar') {
+      const replaced = await firstValueFrom(
+        this.service.reemplazarHorario(current.id, {
+          ...request,
+          fechaInicio,
+          correccionRetroactiva: true
+        } satisfies ReemplazarHorarioRequest).pipe(timeout(REQUEST_TIMEOUT_MS))
+      );
+      await this.finishMutation(replaced, 'Horario reemplazado correctamente. Se conservó la vigencia anterior.');
+      return;
+    }
+
+    await this.correct(current, {
+      ...request,
+      correccionRetroactiva: isRetroactiveCorrection,
+      ...(fechaInicio !== current.fechaInicio ? { fechaInicio } : {})
+    });
   }
 
   async applyCorrection(action: CorrectionAction): Promise<boolean> {

@@ -18,6 +18,7 @@ public interface IHorario {
     HorarioResponse registrarHorario(RegistrarHorarioRequest request);
     HorarioResponse reemplazarHorario(Long idHorario, ReemplazarHorarioRequest request);
     HorarioResponse corregirHorario(Long idHorario, CorregirHorarioRequest request);
+    void eliminarHorario(Long idHorario);
     HorarioResponse finalizarHorario(Long idHorario, FinalizarHorarioRequest request);
     ExcepcionHorarioResponse registrarExcepcion(Long idHorario, RegistrarExcepcionHorarioRequest request);
     ExcepcionHorarioResponse actualizarExcepcion(Long idHorario, Long idExcepcion, RegistrarExcepcionHorarioRequest request);

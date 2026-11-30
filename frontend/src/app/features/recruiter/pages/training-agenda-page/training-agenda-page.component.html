@@ -138,7 +138,9 @@
       <div class="sec">
         <div class="sec__h">
           <h3>{{ canManage ? 'Postulantes asignados' : 'Participantes' }}</h3>
-          <small>{{ grupo.detalles.length }} participante{{ grupo.detalles.length === 1 ? '' : 's' }}</small>
+          @if (canManage) {
+            <small>{{ grupo.detalles.length }} participante{{ grupo.detalles.length === 1 ? '' : 's' }}</small>
+          }
         </div>
         @if (selectedGroupDetailLoading()) {
           <p class="empty-note">Cargando participantes…</p>
@@ -146,14 +148,15 @@
           <div class="mrows">
             @for (detalle of grupo.detalles; track detalle.id) {
               <div class="mrow" [class.mrow--training]="!canManage">
-                <div class="mrow__person">
+                @if (canManage) {
+                  <div class="mrow__person">
                   <span class="av">{{ iniciales(detalle.postulacion) }}</span>
                   <div class="mrow__id">
                     <strong>{{ nombreCompleto(detalle.postulacion) }}</strong>
                     <small>DNI {{ documento(detalle.postulacion) }} · {{ resultStateLabel(detalle.estadoCapacitacion) }}</small>
                   </div>
-                </div>
-                @if (canManage && grupo.estado === 'ABIERTO') {
+                  </div>
+                @if (grupo.estado === 'ABIERTO') {
                   <div class="mrow__act">
                     @if (isMoving(detalle.id)) {
                       <span class="mrow__move">
@@ -172,12 +175,13 @@
                       <button type="button" class="mini mini--danger" [disabled]="opBusy()" (click)="retire(detalle.postulacion.id)">Retirar</button>
                     }
                   </div>
-                } @else if (canManage) {
+                } @else {
                   <div class="mrow__act">
                     <small class="muted">grupo iniciado</small>
                     <button type="button" class="mini mini--danger" [disabled]="opBusy()" (click)="openBaja(detalle.postulacion, grupo)" [attr.aria-label]="'Dar de baja a ' + nombreCompleto(detalle.postulacion)"><i class="ti ti-user-off" aria-hidden="true"></i>Baja</button>
                   </div>
-                } @else {
+                }
+              } @else {
                   <article class="training-participant" [class.training-participant--expanded]="isTrainingDetailExpanded(detalle.id)">
                     <button
                       type="button"

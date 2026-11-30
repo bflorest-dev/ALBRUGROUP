@@ -38,4 +38,6 @@ public interface AjusteJornadaRepository extends JpaRepository<AjusteJornada, Lo
     );
 
     Optional<AjusteJornada> findByIdAndIdEmpleado(Long id, Long idEmpleado);
+
+    boolean existsByHorarioId(Long horarioId);
 }

@@ -10,6 +10,8 @@ import java.util.Optional;
 public interface ExcepcionHorarioRepository extends JpaRepository<ExcepcionHorario, Long> {
     Optional<ExcepcionHorario> findByHorarioIdAndFecha(Long idHorario, LocalDate fecha);
 
+    boolean existsByHorarioId(Long horarioId);
+
     List<ExcepcionHorario> findByHorarioIdInAndFechaBetween(
             List<Long> idHorarios,
             LocalDate desde,

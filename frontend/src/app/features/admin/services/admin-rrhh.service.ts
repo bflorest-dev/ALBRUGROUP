@@ -113,6 +113,10 @@ export class AdminRrhhService {
     return this.http.patch<HorarioResponse>(`${this.horariosUrl}/${idHorario}`, request);
   }
 
+  eliminarHorario(idHorario: number): Observable<void> {
+    return this.http.delete<void>(`${this.horariosUrl}/${idHorario}`);
+  }
+
   registrarExcepcionHorario(
     idHorario: number,
     request: RegistrarExcepcionHorarioRequest

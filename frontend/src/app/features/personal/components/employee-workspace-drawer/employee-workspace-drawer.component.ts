@@ -22,7 +22,7 @@ import { ambitoProveedorPorRol, esRolDeEquipo, esRolDeEmpresa, puedeMultiEquipo,
 import { AdminRrhhService } from '../../../admin/services/admin-rrhh.service';
 import { AdminEquipoService, AmbitoProveedor, EquipoResponse, ProveedorLite } from '../../../admin/services/admin-equipo.service';
 import { PersonalDirectoryRow } from '../../facades/personal-workspace.facade';
-import { PersonalScheduleFacade } from '../../facades/personal-schedule.facade';
+import { PersonalScheduleFacade, ScheduleSaveDecision } from '../../facades/personal-schedule.facade';
 import { ScheduleWeekEditorComponent } from '../../../../shared/components/schedule-week-editor/schedule-week-editor.component';
 import { ScheduleExtensionTimelineComponent } from '../../../../shared/components/schedule-extension-timeline/schedule-extension-timeline.component';
 import { ScheduleShiftEditorComponent } from '../../../../shared/components/schedule-shift-editor/schedule-shift-editor.component';
@@ -150,6 +150,7 @@ export class EmployeeWorkspaceDrawerComponent {
   protected readonly isSavingProviders = signal(false);
   protected readonly actionError = signal('');
   protected readonly actionSuccess = signal('');
+  protected readonly schedulePendingDeletion = signal<HorarioResponse | null>(null);
   protected readonly rolePrincipal = signal('');
   protected readonly secondaryRoles = signal<string[]>([]);
   private readonly persistedRolePrincipal = signal('');
@@ -313,6 +314,7 @@ export class EmployeeWorkspaceDrawerComponent {
       this.specificScheduleDateError.set('');
       this.selectedScheduleDayDate.set(null);
       this.resetDayConfirming.set(false);
+      this.schedulePendingDeletion.set(null);
       this.isEditingContract.set(false);
       this.editDataSection.set(null);
       this.employeeDetails.set(null);
@@ -342,6 +344,7 @@ export class EmployeeWorkspaceDrawerComponent {
 
     this.section.set(section);
     this.subview.set('none');
+    this.schedulePendingDeletion.set(null);
     this.clearActionFeedback();
     if (section === 'roles' && this.canManageRoles() && !this.roleAudit().length) {
       const employeeId = this.row()?.employee.idEmpleado;
@@ -355,7 +358,7 @@ export class EmployeeWorkspaceDrawerComponent {
   }
 
   protected isBusy(): boolean {
-    return this.isSavingPersonal() || this.isSavingEmployeeData() || this.isDismissing() || this.isSavingContract() || this.isSavingTeam() || this.isSavingProviders() || this.isSavingEmpresas() || this.isSavingRoles() || this.scheduleFacade.isSaving() || this.scheduleFacade.isApplyingCorrection() || this.isSavingAdjustment();
+    return this.isSavingPersonal() || this.isSavingEmployeeData() || this.isDismissing() || this.isSavingContract() || this.isSavingTeam() || this.isSavingProviders() || this.isSavingEmpresas() || this.isSavingRoles() || this.scheduleFacade.isSaving() || this.scheduleFacade.isDeleting() || this.scheduleFacade.isApplyingCorrection() || this.isSavingAdjustment();
   }
 
   protected canManageTeam(row?: PersonalDirectoryRow | null): boolean {
@@ -889,6 +892,41 @@ export class EmployeeWorkspaceDrawerComponent {
 
   protected selectScheduleHistory(schedule: HorarioResponse): void {
     this.openScheduleEditor(schedule);
+  }
+
+  protected async confirmScheduleSave(decision: ScheduleSaveDecision): Promise<void> {
+    const saved = await this.scheduleFacade.confirmSaveDecision(decision);
+    if (!saved) return;
+    this.subview.set('none');
+    this.actionSuccess.set(this.scheduleFacade.success());
+    this.employeeChanged.emit();
+  }
+
+  protected cancelScheduleSaveDecision(): void {
+    this.scheduleFacade.cancelSaveDecision();
+  }
+
+  protected openScheduleDeletion(schedule: HorarioResponse): void {
+    if (schedule.id === this.schedule()?.id || this.scheduleFacade.isDeleting()) return;
+    this.clearActionFeedback();
+    this.schedulePendingDeletion.set(schedule);
+  }
+
+  protected cancelScheduleDeletion(): void {
+    this.schedulePendingDeletion.set(null);
+  }
+
+  protected async confirmScheduleDeletion(): Promise<void> {
+    const schedule = this.schedulePendingDeletion();
+    if (!schedule) return;
+    const deleted = await this.scheduleFacade.deleteSchedule(schedule);
+    if (!deleted) {
+      this.actionError.set(this.scheduleFacade.error());
+      return;
+    }
+    this.schedulePendingDeletion.set(null);
+    this.actionSuccess.set(this.scheduleFacade.success());
+    this.employeeChanged.emit();
   }
 
   protected async saveSchedule(): Promise<void> {

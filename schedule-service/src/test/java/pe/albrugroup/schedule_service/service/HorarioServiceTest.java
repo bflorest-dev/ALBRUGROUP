@@ -21,6 +21,7 @@ import pe.albrugroup.schedule_service.exception.BadRequestException;
 import pe.albrugroup.schedule_service.exception.ConflictException;
 import pe.albrugroup.schedule_service.exception.ForbiddenException;
 import pe.albrugroup.schedule_service.repository.AsistenciaRepository;
+import pe.albrugroup.schedule_service.repository.AjusteJornadaRepository;
 import pe.albrugroup.schedule_service.repository.ExcepcionHorarioRepository;
 import pe.albrugroup.schedule_service.repository.HorarioRepository;
 import pe.albrugroup.schedule_service.service.mapper.HorarioMapper;
@@ -46,6 +47,8 @@ class HorarioServiceTest {
     private ExcepcionHorarioRepository excepcionHorarioRepository;
     @Mock
     private AsistenciaRepository asistenciaRepository;
+    @Mock
+    private AjusteJornadaRepository ajusteJornadaRepository;
     @Mock
     private PoliticaModalidadService politicaModalidadService;
     @Mock
@@ -250,6 +253,61 @@ class HorarioServiceTest {
                 .hasMessageContaining("horario futuro");
 
         verify(horarioRepository, never()).save(any(Horario.class));
+    }
+
+    @Test
+    void noPermiteEliminarElHorarioVigente() {
+        Horario actual = horarioActual();
+        when(horarioRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(actual));
+        when(horarioRepository.findHorarioVigente(10L, OperationalDateTime.today())).thenReturn(Optional.of(actual));
+
+        assertThatThrownBy(() -> service.eliminarHorario(1L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("vigente");
+
+        verify(horarioRepository, never()).delete(any(Horario.class));
+    }
+
+    @Test
+    void eliminaUnaVersionAnteriorSinDependencias() {
+        Horario anterior = Horario.builder()
+                .id(2L)
+                .idEmpleado(10L)
+                .idContrato(20L)
+                .fechaInicio(OperationalDateTime.today().minusDays(30))
+                .fechaFin(OperationalDateTime.today().minusDays(11))
+                .build();
+        when(horarioRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(anterior));
+        when(horarioRepository.findHorarioVigente(10L, OperationalDateTime.today())).thenReturn(Optional.of(horarioActual()));
+        when(horarioRepository.countByIdEmpleado(10L)).thenReturn(2L);
+        when(asistenciaRepository.existsByIdHorario(2L)).thenReturn(false);
+        when(ajusteJornadaRepository.existsByHorarioId(2L)).thenReturn(false);
+        when(excepcionHorarioRepository.existsByHorarioId(2L)).thenReturn(false);
+
+        service.eliminarHorario(2L);
+
+        verify(horarioRepository).delete(anterior);
+    }
+
+    @Test
+    void noPermiteEliminarUnaVersionConAsistencias() {
+        Horario anterior = Horario.builder()
+                .id(2L)
+                .idEmpleado(10L)
+                .idContrato(20L)
+                .fechaInicio(OperationalDateTime.today().minusDays(30))
+                .fechaFin(OperationalDateTime.today().minusDays(11))
+                .build();
+        when(horarioRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(anterior));
+        when(horarioRepository.findHorarioVigente(10L, OperationalDateTime.today())).thenReturn(Optional.of(horarioActual()));
+        when(horarioRepository.countByIdEmpleado(10L)).thenReturn(2L);
+        when(asistenciaRepository.existsByIdHorario(2L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.eliminarHorario(2L))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("asistencias");
+
+        verify(horarioRepository, never()).delete(any(Horario.class));
     }
 
     private Horario horarioActual() {
