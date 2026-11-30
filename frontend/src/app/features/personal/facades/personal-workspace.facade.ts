@@ -83,6 +83,13 @@ export interface PersonalProviderGroup {
 
 export type PersonalScopeType = 'TEAM' | 'PROVIDER' | 'NONE';
 
+interface PersonalWorkspaceUiState {
+  search: string;
+  selectedEmployeeId: number | null;
+}
+
+const PERSONAL_WORKSPACE_UI_STATE_KEY = 'personal-workspace-ui-state-v1';
+
 export interface PersonalRoleGroup {
   role: string;
   employees: PersonalDirectoryRow[];
@@ -218,6 +225,12 @@ export class PersonalWorkspaceFacade implements OnDestroy {
   readonly selectedRow = computed(() =>
     this.rows().find((row) => row.employee.idEmpleado === this.selectedEmployeeId()) ?? null
   );
+
+  constructor() {
+    const state = this.readUiState();
+    this.search.set(state.search);
+    this.selectedEmployeeId.set(state.selectedEmployeeId);
+  }
 
   readonly companyOptions = computed<string[]>(() => {
     const unique = new Set<string>();
@@ -382,6 +395,7 @@ export class PersonalWorkspaceFacade implements OnDestroy {
         this.canReadRoles() ? this.loadProviderScopes() : Promise.resolve(),
         this.loadLiveState()
       ]);
+      this.restoreSelectedEmployee();
       this.startRealtime();
     } catch (error) {
       this.errorMessage.set(formatApiErrorMessage(error as HttpErrorResponse, 'No se pudo cargar el personal.'));
@@ -400,10 +414,38 @@ export class PersonalWorkspaceFacade implements OnDestroy {
 
   selectEmployee(empleadoId: number): void {
     this.selectedEmployeeId.set(empleadoId);
+    this.persistUiState();
   }
 
   closeEmployee(): void {
     this.selectedEmployeeId.set(null);
+    this.persistUiState();
+  }
+
+  setSearch(value: string): void {
+    this.search.set(value);
+    this.clearSelectionIfHidden();
+    this.persistUiState();
+  }
+
+  setCategoryFilter(value: PersonalCategoryFilter): void {
+    this.categoryFilter.set(value);
+    this.clearSelectionIfHidden();
+  }
+
+  setRoleFilter(value: string): void {
+    this.roleFilter.set(value);
+    this.clearSelectionIfHidden();
+  }
+
+  setCompanyFilter(value: string | null): void {
+    this.companyFilter.set(value);
+    this.clearSelectionIfHidden();
+  }
+
+  setShowHiddenRoles(value: boolean): void {
+    this.showHiddenRoles.set(value);
+    this.clearSelectionIfHidden();
   }
 
   presenceStatus(empleadoId: number): PersonalPresenceStatus {
@@ -469,6 +511,48 @@ export class PersonalWorkspaceFacade implements OnDestroy {
       );
     } finally {
       this.isLoadingLiveState.set(false);
+    }
+  }
+
+  private restoreSelectedEmployee(): void {
+    this.clearSelectionIfHidden();
+  }
+
+  private clearSelectionIfHidden(): void {
+    const selectedId = this.selectedEmployeeId();
+    if (selectedId === null || !this.employees().length) return;
+    if (this.rows().some((row) => row.employee.idEmpleado === selectedId)) return;
+    this.selectedEmployeeId.set(null);
+    this.persistUiState();
+  }
+
+  private readUiState(): PersonalWorkspaceUiState {
+    const fallback: PersonalWorkspaceUiState = { search: '', selectedEmployeeId: null };
+    try {
+      if (typeof window === 'undefined') return fallback;
+      const raw = window.sessionStorage.getItem(PERSONAL_WORKSPACE_UI_STATE_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw) as Partial<PersonalWorkspaceUiState>;
+      return {
+        search: typeof parsed.search === 'string' ? parsed.search : '',
+        selectedEmployeeId: typeof parsed.selectedEmployeeId === 'number' && Number.isInteger(parsed.selectedEmployeeId)
+          ? parsed.selectedEmployeeId
+          : null
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  private persistUiState(): void {
+    try {
+      if (typeof window === 'undefined') return;
+      window.sessionStorage.setItem(PERSONAL_WORKSPACE_UI_STATE_KEY, JSON.stringify({
+        search: this.search(),
+        selectedEmployeeId: this.selectedEmployeeId()
+      } satisfies PersonalWorkspaceUiState));
+    } catch {
+      // La persistencia de UI es opcional; no debe bloquear la gestión del personal.
     }
   }
 

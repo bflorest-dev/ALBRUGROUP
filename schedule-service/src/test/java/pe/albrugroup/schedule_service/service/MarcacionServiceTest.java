@@ -284,6 +284,22 @@ class MarcacionServiceTest {
     }
 
     @Test
+    void sincronizaLasAsistenciasDelRangoSinCambiarLasMarcacionesReales() {
+        reloj(12, 0);
+        Asistencia asistencia = asistenciaOnline(LocalDateTime.of(DIA, LocalTime.of(8, 5)), 0);
+        when(asistenciaRepository.findByIdEmpleadoAndFechaBetweenOrderByFechaAsc(
+                EMP, DIA, DIA.plusDays(2))).thenReturn(List.of(asistencia));
+
+        service.sincronizarAsistenciasConJornadaEfectiva(EMP, DIA, DIA.plusDays(2));
+
+        assertThat(asistencia.getEntradaProgramada()).isEqualTo(LocalTime.of(8, 0));
+        assertThat(asistencia.getSalidaProgramada()).isEqualTo(LocalTime.of(17, 0));
+        assertThat(asistencia.getFechaHoraIngreso()).isEqualTo(LocalDateTime.of(DIA, LocalTime.of(8, 5)));
+        verify(asistenciaRepository).save(asistencia);
+        verify(resumenMensualService, org.mockito.Mockito.never()).recalcular(anyLong(), any(Integer.class), any(Integer.class));
+    }
+
+    @Test
     void rechazaProgramarAlmuerzoParaFechaPasadaSinCrearAsistencia() {
         reloj(8, 0);
 

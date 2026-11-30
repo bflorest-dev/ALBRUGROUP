@@ -38,20 +38,20 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
     <label class="search-field">
       <i class="ti ti-search" aria-hidden="true"></i>
       <span class="sr-only">Buscar personal</span>
-      <input type="search" [ngModel]="facade.search()" (ngModelChange)="facade.search.set($event)" placeholder="Nombre, DNI, correo o usuario…" />
+      <input type="search" [ngModel]="facade.search()" (ngModelChange)="facade.setSearch($event)" placeholder="Nombre, DNI, correo o usuario…" />
     </label>
     <div class="category-segments" role="group" aria-label="Categoría de personal">
       @for (option of [{value:'TODOS',label:'Activos'},{value:'OPERATIVO',label:'Operativo'},{value:'ESTRUCTURAL',label:'Estructural'},{value:'MANTENIMIENTO',label:'Mantenimiento'},{value:'INACTIVO',label:'Inactivos'}]; track option.value) {
         <button type="button" [class.active]="facade.categoryFilter() === option.value" (click)="setCategoryFilter($any(option.value))">{{ option.label }}</button>
       }
     </div>
-    <label class="select-field"><span class="sr-only">Rol principal</span><select [ngModel]="facade.roleFilter()" (ngModelChange)="facade.roleFilter.set($event)"><option value="">Rol principal</option>@for (role of facade.roleOptions(); track role) {<option [value]="role">{{ label(role) }}</option>}</select></label>
+    <label class="select-field"><span class="sr-only">Rol principal</span><select [ngModel]="facade.roleFilter()" (ngModelChange)="facade.setRoleFilter($event)"><option value="">Rol principal</option>@for (role of facade.roleOptions(); track role) {<option [value]="role">{{ label(role) }}</option>}</select></label>
     <button class="mobile-role-trigger" type="button" aria-haspopup="dialog" [attr.aria-expanded]="rolePickerVisible()" (click)="openRolePicker()">
       <i class="ti ti-briefcase" aria-hidden="true"></i>
       <span>{{ facade.roleFilter() ? label(facade.roleFilter()) : 'Rol principal' }}</span>
       <i class="ti ti-chevron-down" aria-hidden="true"></i>
     </button>
-    <label class="hidden-role-toggle" aria-label="Mostrar roles ocultos"><input type="checkbox" [checked]="facade.showHiddenRoles()" (change)="facade.showHiddenRoles.set($any($event.target).checked)"/><i class="ti ti-eye"></i><span>Roles ocultos</span></label>
+    <label class="hidden-role-toggle" aria-label="Mostrar roles ocultos"><input type="checkbox" [checked]="facade.showHiddenRoles()" (change)="facade.setShowHiddenRoles($any($event.target).checked)"/><i class="ti ti-eye"></i><span>Roles ocultos</span></label>
   </section>
 
   @if (rolePickerVisible()) {
@@ -91,10 +91,10 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   @if (facade.isAdmin() && facade.companyOptions().length) {
     <div class="company-filter-bar" role="group" aria-label="Filtrar por empresa">
       <button type="button" class="company-tab" [class.active]="facade.companyFilter() === null"
-              (click)="facade.companyFilter.set(null)">Todas</button>
+              (click)="facade.setCompanyFilter(null)">Todas</button>
       @for (company of facade.companyOptions(); track company) {
         <button type="button" class="company-tab" [class.active]="facade.companyFilter() === company"
-                (click)="facade.companyFilter.set(company)">{{ company }}</button>
+                (click)="facade.setCompanyFilter(company)">{{ company }}</button>
       }
     </div>
   }

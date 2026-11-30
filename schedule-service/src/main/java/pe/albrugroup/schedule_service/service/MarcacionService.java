@@ -53,6 +53,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -534,6 +535,36 @@ public class MarcacionService {
         // El resumen de meses cerrados es un snapshot materializado. Debe reconstruirse incluso si
         // todavía no existe una fila de asistencia: una excepcion puede cambiar la laborabilidad del dia.
         resumenMensualService.recalcularSiCorresponde(idEmpleado, fecha);
+    }
+
+    /**
+     * Reconcilia las asistencias materializadas de un rango después de una corrección de horario base.
+     * Las marcaciones reales se conservan; solo se actualizan la jornada aplicada, la referencia
+     * programada y los acumuladores que dependen de ella. El resumen de cada mes cerrado se recalcula
+     * una sola vez, incluso cuando el rango contiene varios días.
+     */
+    @Transactional
+    public void sincronizarAsistenciasConJornadaEfectiva(Long idEmpleado, LocalDate desde, LocalDate hasta) {
+        if (desde == null || hasta == null || desde.isAfter(hasta)) {
+            return;
+        }
+
+        List<Asistencia> asistencias = asistenciaRepository
+                .findByIdEmpleadoAndFechaBetweenOrderByFechaAsc(idEmpleado, desde, hasta);
+        asistencias.forEach(asistencia -> {
+            JornadaEfectivaResponse jornada = jornadaEfectivaResolver
+                    .resolverSiExiste(idEmpleado, asistencia.getFecha())
+                    .orElse(null);
+            sincronizarReferenciaProgramada(asistencia, jornada);
+        });
+
+        for (YearMonth periodo = YearMonth.from(desde);
+             !periodo.isAfter(YearMonth.from(hasta));
+             periodo = periodo.plusMonths(1)) {
+            if (periodo.isBefore(OperationalDateTime.currentMonth())) {
+                resumenMensualService.recalcular(idEmpleado, periodo.getYear(), periodo.getMonthValue());
+            }
+        }
     }
 
     private void sincronizarReferenciaProgramada(Asistencia asistencia, JornadaEfectivaResponse jornada) {

@@ -218,6 +218,12 @@ public class HorarioService implements IHorario {
         nuevo.getDetalles().forEach(detalle -> detalle.setHorario(nuevo));
 
         Horario savedHorario = horarioRepository.save(nuevo);
+        horarioRepository.flush();
+        reconciliarAsistenciasAfectadas(
+                savedHorario.getIdEmpleado(),
+                request.getFechaInicio(),
+                fechaFinParaReconciliacion(savedHorario)
+        );
         attendanceRealtimeNotifier.publishAfterCommit(
                 "HORARIO_AFECTADO",
                 "HORARIO",
@@ -232,6 +238,7 @@ public class HorarioService implements IHorario {
     @Transactional
     public HorarioResponse corregirHorario(Long idHorario, CorregirHorarioRequest request) {
         Horario horario = getHorarioById(idHorario);
+        LocalDate fechaInicioAnterior = horario.getFechaInicio();
         LocalDate fechaAplicada = request.getFechaInicio() != null
                 ? request.getFechaInicio()
                 : horario.getFechaInicio();
@@ -269,6 +276,15 @@ public class HorarioService implements IHorario {
                 });
 
         Horario savedHorario = horarioRepository.save(horario);
+        horarioRepository.flush();
+        LocalDate fechaInicioAfectada = fechaInicioAnterior.isBefore(savedHorario.getFechaInicio())
+                ? fechaInicioAnterior
+                : savedHorario.getFechaInicio();
+        reconciliarAsistenciasAfectadas(
+                savedHorario.getIdEmpleado(),
+                fechaInicioAfectada,
+                fechaFinParaReconciliacion(savedHorario)
+        );
         attendanceRealtimeNotifier.publishAfterCommit(
                 "HORARIO_CORREGIDO",
                 "HORARIO",
@@ -365,6 +381,17 @@ public class HorarioService implements IHorario {
 
         horario.setFechaInicio(nuevaFechaInicio);
         horarioRepository.flush();
+    }
+
+    private void reconciliarAsistenciasAfectadas(Long idEmpleado, LocalDate desde, LocalDate hasta) {
+        marcacionService.sincronizarAsistenciasConJornadaEfectiva(idEmpleado, desde, hasta);
+    }
+
+    private LocalDate fechaFinParaReconciliacion(Horario horario) {
+        LocalDate hoy = OperationalDateTime.today();
+        return horario.getFechaFin() == null || horario.getFechaFin().isAfter(hoy)
+                ? hoy
+                : horario.getFechaFin();
     }
 
     private boolean validarCorreccionRetroactiva(

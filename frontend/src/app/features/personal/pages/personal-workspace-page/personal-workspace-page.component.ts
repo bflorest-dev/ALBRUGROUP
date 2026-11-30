@@ -51,7 +51,7 @@ export class PersonalWorkspacePageComponent {
   }
 
   protected setCategoryFilter(value: PersonalCategoryFilter): void {
-    this.facade.categoryFilter.set(value);
+    this.facade.setCategoryFilter(value);
     const categoryToExpand = value === 'INACTIVO' ? 'SIN_CATEGORIA' : value;
     if (categoryToExpand !== 'TODOS') {
       this.expandedCategories.update((current) => new Set([...current, categoryToExpand]));
@@ -132,7 +132,7 @@ export class PersonalWorkspacePageComponent {
   }
 
   protected selectRoleFilter(value: string): void {
-    this.facade.roleFilter.set(value);
+    this.facade.setRoleFilter(value);
     this.closeRolePicker();
   }
 

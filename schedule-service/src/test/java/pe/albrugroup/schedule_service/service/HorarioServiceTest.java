@@ -61,6 +61,8 @@ class HorarioServiceTest {
     private CurrentUser currentUser;
     @Mock
     private AttendanceRealtimeNotifier attendanceRealtimeNotifier;
+    @Mock
+    private MarcacionService marcacionService;
 
     @InjectMocks
     private HorarioService service;
@@ -134,6 +136,8 @@ class HorarioServiceTest {
         ArgumentCaptor<Horario> saved = ArgumentCaptor.forClass(Horario.class);
         verify(horarioRepository, org.mockito.Mockito.times(2)).save(saved.capture());
         assertThat(saved.getAllValues().get(1).getFechaInicio()).isEqualTo(fechaNueva);
+        verify(marcacionService).sincronizarAsistenciasConJornadaEfectiva(
+                10L, fechaNueva, OperationalDateTime.today());
         verify(asistenciaRepository, never()).existsByIdEmpleadoAndFechaGreaterThanEqual(any(), any());
     }
 
@@ -181,6 +185,8 @@ class HorarioServiceTest {
         assertThat(anterior.getFechaFin()).isEqualTo(fechaNueva.minusDays(1));
         verify(horarioRepository).save(anterior);
         verify(horarioRepository).save(actual);
+        verify(marcacionService).sincronizarAsistenciasConJornadaEfectiva(
+                10L, fechaNueva, OperationalDateTime.today());
     }
 
     @Test
