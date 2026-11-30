@@ -72,7 +72,7 @@ describe('ScheduleWeekEditorComponent', () => {
     expect(form.get('detalles.6.descansoPrincipal')?.value).toBe('false');
   });
 
-  it('en un horario nuevo usa siempre el primer descanso como principal', () => {
+  it('en un horario nuevo conserva el descanso principal existente al agregar otro descanso', () => {
     const form = component.horarioForm!;
     form.get('detalles.1.laborable')?.setValue('false');
     form.get('detalles.1.descansoPrincipal')?.setValue('false');
@@ -81,7 +81,38 @@ describe('ScheduleWeekEditorComponent', () => {
     fixture.componentRef.setInput('autoFirstPrincipal', true);
     fixture.detectChanges();
 
-    expect(form.get('detalles.1.descansoPrincipal')?.value).toBe('true');
-    expect(form.get('detalles.6.descansoPrincipal')?.value).toBe('false');
+    expect(form.get('detalles.1.descansoPrincipal')?.value).toBe('false');
+    expect(form.get('detalles.6.descansoPrincipal')?.value).toBe('true');
+
+    const editor = component as unknown as {
+      selectDay(index: number): void;
+      toggleLaborable(checked: boolean): void;
+    };
+    editor.selectDay(2);
+    editor.toggleLaborable(false);
+
+    expect(form.get('detalles.2.laborable')?.value).toBe('false');
+    expect(form.get('detalles.2.descansoPrincipal')?.value).toBe('false');
+    expect(form.get('detalles.6.descansoPrincipal')?.value).toBe('true');
+  });
+
+  it('en un horario nuevo usa el primer descanso como principal si no existe otro', () => {
+    const form = component.horarioForm!;
+    form.get('detalles').controls.forEach((ctrl) => {
+      ctrl.get('laborable')?.setValue('true');
+      ctrl.get('descansoPrincipal')?.setValue('false');
+    });
+
+    fixture.componentRef.setInput('autoFirstPrincipal', true);
+    fixture.detectChanges();
+
+    const editor = component as unknown as {
+      selectDay(index: number): void;
+      toggleLaborable(checked: boolean): void;
+    };
+    editor.selectDay(2);
+    editor.toggleLaborable(false);
+
+    expect(form.get('detalles.2.descansoPrincipal')?.value).toBe('true');
   });
 });

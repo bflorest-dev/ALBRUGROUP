@@ -285,7 +285,7 @@ export class ScheduleWeekEditorComponent implements OnChanges {
         this.refresh();
       });
     }
-    if (!this.readOnly && !this.singleDayMode) this.normalizeDescansoPrincipal(this.autoFirstPrincipal);
+    if (!this.readOnly && !this.singleDayMode) this.normalizeDescansoPrincipal();
     this.refresh();
     this.selected.set(null);
     this.resetBufferToPattern();
@@ -705,7 +705,7 @@ export class ScheduleWeekEditorComponent implements OnChanges {
     this.error.set(null);
     this.bLab.set(checked);
     this.detalles().at(i).get('laborable')?.setValue(checked ? 'true' : 'false');
-    this.normalizeDescansoPrincipal(this.autoFirstPrincipal);
+    this.normalizeDescansoPrincipal();
     this.refresh();
   }
 
@@ -723,12 +723,10 @@ export class ScheduleWeekEditorComponent implements OnChanges {
    * Garantiza exactamente un descanso principal entre los descansos (o ninguno si no hay descansos) y
    * limpia la marca en cualquier día laborable. Escribe sin emitir para no re-disparar el refresh.
    */
-  private normalizeDescansoPrincipal(forceFirst = false): void {
+  private normalizeDescansoPrincipal(): void {
     const controls = this.detalles().controls;
     const rests = controls.filter((ctrl) => ctrl.get('laborable')?.value !== 'true');
-    const principal = forceFirst
-      ? rests[0] ?? null
-      : rests.find((ctrl) => ctrl.get('descansoPrincipal')?.value === 'true') ?? rests[0] ?? null;
+    const principal = rests.find((ctrl) => ctrl.get('descansoPrincipal')?.value === 'true') ?? rests[0] ?? null;
     controls.forEach((ctrl) => {
       const field = ctrl.get('descansoPrincipal');
       if (!field) return;
