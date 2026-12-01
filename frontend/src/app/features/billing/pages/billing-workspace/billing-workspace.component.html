@@ -74,6 +74,10 @@
         <div class="billing-metric billing-metric--discount"><span>Descuentos</span><strong>{{ facade.money(planilla?.totalDescuentos) }}</strong></div>
         <div class="billing-metric billing-metric--bonus"><span>Bonificaciones</span><strong>{{ facade.money(planilla?.totalBonificaciones) }}</strong></div>
         <div class="billing-metric"><span>Empleados</span><strong>{{ facade.number(planilla?.cantidadEmpleados) }}</strong></div>
+        <div class="billing-metric billing-metric--paid">
+          <span>Pagados</span>
+          <strong>{{ facade.pagadosCount() }}/{{ facade.number(planilla?.cantidadEmpleados) }} · {{ facade.money(facade.totalPagado()) }}</strong>
+        </div>
       </div>
     </div>
   </section>
@@ -197,13 +201,16 @@
           </tr>
         </ng-template>
         <ng-template #body let-row>
-          <tr>
+          <tr [class.billing-row--paid]="facade.isPaid(row.idEmpleado)">
             <td class="billing-sticky-column billing-person">
               <div class="billing-person__inner">
                 <button class="billing-icon-button billing-icon-button--resumen" type="button" (click)="facade.openResumen(row)" pTooltip="Resumen de pago">
                   <i class="pi pi-receipt" aria-hidden="true"></i>
                 </button>
                 <strong>{{ row.nombres }}</strong>
+                @if (facade.isPaid(row.idEmpleado)) {
+                  <i class="pi pi-money-bill billing-paid-icon" aria-hidden="true" pTooltip="Pagado"></i>
+                }
               </div>
             </td>
             <td>{{ row.apellidos }}</td>
@@ -600,6 +607,37 @@
         <strong>{{ facade.money(resumen.remuneracionNeta) }}</strong>
       </div>
 
+      @let pago = facade.pagoDe(resumen.idEmpleado);
+      <div class="boleta__pay" [class.boleta__pay--done]="pago">
+        @if (pago) {
+          <div class="boleta__paid-badge">
+            <i class="pi pi-check-circle" aria-hidden="true"></i>
+            Pagado · {{ facade.money(pago.montoReal) }}
+          </div>
+          @if (pago.montoReal !== pago.montoCalculado) {
+            <div class="boleta__pay-note">Calculado: {{ facade.money(pago.montoCalculado) }}</div>
+          }
+          @if (pago.fechaPago) {
+            <div class="boleta__pay-note">Registrado el {{ facade.ajusteDate(pago.fechaPago) }}</div>
+          }
+          <button class="billing-secondary-button" type="button" (click)="facade.anularPago()" [disabled]="facade.isSavingPago()">
+            <i class="pi pi-undo" aria-hidden="true"></i>
+            Revertir pago
+          </button>
+        } @else {
+          <div class="boleta__section-title">Registrar pago</div>
+          <p class="billing-hint">Monto real a pagar (por defecto, el calculado). Si pagás otro monto por motivos externos, cámbialo y registra.</p>
+          <label class="billing-field">
+            <span>Monto real a pagar</span>
+            <input type="number" min="0" step="0.01" [ngModel]="facade.montoRealInput()" (ngModelChange)="facade.montoRealInput.set($event)" />
+          </label>
+          <button class="billing-primary-action billing-primary-action--pay" type="button" (click)="facade.registrarPago()" [disabled]="facade.isSavingPago()">
+            <i class="pi pi-money-bill" aria-hidden="true"></i>
+            Registrar pago
+          </button>
+        }
+      </div>
+
       <div class="boleta__bank">
         <div class="boleta__bank-title">Datos bancarios</div>
         @if (resumen.banco) {
@@ -632,7 +670,13 @@
           @for (bono of facade.bonosAsignables(); track bono.tipoBono) {
             <label class="billing-bono-option">
               <input type="checkbox" [checked]="bono.asignado" (change)="facade.toggleBono(bono.tipoBono, $any($event.target).checked)" />
-              <span>{{ bono.nombre }}</span>
+              <span class="billing-bono-name">{{ bono.nombre }}</span>
+              @let montoBono = facade.bonoCalculadoMonto(bono.tipoBono);
+              @if (bono.asignado && montoBono !== null) {
+                <span class="billing-bono-amount" [class.billing-bono-amount--zero]="montoBono === 0">
+                  {{ montoBono > 0 ? facade.money(montoBono) : 'no calificó' }}
+                </span>
+              }
             </label>
           } @empty {
             <p>No hay bonos en el catálogo.</p>

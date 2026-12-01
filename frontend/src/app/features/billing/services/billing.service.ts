@@ -53,6 +53,17 @@ export type BonoManualResponse = {
   registradoPor: string | null;
   registradoAt: string | null;
 };
+
+export type PagoResponse = {
+  idEmpleado: number;
+  anio: number;
+  mes: number;
+  montoCalculado: number;
+  montoReal: number;
+  comentario: string | null;
+  fechaPago: string | null;
+  registradoPor: string | null;
+};
 export type BillingTipoMovimiento = 'INGRESO' | 'DESCUENTO' | 'INFORMATIVO';
 
 export type DetallePlanillaResponse = {
@@ -306,6 +317,20 @@ export class BillingService {
 
   registrarBonoManual(request: { idEmpleado: number; anio: number; mes: number; tipoBono: BillingTipoBono; monto: number }): Observable<BonoManualResponse> {
     return this.http.post<BonoManualResponse>(`${this.billingUrl}/bonos-manuales`, request);
+  }
+
+  listarPagos(anio: number, mes: number): Observable<PagoResponse[]> {
+    return this.http.get<PagoResponse[]>(`${this.billingUrl}/pagos`, { params: this.periodParams(anio, mes) });
+  }
+
+  registrarPago(request: { idEmpleado: number; anio: number; mes: number; montoReal?: number; comentario?: string }): Observable<PagoResponse> {
+    return this.http.post<PagoResponse>(`${this.billingUrl}/pagos`, request);
+  }
+
+  anularPago(idEmpleado: number, anio: number, mes: number): Observable<void> {
+    return this.http.delete<void>(`${this.billingUrl}/pagos`, {
+      params: this.periodParams(anio, mes).set('idEmpleado', idEmpleado)
+    });
   }
 
   private periodParams(anio: number, mes: number): HttpParams {

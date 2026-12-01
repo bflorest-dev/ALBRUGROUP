@@ -1,10 +1,12 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
+  BillingConcepto,
   BillingModalidad,
   BillingService,
   BillingTipoBono,
   EmpleadoBonoResponse,
+  PagoResponse,
   MatrizPlanillaRequest,
   MatrizPlanillaResponse,
   PlanillaAjustesResponse,
@@ -45,6 +47,18 @@ export class BillingWorkspaceFacade {
   readonly bonoAsignaciones = signal<EmpleadoBonoResponse[]>([]);
   readonly isSavingBonos = signal(false);
   readonly liderazgoMonto = signal<number | null>(null);
+  readonly pagos = signal<PagoResponse[]>([]);
+  readonly montoRealInput = signal<number | null>(null);
+  readonly isSavingPago = signal(false);
+  readonly pagosByEmpleado = computed(() => new Map(this.pagos().map(p => [p.idEmpleado, p])));
+  readonly pagadosCount = computed(() => {
+    const ids = new Set(this.rows().map(r => r.idEmpleado));
+    return this.pagos().filter(p => ids.has(p.idEmpleado)).length;
+  });
+  readonly totalPagado = computed(() => {
+    const ids = new Set(this.rows().map(r => r.idEmpleado));
+    return this.pagos().filter(p => ids.has(p.idEmpleado)).reduce((acc, p) => acc + Number(p.montoReal ?? 0), 0);
+  });
   // LIDERAZGO y ADICIONAL son manuales (monto por periodo), no asignacion permanente: no se togglean aqui.
   readonly bonosAsignables = computed(() =>
     this.bonoAsignaciones().filter(b => b.tipoBono !== 'LIDERAZGO' && b.tipoBono !== 'ADICIONAL'));
@@ -115,7 +129,7 @@ export class BillingWorkspaceFacade {
     try {
       const planilla = await firstValueFrom(this.billingService.obtenerPlanilla(anio, mes));
       this.planilla.set(planilla);
-      await Promise.all([this.loadAdjustments(), this.loadCompanyMap()]);
+      await Promise.all([this.loadAdjustments(), this.loadCompanyMap(), this.loadPagos()]);
     } catch (error) {
       this.planilla.set(null);
       this.adjustments.set(null);
@@ -135,7 +149,7 @@ export class BillingWorkspaceFacade {
     try {
       const planilla = await firstValueFrom(this.billingService.calcularPlanilla(anio, mes, !esMesCerrado));
       this.planilla.set(planilla);
-      await this.loadAdjustments();
+      await Promise.all([this.loadAdjustments(), this.loadPagos()]);
       this.successMessage.set(
         esMesCerrado
           ? 'Planilla calculada en borrador.'
@@ -191,6 +205,8 @@ export class BillingWorkspaceFacade {
     try {
       const data = await firstValueFrom(this.billingService.obtenerResumenPago(planilla.id, row.idEmpleado));
       this.resumenData.set(data);
+      const pago = this.pagosByEmpleado().get(row.idEmpleado);
+      this.montoRealInput.set(pago ? Number(pago.montoReal) : Number(data.remuneracionNeta));
       await this.loadBonoAsignaciones(row.idEmpleado);
     } catch (error) {
       this.errorMessage.set(this.getErrorMessage(error, 'No se pudo cargar el resumen de pago.'));
@@ -341,7 +357,8 @@ export class BillingWorkspaceFacade {
     try {
       const result = await firstValueFrom(this.billingService.asignarBonos(employee.idEmpleado, tipos));
       this.bonoAsignaciones.set(result);
-      this.successMessage.set('Bonos asignados. Presiona Calcular planilla para regenerar el borrador.');
+      await this.recalcularYRefrescarResumen(employee.idEmpleado);
+      this.successMessage.set('Bonos guardados y recalculados.');
     } catch (error) {
       this.errorMessage.set(this.getErrorMessage(error, 'No se pudieron guardar los bonos.'));
     } finally {
@@ -363,7 +380,8 @@ export class BillingWorkspaceFacade {
     try {
       await firstValueFrom(this.billingService.registrarBonoManual({ idEmpleado: employee.idEmpleado, anio, mes, tipoBono: 'LIDERAZGO', monto }));
       this.liderazgoMonto.set(null);
-      this.successMessage.set('Bono de liderazgo guardado. Presiona Calcular planilla para regenerar el borrador.');
+      await this.recalcularYRefrescarResumen(employee.idEmpleado);
+      this.successMessage.set('Bono de liderazgo guardado y recalculado.');
     } catch (error) {
       this.errorMessage.set(this.getErrorMessage(error, 'No se pudo guardar el bono de liderazgo.'));
     } finally {
@@ -376,6 +394,96 @@ export class BillingWorkspaceFacade {
       this.bonoAsignaciones.set(await firstValueFrom(this.billingService.listarAsignacionesBono(idEmpleado)));
     } catch {
       this.bonoAsignaciones.set([]);
+    }
+  }
+
+  isPaid(idEmpleado: number): boolean {
+    return this.pagosByEmpleado().has(idEmpleado);
+  }
+
+  pagoDe(idEmpleado: number): PagoResponse | undefined {
+    return this.pagosByEmpleado().get(idEmpleado);
+  }
+
+  /** Monto calculado de un bono para el empleado del resumen (desde los detalles de la planilla).
+   *  null = aún no recalculado; 0 = asignado pero no calificó; > 0 = monto ganado. */
+  bonoCalculadoMonto(tipo: BillingTipoBono): number | null {
+    const row = this.resumenEmployee();
+    if (!row || !row.detalles) return null;
+    const detalle = row.detalles.find(d => d.concepto === this.conceptoDeBono(tipo));
+    return detalle ? Number(detalle.monto) : null;
+  }
+
+  private conceptoDeBono(tipo: BillingTipoBono): BillingConcepto {
+    switch (tipo) {
+      case 'PUNTUALIDAD': return 'BONO_PUNTUALIDAD';
+      case 'MOVILIDAD': return 'BONO_MOVILIDAD';
+      case 'PRODUCTIVIDAD': return 'BONO_PRODUCTIVIDAD';
+      case 'CAPACITACION': return 'BONO_CAPACITACION';
+      case 'LIDERAZGO': return 'BONO_LIDERAZGO';
+      default: return 'BONO_ADICIONAL';
+    }
+  }
+
+  private async recalcularYRefrescarResumen(idEmpleado: number): Promise<void> {
+    const esMesCerrado = this.isClosedMonth();
+    const { anio, mes } = this.parseMonth(this.selectedMonth());
+    const planilla = await firstValueFrom(this.billingService.calcularPlanilla(anio, mes, !esMesCerrado));
+    this.planilla.set(planilla);
+    await Promise.all([this.loadAdjustments(), this.loadPagos()]);
+    const row = planilla.empleados.find(e => e.idEmpleado === idEmpleado);
+    if (row) {
+      this.resumenEmployee.set(row);
+      try {
+        this.resumenData.set(await firstValueFrom(this.billingService.obtenerResumenPago(planilla.id, idEmpleado)));
+      } catch {
+        /* mantener resumen previo */
+      }
+    }
+  }
+
+  async registrarPago(): Promise<void> {
+    const employee = this.resumenEmployee();
+    if (!employee) return;
+    const monto = this.montoRealInput();
+    const montoReal = monto != null && Number(monto) > 0 ? Number(monto) : undefined;
+    const { anio, mes } = this.parseMonth(this.selectedMonth());
+    this.isSavingPago.set(true);
+    this.errorMessage.set(null);
+    try {
+      await firstValueFrom(this.billingService.registrarPago({ idEmpleado: employee.idEmpleado, anio, mes, montoReal }));
+      await this.loadPlanilla();
+      this.successMessage.set('Pago registrado.');
+    } catch (error) {
+      this.errorMessage.set(this.getErrorMessage(error, 'No se pudo registrar el pago.'));
+    } finally {
+      this.isSavingPago.set(false);
+    }
+  }
+
+  async anularPago(): Promise<void> {
+    const employee = this.resumenEmployee();
+    if (!employee) return;
+    const { anio, mes } = this.parseMonth(this.selectedMonth());
+    this.isSavingPago.set(true);
+    this.errorMessage.set(null);
+    try {
+      await firstValueFrom(this.billingService.anularPago(employee.idEmpleado, anio, mes));
+      await this.loadPlanilla();
+      this.successMessage.set('Pago revertido.');
+    } catch (error) {
+      this.errorMessage.set(this.getErrorMessage(error, 'No se pudo revertir el pago.'));
+    } finally {
+      this.isSavingPago.set(false);
+    }
+  }
+
+  private async loadPagos(): Promise<void> {
+    const { anio, mes } = this.parseMonth(this.selectedMonth());
+    try {
+      this.pagos.set(await firstValueFrom(this.billingService.listarPagos(anio, mes)));
+    } catch {
+      this.pagos.set([]);
     }
   }
 

@@ -1012,3 +1012,69 @@
     grid-template-columns: 1fr;
   }
 }
+
+.billing-row--paid > td {
+  background-color: rgba(34, 197, 94, 0.12) !important;
+}
+
+.billing-row--paid .billing-sticky-column {
+  background-color: #dcf7e6 !important;
+}
+
+.billing-paid-icon {
+  color: #16a34a;
+  margin-left: 0.4rem;
+}
+
+.billing-metric--paid strong {
+  color: #16a34a;
+}
+
+.boleta__pay {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(100, 116, 139, 0.25);
+  border-radius: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.boleta__pay--done {
+  border-color: rgba(34, 197, 94, 0.5);
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.boleta__paid-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  color: #16a34a;
+}
+
+.boleta__pay-note {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.billing-primary-action--pay {
+  background: #16a34a;
+  border-color: #16a34a;
+}
+
+.billing-bono-option .billing-bono-name {
+  flex: 1;
+}
+
+.billing-bono-amount {
+  font-weight: 700;
+  font-size: 0.82rem;
+  color: #16a34a;
+  white-space: nowrap;
+}
+
+.billing-bono-amount--zero {
+  color: #94a3b8;
+  font-weight: 600;
+}

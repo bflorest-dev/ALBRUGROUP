@@ -132,9 +132,9 @@
   position: absolute;
   z-index: 1;
   top: 50%;
-  left: -5px;
-  width: 22px;
-  height: 30px;
+  left: -31px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
   transform: translateY(-50%);
@@ -142,15 +142,15 @@
 .attendance-day__audit {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border: 1px solid var(--signal-line);
-  border-radius: 6px;
+  border-radius: 7px;
   color: var(--signal);
   background: var(--signal-wash);
   cursor: help;
 }
-.attendance-day__audit i { font-size: 14px; }
+.attendance-day__audit i { font-size: 16px; }
 .attendance-day__date { display: grid; gap: 4px; }
 .attendance-day__date strong { font-size: 12px; text-transform: capitalize; }
 .attendance-day__date small,
@@ -252,6 +252,9 @@
   .attendance-day__row { grid-template-columns: minmax(0, 1fr) 44px; gap: 0; }
   .attendance-day__edit { min-height: 68px; }
   .attendance-day__summary { grid-template-columns: 1fr auto 18px; gap: 8px; padding: 12px; }
+  .attendance-day__audit-slot { left: -10px; width: 28px; height: 32px; }
+  .attendance-day__audit { width: 22px; height: 22px; border-radius: 6px; }
+  .attendance-day__audit i { font-size: 15px; }
   .attendance-status { grid-column: 2; grid-row: 1; }
   .attendance-day__date { grid-column: 1; grid-row: 1; }
   .attendance-day__cell,
