@@ -740,15 +740,24 @@ public class PostulacionService {
             EstadoBandejaPostulacion estadoBandeja,
             Long idTipificacion,
             Negocio negocio,
+            LocalDate fechaDesde,
+            LocalDate fechaHasta,
+            boolean incluirHistoricos,
             PageRequest pageRequest
     ) {
-        Instant limiteReciente = Instant.now().minus(1, ChronoUnit.DAYS);
+        validarRangoFechaBandeja(fechaDesde, fechaHasta);
         Specification<Postulacion> spec = Specification.where(conEtapa(Etapa.RECLUTAMIENTO))
                 .and(conEstadoBandeja(estadoBandeja))
                 .and(conTipificacion(idTipificacion))
                 .and(conNegocio(negocio))
-                .and(excluyeEstadoBandeja(EstadoBandejaPostulacion.NO_INTERESADO))
-                .and(enProcesoOReciente(limiteReciente));
+                .and(excluyeEstadoBandeja(EstadoBandejaPostulacion.NO_INTERESADO));
+
+        if (fechaDesde != null || fechaHasta != null) {
+            spec = spec.and(creadaEnRango(fechaDesde, fechaHasta));
+        } else if (!incluirHistoricos) {
+            Instant limiteReciente = Instant.now().minus(1, ChronoUnit.DAYS);
+            spec = spec.and(enProcesoOReciente(limiteReciente));
+        }
 
         Page<PostulacionResponse> postulaciones = postulacionRepository.findAll(
                         spec,
@@ -756,6 +765,34 @@ public class PostulacionService {
                 )
                 .map(this::mapearPostulacionResponse);
         return PageResponse.from(postulaciones);
+    }
+
+    private void validarRangoFechaBandeja(LocalDate fechaDesde, LocalDate fechaHasta) {
+        if (fechaDesde != null && fechaHasta != null && fechaDesde.isAfter(fechaHasta)) {
+            throw new BadRequestException("La fecha desde no puede ser posterior a la fecha hasta.");
+        }
+    }
+
+    private Specification<Postulacion> creadaEnRango(LocalDate fechaDesde, LocalDate fechaHasta) {
+        ZoneId zonaLima = ZoneId.of("America/Lima");
+        Instant inicio = fechaDesde == null ? null : fechaDesde.atStartOfDay(zonaLima).toInstant();
+        Instant finExclusivo = fechaHasta == null
+                ? null
+                : fechaHasta.plusDays(1).atStartOfDay(zonaLima).toInstant();
+
+        return (root, query, builder) -> {
+            var createdAt = root.<Instant>get("createdAt");
+            if (inicio == null) {
+                return builder.lessThan(createdAt, finExclusivo);
+            }
+            if (finExclusivo == null) {
+                return builder.greaterThanOrEqualTo(createdAt, inicio);
+            }
+            return builder.and(
+                    builder.greaterThanOrEqualTo(createdAt, inicio),
+                    builder.lessThan(createdAt, finExclusivo)
+            );
+        };
     }
 
     @Transactional(readOnly = true)

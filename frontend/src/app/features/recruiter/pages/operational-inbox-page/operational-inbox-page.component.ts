@@ -5,7 +5,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { DatePickerModule } from 'primeng/datepicker';
 import { Popover, PopoverModule } from 'primeng/popover';
 import { RecruitmentRealtimeService } from '../../../../core/services/recruitment-realtime.service';
-import { RecruiterOperationalInboxFacade } from '../../facades/recruiter-operational-inbox.facade';
+import { RecruiterOperationalInboxFacade, RecruiterOperationalPeriod } from '../../facades/recruiter-operational-inbox.facade';
 import { GestionDrawerComponent } from '../../components/gestion-drawer/gestion-drawer.component';
 import { RecruiterPostulantesService } from '../../services/recruiter-postulantes.service';
 import { SesionMeetParticipanteResponse, SesionMeetResponse } from '../../../../shared/models/recruitment/sesion-meet-response';
@@ -37,6 +37,13 @@ export class OperationalInboxPageComponent implements OnInit {
     { value: 'SIN_CONTACTO', label: 'Sin contacto' },
     { value: 'EN_GESTION', label: 'En gestión' },
     { value: 'RECHAZADO', label: 'Rechazado' }
+  ] as const;
+  protected readonly periodoFilterOptions = [
+    { value: 'RECIENTES', label: 'Bandeja operativa' },
+    { value: 'MES_ACTUAL', label: 'Este mes' },
+    { value: 'MES_ANTERIOR', label: 'Mes anterior' },
+    { value: 'HISTORICO', label: 'Todo el historial' },
+    { value: 'PERSONALIZADO', label: 'Periodo personalizado' }
   ] as const;
   private readonly realtime = inject(RecruitmentRealtimeService);
   private readonly destroyRef = inject(DestroyRef);
@@ -162,6 +169,10 @@ export class OperationalInboxPageComponent implements OnInit {
     return value === 0 ? 'Todas' : tipificacion ? this.facade.label(tipificacion.codigo) : 'Todas';
   }
 
+  protected periodoLabel(value: RecruiterOperationalPeriod): string {
+    return this.periodoFilterOptions.find(option => option.value === value)?.label ?? 'Bandeja operativa';
+  }
+
   protected selectEstado(value: string, menu: HTMLDetailsElement): void {
     this.facade.setEstadoFilter(value);
     menu.open = false;
@@ -170,6 +181,19 @@ export class OperationalInboxPageComponent implements OnInit {
   protected selectTipificacion(value: number, menu: HTMLDetailsElement): void {
     this.facade.setTipificacionFilter(String(value));
     menu.open = false;
+  }
+
+  protected selectPeriodo(value: RecruiterOperationalPeriod, menu: HTMLDetailsElement): void {
+    this.facade.setPeriodoFilter(value);
+    if (value !== 'PERSONALIZADO') {
+      menu.open = false;
+    }
+  }
+
+  protected applyCustomPeriodo(menu: HTMLDetailsElement, fechaDesde: string, fechaHasta: string): void {
+    if (this.facade.applyCustomPeriodo(fechaDesde, fechaHasta)) {
+      menu.open = false;
+    }
   }
 
   @HostListener('document:click', ['$event'])

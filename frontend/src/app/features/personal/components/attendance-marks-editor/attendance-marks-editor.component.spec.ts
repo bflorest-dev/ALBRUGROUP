@@ -107,12 +107,18 @@ describe('AttendanceMarksEditorComponent', () => {
     expect(root.textContent).toContain('Agregar marcación real');
     const form = root.querySelector('form');
     expect(form).not.toBeNull();
+    expect(root.querySelector<HTMLInputElement>('#creation-entrada')?.type).toBe('time');
+    expect(root.querySelector<HTMLInputElement>('#creation-salida')?.type).toBe('time');
+    expect(root.querySelector<HTMLInputElement>('#creation-entrada')?.value).toBe('08:00');
+    expect(root.querySelector<HTMLInputElement>('#creation-salida')?.value).toBe('17:00');
     const lunchStart = root.querySelector<HTMLInputElement>('#creation-almuerzo-inicio');
     const lunchEnd = root.querySelector<HTMLInputElement>('#creation-almuerzo-fin');
     if (!lunchStart || !lunchEnd) throw new Error('No se encontraron los campos de almuerzo');
-    lunchStart.value = '2026-09-03T13:00';
+    expect(lunchStart.type).toBe('time');
+    expect(lunchEnd.type).toBe('time');
+    lunchStart.value = '13:00';
     lunchStart.dispatchEvent(new Event('input', { bubbles: true }));
-    lunchEnd.value = '2026-09-03T14:00';
+    lunchEnd.value = '14:00';
     lunchEnd.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
     form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
@@ -136,7 +142,7 @@ describe('AttendanceMarksEditorComponent', () => {
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    const comentario = root.querySelector<HTMLTextAreaElement>('#marks-editor-comment-correction');
+    const comentario = root.querySelector<HTMLInputElement>('#marks-editor-comment-correction');
     expect(comentario?.value).toBe('Comentario anterior');
     if (!comentario) throw new Error('No se encontró el comentario de la corrección');
 

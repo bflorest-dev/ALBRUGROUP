@@ -45,8 +45,8 @@ export class AttendanceMarksEditorComponent {
       })));
       const tramo = report?.tramos?.find((item) => item.tipo === 'BASE' && item.inicio && item.fin)
         ?? report?.tramos?.find((item) => item.inicio && item.fin);
-      this.creationEntrada.set(this.datetimeLocal(tramo?.inicio ?? null));
-      this.creationSalida.set(this.datetimeLocal(tramo?.fin ?? null));
+      this.creationEntrada.set(this.time(tramo?.inicio ?? null));
+      this.creationSalida.set(this.time(tramo?.fin ?? null));
       // El almuerzo programado habilita los campos, pero no se presume que fue tomado.
       this.creationAlmuerzoInicio.set('');
       this.creationAlmuerzoFin.set('');
@@ -154,10 +154,10 @@ export class AttendanceMarksEditorComponent {
     }
 
     this.crear.emit({
-      entrada: this.toRequestTimestamp(entrada),
-      salida: this.toRequestTimestamp(salida),
-      almuerzoInicio: almuerzoInicio ? this.toRequestTimestamp(almuerzoInicio) : null,
-      almuerzoFin: almuerzoFin ? this.toRequestTimestamp(almuerzoFin) : null,
+      entrada: this.toRequestTimestamp(report.fecha, entrada),
+      salida: this.toRequestTimestamp(report.fecha, salida),
+      almuerzoInicio: almuerzoInicio ? this.toRequestTimestamp(report.fecha, almuerzoInicio) : null,
+      almuerzoFin: almuerzoFin ? this.toRequestTimestamp(report.fecha, almuerzoFin) : null,
       comentario: this.comentarioPayload()
     });
   }
@@ -210,17 +210,13 @@ export class AttendanceMarksEditorComponent {
     return `${date}T${time}:00`;
   }
 
-  private toRequestTimestamp(value: string): string {
-    return value.length === 16 ? `${value}:00` : value;
+  private toRequestTimestamp(date: string, time: string): string {
+    return `${date}T${time}:00`;
   }
 
   private comentarioPayload(): string | null {
     const value = this.comentario().trim();
     return value || null;
-  }
-
-  private datetimeLocal(value: string | null): string {
-    return value?.slice(0, 16) ?? '';
   }
 
   private time(value: string | null): string {

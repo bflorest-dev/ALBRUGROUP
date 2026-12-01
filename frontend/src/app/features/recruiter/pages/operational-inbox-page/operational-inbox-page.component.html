@@ -309,6 +309,27 @@
             }
           </div>
         </details>
+        <details #periodoMenu class="filter-select field--compact period-filter">
+          <summary class="filter-select__summary" aria-haspopup="listbox" [attr.aria-expanded]="periodoMenu.open" aria-controls="operational-period-menu">
+            <span class="filter-select__label">Periodo de registro</span>
+            <span class="filter-select__trigger"><strong>{{ periodoLabel(facade.periodoFilter()) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
+          </summary>
+          <div id="operational-period-menu" class="filter-select__menu period-filter__menu" role="listbox" aria-label="Filtrar por periodo de registro">
+            @for (option of periodoFilterOptions; track option.value) {
+              <button type="button" role="option" class="filter-select__option" [class.active]="facade.periodoFilter() === option.value" [attr.aria-selected]="facade.periodoFilter() === option.value" (click)="selectPeriodo(option.value, periodoMenu)">
+                <span>{{ option.label }}</span>
+                @if (facade.periodoFilter() === option.value) { <i class="ti ti-check" aria-hidden="true"></i> }
+              </button>
+            }
+            @if (facade.periodoFilter() === 'PERSONALIZADO') {
+              <div class="period-filter__custom" role="group" aria-label="Rango personalizado">
+                <label>Desde<input #fechaDesde type="date" [value]="facade.customFechaDesde()" (input)="facade.setCustomFechaDesde($any($event.target).value)" (change)="facade.setCustomFechaDesde($any($event.target).value)" /></label>
+                <label>Hasta<input #fechaHasta type="date" [value]="facade.customFechaHasta()" (input)="facade.setCustomFechaHasta($any($event.target).value)" (change)="facade.setCustomFechaHasta($any($event.target).value)" /></label>
+                <button type="button" class="button button--primary button--small" (click)="applyCustomPeriodo(periodoMenu, fechaDesde.value, fechaHasta.value)">Aplicar periodo</button>
+              </div>
+            }
+          </div>
+        </details>
       </div>
     </div>
 

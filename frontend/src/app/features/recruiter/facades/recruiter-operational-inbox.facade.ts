@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
-import { catchError, forkJoin, of } from 'rxjs';
-import { finalize, timeout } from 'rxjs/operators';
+import { catchError, forkJoin, Observable, of } from 'rxjs';
+import { finalize, map, switchMap, timeout } from 'rxjs/operators';
 import { ApiErrorResponse } from '../../../shared/models/api/api-error-response';
 import { CatalogoTipificacionResponse } from '../../../shared/models/recruitment/catalogo-tipificacion-response';
 import { EventoResponse } from '../../../shared/models/recruitment/evento-response';
@@ -13,11 +13,12 @@ import { RegistrarContactoPostulacionRequest } from '../../../shared/models/recr
 import { SubtipificacionResponse } from '../../../shared/models/recruitment/subtipificacion-response';
 import { TipificarPostulacionRequest } from '../../../shared/models/recruitment/tipificar-postulacion-request';
 import { EmpleadoAccesoResponse, RecruiterPostulantesService } from '../services/recruiter-postulantes.service';
-import { CurrentUserRecruitmentNegocioScopeService } from '../../../core/services/current-user-recruitment-negocio-scope.service';
+import { CurrentUserRecruitmentNegocioScopeService, RecruitmentNegocio } from '../../../core/services/current-user-recruitment-negocio-scope.service';
 
 export type RecruiterOperationalDrawer = 'none' | 'detail';
 export type RecruiterOperationalActionState = 'idle' | 'loading' | 'success' | 'error';
 export type ContactChannel = 'LLAMADA' | 'WHATSAPP';
+export type RecruiterOperationalPeriod = 'RECIENTES' | 'MES_ACTUAL' | 'MES_ANTERIOR' | 'HISTORICO' | 'PERSONALIZADO';
 
 const EMPTY_SUMMARY: ResumenReclutadorResponse = {
   negocio: 'WIN',
@@ -40,7 +41,7 @@ export class RecruiterOperationalInboxFacade {
   private readonly service = inject(RecruiterPostulantesService);
   private readonly negocioScope = inject(CurrentUserRecruitmentNegocioScopeService);
   private readonly formBuilder = inject(FormBuilder);
-  private readonly requestTimeoutMs = 15000;
+  private readonly requestTimeoutMs = 30000;
   private readonly statuses = ['POSTULANTE', 'SIN_CONTACTO', 'EN_GESTION', 'RECHAZADO'];
 
   readonly typifyForm = this.formBuilder.nonNullable.group({
@@ -78,13 +79,17 @@ export class RecruiterOperationalInboxFacade {
   readonly searchTerm = signal('');
   readonly estadoFilter = signal('');
   readonly tipificacionFilter = signal(0);
+  readonly periodoFilter = signal<RecruiterOperationalPeriod>('RECIENTES');
+  readonly customFechaDesde = signal('');
+  readonly customFechaHasta = signal('');
 
   readonly tipificaciones = computed(() => this.catalogo().tipificaciones);
   readonly filteredRows = computed(() => {
     const term = this.normalize(this.searchTerm());
-    if (!term) return this.rows();
+    const periodRows = this.rows().filter((row) => this.matchesPeriod(row));
+    if (!term) return periodRows;
 
-    return this.rows().filter((row) => this.normalize([
+    return periodRows.filter((row) => this.normalize([
       row.postulante.nombres,
       row.postulante.apellidos,
       row.postulante.documento,
@@ -119,7 +124,7 @@ export class RecruiterOperationalInboxFacade {
     this.load();
   }
 
-  load(): void {
+  load(periodQueryOverride?: { fechaDesde: string | null; fechaHasta: string | null; incluirHistoricos: boolean }): void {
     this.listLoading.set(true);
     this.listError.set('');
     this.loadSummary();
@@ -129,7 +134,8 @@ export class RecruiterOperationalInboxFacade {
     const idTipificacion = this.tipificacionFilter() || undefined;
 
     const negocio = this.negocioScope.active();
-    forkJoin(statuses.map((status) => this.service.listarBandejaReclutamiento(status, negocio, 0, 100, idTipificacion)))
+    const periodQuery = periodQueryOverride ?? this.periodQuery();
+    forkJoin(statuses.map((status) => this.loadAllPages(status, negocio, idTipificacion, periodQuery)))
       .pipe(
         timeout(this.requestTimeoutMs),
         finalize(() => {
@@ -137,11 +143,11 @@ export class RecruiterOperationalInboxFacade {
         })
       )
       .subscribe({
-        next: (pages) => {
+        next: (rowsByStatus) => {
           const rowsById = new Map<number, PostulacionResponse>();
 
-          pages.forEach((page) => {
-            page.content.forEach((row) => rowsById.set(row.id, row));
+          rowsByStatus.forEach((rows) => {
+            rows.forEach((row) => rowsById.set(row.id, row));
           });
 
           const rows = [...rowsById.values()].sort((left, right) =>
@@ -155,6 +161,49 @@ export class RecruiterOperationalInboxFacade {
           this.listError.set(this.errorMessage(error, 'No fue posible cargar la bandeja operativa.'));
         }
       });
+  }
+
+  private loadAllPages(
+    status: string,
+    negocio: RecruitmentNegocio,
+    idTipificacion: number | undefined,
+    periodQuery: { fechaDesde: string | null; fechaHasta: string | null; incluirHistoricos: boolean }
+  ): Observable<PostulacionResponse[]> {
+    const pageSize = 100;
+    return this.service.listarBandejaReclutamiento(
+      status,
+      negocio,
+      0,
+      pageSize,
+      idTipificacion,
+      periodQuery.fechaDesde,
+      periodQuery.fechaHasta,
+      periodQuery.incluirHistoricos
+    ).pipe(
+      switchMap((firstPage) => {
+        const totalPages = Math.max(firstPage.totalPages || 0, firstPage.content.length ? 1 : 0);
+        const remainingPages = Array.from({ length: Math.max(totalPages - 1, 0) }, (_, index) =>
+          this.service.listarBandejaReclutamiento(
+            status,
+            negocio,
+            index + 1,
+            pageSize,
+            idTipificacion,
+            periodQuery.fechaDesde,
+            periodQuery.fechaHasta,
+            periodQuery.incluirHistoricos
+          )
+        );
+
+        if (!remainingPages.length) {
+          return of(firstPage.content);
+        }
+
+        return forkJoin(remainingPages).pipe(
+          map((pages) => [firstPage, ...pages].flatMap((page) => page.content))
+        );
+      })
+    );
   }
 
   refresh(): void {
@@ -180,6 +229,94 @@ export class RecruiterOperationalInboxFacade {
   setTipificacionFilter(value: string): void {
     this.tipificacionFilter.set(Number(value) || 0);
     this.load();
+  }
+
+  setPeriodoFilter(value: RecruiterOperationalPeriod): void {
+    this.periodoFilter.set(value);
+    if (value === 'PERSONALIZADO') {
+      return;
+    }
+    this.load();
+  }
+
+  setCustomFechaDesde(value: string): void {
+    this.customFechaDesde.set(value);
+  }
+
+  setCustomFechaHasta(value: string): void {
+    this.customFechaHasta.set(value);
+  }
+
+  applyCustomPeriodo(fechaDesde?: string, fechaHasta?: string): boolean {
+    const desde = fechaDesde ?? this.customFechaDesde();
+    const hasta = fechaHasta ?? this.customFechaHasta();
+    if (!desde || !hasta || desde > hasta) {
+      this.listError.set('Selecciona un rango válido: la fecha desde debe ser anterior o igual a la fecha hasta.');
+      return false;
+    }
+    this.customFechaDesde.set(desde);
+    this.customFechaHasta.set(hasta);
+    this.periodoFilter.set('PERSONALIZADO');
+    this.load({ fechaDesde: desde, fechaHasta: hasta, incluirHistoricos: false });
+    return true;
+  }
+
+  private periodQuery(): { fechaDesde: string | null; fechaHasta: string | null; incluirHistoricos: boolean } {
+    switch (this.periodoFilter()) {
+      case 'MES_ACTUAL':
+        return this.monthRange(0);
+      case 'MES_ANTERIOR':
+        return this.monthRange(-1);
+      case 'HISTORICO':
+        return { fechaDesde: null, fechaHasta: null, incluirHistoricos: true };
+      case 'PERSONALIZADO':
+        return {
+          fechaDesde: this.customFechaDesde() || null,
+          fechaHasta: this.customFechaHasta() || null,
+          incluirHistoricos: false
+        };
+      default:
+        return { fechaDesde: null, fechaHasta: null, incluirHistoricos: false };
+    }
+  }
+
+  private monthRange(offset: number): { fechaDesde: string; fechaHasta: string; incluirHistoricos: boolean } {
+    const today = new Date();
+    const first = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+    const last = offset === 0
+      ? today
+      : new Date(today.getFullYear(), today.getMonth() + offset + 1, 0);
+    return {
+      fechaDesde: this.formatDate(first),
+      fechaHasta: this.formatDate(last),
+      incluirHistoricos: false
+    };
+  }
+
+  private formatDate(date: Date): string {
+    const month = `${date.getMonth() + 1}`.padStart(2, '0');
+    const day = `${date.getDate()}`.padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+  }
+
+  private matchesPeriod(row: PostulacionResponse): boolean {
+    const { fechaDesde, fechaHasta } = this.periodQuery();
+    if (!fechaDesde && !fechaHasta) return true;
+
+    const createdAt = new Date(row.createdAt);
+    if (!Number.isFinite(createdAt.getTime())) return false;
+
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Lima',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(createdAt);
+    const dateParts = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    const createdDate = `${dateParts['year']}-${dateParts['month']}-${dateParts['day']}`;
+
+    return (!fechaDesde || createdDate >= fechaDesde)
+      && (!fechaHasta || createdDate <= fechaHasta);
   }
 
   openDetail(postulacion: PostulacionResponse): void {

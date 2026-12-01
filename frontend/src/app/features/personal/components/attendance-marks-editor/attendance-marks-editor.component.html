@@ -16,7 +16,8 @@
           <input
             id="creation-entrada"
             name="entrada"
-            type="datetime-local"
+            type="time"
+            step="60"
             [value]="creationEntrada()"
             required
             (input)="setCreationValue('entrada', $any($event.target).value)"
@@ -27,7 +28,8 @@
           <input
             id="creation-salida"
             name="salida"
-            type="datetime-local"
+            type="time"
+            step="60"
             [value]="creationSalida()"
             required
             (input)="setCreationValue('salida', $any($event.target).value)"
@@ -39,7 +41,8 @@
             <input
               id="creation-almuerzo-inicio"
               name="almuerzoInicio"
-              type="datetime-local"
+              type="time"
+              step="60"
               [value]="creationAlmuerzoInicio()"
               (input)="setCreationValue('almuerzoInicio', $any($event.target).value)"
             />
@@ -49,7 +52,8 @@
             <input
               id="creation-almuerzo-fin"
               name="almuerzoFin"
-              type="datetime-local"
+              type="time"
+              step="60"
               [value]="creationAlmuerzoFin()"
               (input)="setCreationValue('almuerzoFin', $any($event.target).value)"
             />
@@ -57,29 +61,23 @@
         }
       </div>
 
-      <div class="marks-editor__comment">
-        <label for="marks-editor-comment-create">
-          <span>Comentario de la modificación</span>
-          <textarea
-            id="marks-editor-comment-create"
-            name="comentario"
-            rows="3"
-            maxlength="500"
-            aria-describedby="marks-editor-comment-create-help"
-            [value]="comentario()"
-            (input)="setComentario($any($event.target).value)"
-          ></textarea>
-        </label>
-        <p id="marks-editor-comment-create-help" class="marks-editor__comment-help">
-          Si dejas el campo vacío, se conserva el comentario anterior.
-        </p>
-      </div>
-
       @if (error() || externalError()) {
         <p class="marks-editor__error" role="alert"><i class="ti ti-alert-triangle" aria-hidden="true"></i>{{ error() || externalError() }}</p>
       }
 
       <footer class="marks-editor__actions">
+        <label class="marks-editor__comment-field" for="marks-editor-comment-create">
+          <span class="marks-editor__visually-hidden">Motivo de corrección administrativa</span>
+          <input
+            id="marks-editor-comment-create"
+            name="comentario"
+            type="text"
+            maxlength="500"
+            placeholder="Motivo de correcion administrativa..."
+            [value]="comentario()"
+            (input)="setComentario($any($event.target).value)"
+          />
+        </label>
         <button type="button" class="marks-editor__cancel" [disabled]="saving()" (click)="cancel()">Cancelar</button>
         <button type="submit" class="marks-editor__save" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar marcación' }}</button>
       </footer>
@@ -123,29 +121,23 @@
         }
       </div>
 
-      <div class="marks-editor__comment">
-        <label for="marks-editor-comment-correction">
-          <span>Comentario de la modificación</span>
-          <textarea
-            id="marks-editor-comment-correction"
-            name="comentario"
-            rows="3"
-            maxlength="500"
-            aria-describedby="marks-editor-comment-correction-help"
-            [value]="comentario()"
-            (input)="setComentario($any($event.target).value)"
-          ></textarea>
-        </label>
-        <p id="marks-editor-comment-correction-help" class="marks-editor__comment-help">
-          Si dejas el campo vacío, se conserva el comentario anterior.
-        </p>
-      </div>
-
       @if (error() || externalError()) {
         <p class="marks-editor__error" role="alert"><i class="ti ti-alert-triangle" aria-hidden="true"></i>{{ error() || externalError() }}</p>
       }
 
       <footer class="marks-editor__actions">
+        <label class="marks-editor__comment-field" for="marks-editor-comment-correction">
+          <span class="marks-editor__visually-hidden">Motivo de corrección administrativa</span>
+          <input
+            id="marks-editor-comment-correction"
+            name="comentario"
+            type="text"
+            maxlength="500"
+            placeholder="Motivo de correcion administrativa..."
+            [value]="comentario()"
+            (input)="setComentario($any($event.target).value)"
+          />
+        </label>
         <button type="button" class="marks-editor__cancel" [disabled]="saving()" (click)="cancel()">Cancelar</button>
         <button type="submit" class="marks-editor__save" [disabled]="saving() || !drafts().length">{{ saving() ? 'Guardando…' : 'Guardar cambios' }}</button>
       </footer>

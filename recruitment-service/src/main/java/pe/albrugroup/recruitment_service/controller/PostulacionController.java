@@ -2,6 +2,7 @@ package pe.albrugroup.recruitment_service.controller;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
+import org.springframework.format.annotation.DateTimeFormat;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +33,8 @@ import pe.albrugroup.recruitment_service.entity.request.PageRequest;
 import pe.albrugroup.recruitment_service.entity.request.PostulacionRequest;
 import pe.albrugroup.recruitment_service.entity.request.RegistrarContactoPostulacionRequest;
 import pe.albrugroup.recruitment_service.entity.request.TipificarPostulacionRequest;
+
+import java.time.LocalDate;
 import pe.albrugroup.recruitment_service.entity.response.PageResponse;
 import pe.albrugroup.recruitment_service.entity.response.ContactoPostulacionResponse;
 import pe.albrugroup.recruitment_service.entity.response.PostulacionResponse;
@@ -184,9 +187,13 @@ public class PostulacionController {
             @RequestParam(required = false) EstadoBandejaPostulacion estadoBandeja,
             @RequestParam(required = false) Long idTipificacion,
             @RequestParam Negocio negocio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
+            @RequestParam(defaultValue = "false") boolean incluirHistoricos,
             @Valid @ModelAttribute PageRequest pageRequest
     ) {
-        return ResponseEntity.ok(postulacionService.listarBandejaReclutamiento(estadoBandeja, idTipificacion, negocio, pageRequest));
+        return ResponseEntity.ok(postulacionService.listarBandejaReclutamiento(
+                estadoBandeja, idTipificacion, negocio, fechaDesde, fechaHasta, incluirHistoricos, pageRequest));
     }
 
     @GetMapping("/bandeja/capacitacion")

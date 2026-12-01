@@ -90,6 +90,13 @@
 .filter-select__menu { background: #fff; border: 1px solid #c9dad6; border-radius: .65rem; box-shadow: 0 10px 22px rgba(22, 64, 60, .16); display: grid; gap: .18rem; left: 0; min-width: 100%; padding: .28rem; position: absolute; top: calc(100% + .35rem); z-index: 20; }
 .filter-select__option { align-items: center; background: transparent; border: 0; border-radius: .4rem; color: var(--recruitment-ink); cursor: pointer; display: flex; font-size: .72rem; justify-content: space-between; min-height: 2rem; padding: .42rem .55rem; text-align: left; white-space: nowrap; }
 .filter-select__option:hover, .filter-select__option.active { background: var(--recruitment-teal-soft); color: var(--recruitment-teal-dark); }
+.period-filter { min-width: 11rem; }
+.period-filter__menu { min-width: 15rem; }
+.period-filter__custom { border-top: 1px solid #e5efec; display: grid; gap: .45rem; margin-top: .2rem; padding: .65rem .35rem .35rem; }
+.period-filter__custom label { color: var(--recruitment-muted); display: grid; font-size: .66rem; font-weight: 700; gap: .22rem; }
+.period-filter__custom input { background: #fbfdfd; border: 1px solid #c9dad6; border-radius: .45rem; color: var(--recruitment-ink); font: inherit; min-height: 1.9rem; padding: .35rem .45rem; }
+.period-filter__custom input:focus { background: #fff; border-color: var(--recruitment-teal); box-shadow: 0 0 0 3px rgba(15, 118, 110, .13); outline: none; }
+.period-filter__custom .button { justify-content: center; margin-top: .15rem; width: 100%; }
 
 /* The page header is a working rail, not another card. */
 .workspace-header { background: transparent; border: 0; border-bottom: 1px solid var(--recruitment-line); border-radius: 0; min-height: 4.4rem; overflow: visible; padding: .45rem .7rem .82rem .15rem; }
