@@ -522,106 +522,85 @@
     <div class="boleta-loading">Cargando resumen…</div>
   } @else if (resumen) {
     <div class="boleta">
-      <div class="boleta__header">
-        <div class="boleta__period">{{ facade.periodLabel() }}</div>
-        <div class="boleta__name">{{ resumen.nombres }} {{ resumen.apellidos }}</div>
-        <div class="boleta__doc">{{ facade.tipoDocumentoLabel(resumen.tipoDocumento) }} {{ resumen.numeroDocumento }}</div>
-        <div class="boleta__meta-row">
-          <span>Ingreso: {{ facade.date(resumen.fechaIngreso) }}</span>
-          @if (resumen.fechaBaja) {
-            <span class="boleta__badge boleta__badge--off">Cese: {{ facade.date(resumen.fechaBaja) }}</span>
-          }
-        </div>
-      </div>
-
-      <div class="boleta__summary">
-        <div class="boleta__card boleta__card--primary">
-          <div class="boleta__card-label">Sueldo del mes</div>
-          <div class="boleta__card-amount">{{ facade.money(resumen.sueldoAfecto) }}</div>
-          <div class="boleta__card-note">Sueldo base {{ facade.money(resumen.sueldoBasico) }}</div>
-        </div>
-
-        <div class="boleta__movements">
-          <section class="boleta__mv boleta__mv--in">
-            <header class="boleta__mv-head">
-              <span class="boleta__mv-title">Bonificaciones</span>
-              <span class="boleta__mv-sum">+ {{ facade.money(resumen.totalBonificaciones) }}</span>
-            </header>
-            @for (bonif of facade.bonificacionesResumen(); track bonif.descripcion) {
-              <div class="boleta__mv-row">
-                <span class="boleta__mv-name">{{ bonif.descripcion }}</span>
-                <span class="boleta__mv-amt">+ {{ facade.money(bonif.monto) }}</span>
-              </div>
-            } @empty {
-              <div class="boleta__mv-empty">Sin bonos este mes</div>
-            }
-          </section>
-
-          <section class="boleta__mv boleta__mv--out">
-            <header class="boleta__mv-head">
-              <span class="boleta__mv-title">Descuentos</span>
-              <span class="boleta__mv-sum">− {{ facade.money(resumen.totalDescuento) }}</span>
-            </header>
-            @if (resumen.descuentoTardanzas > 0) {
-              <div class="boleta__mv-row">
-                <span class="boleta__mv-name">Tardanzas ({{ resumen.tardanzas }})</span>
-                <span class="boleta__mv-amt">− {{ facade.money(resumen.descuentoTardanzas) }}</span>
-              </div>
-            }
-            @if (resumen.descuentoFaltas > 0) {
-              <div class="boleta__mv-row">
-                <span class="boleta__mv-name">Faltas ({{ resumen.faltasInjustificadas }})</span>
-                <span class="boleta__mv-amt">− {{ facade.money(resumen.descuentoFaltas) }}</span>
-              </div>
-            }
-            @if (resumen.adelantoSueldo > 0) {
-              <div class="boleta__mv-row">
-                <span class="boleta__mv-name">Adelanto de sueldo</span>
-                <span class="boleta__mv-amt">− {{ facade.money(resumen.adelantoSueldo) }}</span>
-              </div>
-            }
-            @if (resumen.totalDescuento === 0) {
-              <div class="boleta__mv-empty">Sin descuentos este mes</div>
-            }
-          </section>
-        </div>
-      </div>
-
-      <div class="boleta__total">
-        <span>Total a depositar</span>
-        <strong>{{ facade.money(resumen.remuneracionNeta) }}</strong>
-      </div>
-
-      @let pago = facade.pagoDe(resumen.idEmpleado);
-      <div class="boleta__pay" [class.boleta__pay--done]="pago">
-        @if (pago) {
-          <div class="boleta__paid-badge">
-            <i class="pi pi-check-circle" aria-hidden="true"></i>
-            Pagado · {{ facade.money(pago.montoReal) }}
+      <section class="boleta__receipt" aria-label="Comprobante de remuneración">
+        <div class="boleta__header">
+          <div class="boleta__header-top">
+            <div class="boleta__name">{{ resumen.nombres }} {{ resumen.apellidos }}</div>
+            <span class="boleta__document-type">Planilla</span>
           </div>
-          @if (pago.montoReal !== pago.montoCalculado) {
-            <div class="boleta__pay-note">Calculado: {{ facade.money(pago.montoCalculado) }}</div>
-          }
-          @if (pago.fechaPago) {
-            <div class="boleta__pay-note">Registrado el {{ facade.ajusteDate(pago.fechaPago) }}</div>
-          }
-          <button class="billing-secondary-button" type="button" (click)="facade.anularPago()" [disabled]="facade.isSavingPago()">
-            <i class="pi pi-undo" aria-hidden="true"></i>
-            Revertir pago
-          </button>
-        } @else {
-          <div class="boleta__section-title">Registrar pago</div>
-          <p class="billing-hint">Monto real a pagar (por defecto, el calculado). Si pagás otro monto por motivos externos, cámbialo y registra.</p>
-          <label class="billing-field">
-            <span>Monto real a pagar</span>
-            <input type="number" min="0" step="0.01" [ngModel]="facade.montoRealInput()" (ngModelChange)="facade.montoRealInput.set($event)" />
-          </label>
-          <button class="billing-primary-action billing-primary-action--pay" type="button" (click)="facade.registrarPago()" [disabled]="facade.isSavingPago()">
-            <i class="pi pi-money-bill" aria-hidden="true"></i>
-            Registrar pago
-          </button>
-        }
-      </div>
+          <div class="boleta__details">
+            <div class="boleta__doc">{{ facade.tipoDocumentoLabel(resumen.tipoDocumento) }} {{ resumen.numeroDocumento }}</div>
+            <div class="boleta__meta-row">
+              <span>{{ facade.periodLabel() }}</span>
+              <span>Ingreso: {{ facade.date(resumen.fechaIngreso) }}</span>
+              @if (resumen.fechaBaja) {
+                <span class="boleta__badge boleta__badge--off">Cese: {{ facade.date(resumen.fechaBaja) }}</span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="boleta__total">
+          <div class="boleta__total-copy">
+            <span>Total neto a depositar</span>
+            <small>Importe calculado para este periodo</small>
+          </div>
+          <strong>{{ facade.money(resumen.remuneracionNeta) }}</strong>
+        </div>
+
+        <div class="boleta__summary">
+          <div class="boleta__card boleta__card--primary">
+            <div class="boleta__card-label">Sueldo del mes</div>
+            <div class="boleta__card-amount">{{ facade.money(resumen.sueldoAfecto) }}</div>
+            <div class="boleta__card-note">Sueldo base {{ facade.money(resumen.sueldoBasico) }}</div>
+          </div>
+
+          <div class="boleta__movements">
+            <section class="boleta__mv boleta__mv--in">
+              <header class="boleta__mv-head">
+                <span class="boleta__mv-title">Bonificaciones</span>
+                <span class="boleta__mv-sum">+ {{ facade.money(resumen.totalBonificaciones) }}</span>
+              </header>
+              @for (bonif of facade.bonificacionesResumen(); track bonif.descripcion) {
+                <div class="boleta__mv-row">
+                  <span class="boleta__mv-name">{{ bonif.descripcion }}</span>
+                  <span class="boleta__mv-amt">+ {{ facade.money(bonif.monto) }}</span>
+                </div>
+              } @empty {
+                <div class="boleta__mv-empty">Sin bonos este mes</div>
+              }
+            </section>
+
+            <section class="boleta__mv boleta__mv--out">
+              <header class="boleta__mv-head">
+                <span class="boleta__mv-title">Descuentos</span>
+                <span class="boleta__mv-sum">− {{ facade.money(resumen.totalDescuento) }}</span>
+              </header>
+              @if (resumen.descuentoTardanzas > 0) {
+                <div class="boleta__mv-row">
+                  <span class="boleta__mv-name">Tardanzas ({{ resumen.tardanzas }})</span>
+                  <span class="boleta__mv-amt">− {{ facade.money(resumen.descuentoTardanzas) }}</span>
+                </div>
+              }
+              @if (resumen.descuentoFaltas > 0) {
+                <div class="boleta__mv-row">
+                  <span class="boleta__mv-name">Faltas ({{ resumen.faltasInjustificadas }})</span>
+                  <span class="boleta__mv-amt">− {{ facade.money(resumen.descuentoFaltas) }}</span>
+                </div>
+              }
+              @if (resumen.adelantoSueldo > 0) {
+                <div class="boleta__mv-row">
+                  <span class="boleta__mv-name">Adelanto de sueldo</span>
+                  <span class="boleta__mv-amt">− {{ facade.money(resumen.adelantoSueldo) }}</span>
+                </div>
+              }
+              @if (resumen.totalDescuento === 0) {
+                <div class="boleta__mv-empty">Sin descuentos este mes</div>
+              }
+            </section>
+          </div>
+        </div>
+      </section>
 
       <div class="boleta__bank">
         <div class="boleta__bank-title">Datos bancarios</div>
@@ -645,6 +624,52 @@
         }
         @if (!resumen.banco && !resumen.cuentaBancaria) {
           <div class="boleta__item boleta__item--empty">Sin datos bancarios registrados</div>
+        }
+      </div>
+
+      @let pago = facade.pagoDe(resumen.idEmpleado);
+      <div class="boleta__pay" [class.boleta__pay--done]="pago">
+        @if (pago) {
+          <div class="boleta__paid-badge">
+            <i class="pi pi-check-circle" aria-hidden="true"></i>
+            Pagado · {{ facade.money(pago.montoReal) }}
+          </div>
+          @if (pago.montoReal !== pago.montoCalculado) {
+            <div class="boleta__pay-note">Calculado: {{ facade.money(pago.montoCalculado) }}</div>
+          }
+          @if (pago.fechaPago) {
+            <div class="boleta__pay-note">Registrado el {{ facade.ajusteDate(pago.fechaPago) }}</div>
+          }
+          <button class="billing-secondary-button" type="button" (click)="facade.anularPago()" [disabled]="facade.isSavingPago()">
+            <i class="pi pi-undo" aria-hidden="true"></i>
+            Revertir pago
+          </button>
+        } @else {
+          <div class="boleta__pay-action-row">
+            <div class="boleta__pay-title">Registrar pago</div>
+            <input
+              class="boleta__pay-amount"
+              type="number"
+              min="0"
+              step="0.01"
+              aria-label="Monto real a pagar"
+              [ngModel]="facade.montoRealInput()"
+              (ngModelChange)="facade.montoRealInput.set($event)"
+            />
+            <button class="billing-primary-action billing-primary-action--pay" type="button" (click)="facade.registrarPago()" [disabled]="facade.isSavingPago()">
+              <i class="pi pi-money-bill" aria-hidden="true"></i>
+              Registrar pago
+            </button>
+            <button
+              class="boleta__pay-info"
+              type="button"
+              pTooltip="Monto real a pagar. Por defecto se propone el importe calculado; cámbialo solo si hubo un motivo externo."
+              tooltipPosition="top"
+              aria-label="Ver detalle del monto a registrar"
+            >
+              <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+            </button>
+          </div>
         }
       </div>
 

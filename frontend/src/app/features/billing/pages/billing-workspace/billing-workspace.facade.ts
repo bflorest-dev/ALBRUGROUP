@@ -616,7 +616,8 @@ export class BillingWorkspaceFacade {
   private formatPeriod(value: string): string {
     const { anio, mes } = this.parseMonth(value);
     const date = new Date(anio, mes - 1, 1);
-    return new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric' }).format(date);
+    const formatted = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric' }).format(date);
+    return formatted.charAt(0).toLocaleUpperCase('es-PE') + formatted.slice(1);
   }
 
   private async loadAdjustments(): Promise<void> {
