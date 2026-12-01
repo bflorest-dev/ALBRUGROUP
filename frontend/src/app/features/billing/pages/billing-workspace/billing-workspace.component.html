@@ -57,27 +57,23 @@
 
   @let planilla = facade.planilla();
   <section class="billing-overview" aria-label="Totales de planilla">
-    <app-section-header title="Totales del periodo" [count]="planilla?.cantidadEmpleados ?? 0" description="Resumen acumulado de la planilla mensual calculada por Billing." />
-    <div class="billing-metric-ledger">
-      <div class="billing-ledger-row">
-        <div class="billing-ledger-label">
-          <span>{{ facade.periodLabel() }}</span>
-          <strong>
-            @if (planilla) {
-              <p-tag [value]="planilla.estado" [severity]="statusSeverity(planilla.estado)" />
-            } @else {
-              Sin calculo
-            }
-          </strong>
-        </div>
-        <div class="billing-metric"><span>Gasto total</span><strong>{{ facade.money(planilla?.totalGastoPlanilla) }}</strong></div>
-        <div class="billing-metric billing-metric--discount"><span>Descuentos</span><strong>{{ facade.money(planilla?.totalDescuentos) }}</strong></div>
-        <div class="billing-metric billing-metric--bonus"><span>Bonificaciones</span><strong>{{ facade.money(planilla?.totalBonificaciones) }}</strong></div>
-        <div class="billing-metric"><span>Empleados</span><strong>{{ facade.number(planilla?.cantidadEmpleados) }}</strong></div>
-        <div class="billing-metric billing-metric--paid">
-          <span>Pagados</span>
-          <strong>{{ facade.pagadosCount() }}/{{ facade.number(planilla?.cantidadEmpleados) }} · {{ facade.money(facade.totalPagado()) }}</strong>
-        </div>
+    <app-section-header title="Totales del periodo" [count]="facade.totales().empleados" description="Calculado sobre los colaboradores mostrados (filtro de empresa y búsqueda)." />
+    <div class="billing-ledger">
+      <div class="billing-ledger-head">
+        <span class="billing-ledger-period">{{ facade.periodLabel() }}</span>
+        @if (planilla) {
+          <p-tag [value]="planilla.estado" [severity]="statusSeverity(planilla.estado)" />
+        } @else {
+          <span class="billing-ledger-nocalc">Sin cálculo</span>
+        }
+      </div>
+      <div class="billing-ledger-grid">
+        <div class="billing-metric"><span>Gasto total</span><strong>{{ facade.money(facade.totales().gasto) }}</strong></div>
+        <div class="billing-metric billing-metric--discount"><span>Descuentos</span><strong>{{ facade.money(facade.totales().descuentos) }}</strong></div>
+        <div class="billing-metric billing-metric--bonus"><span>Bonificaciones</span><strong>{{ facade.money(facade.totales().bonificaciones) }}</strong></div>
+        <div class="billing-metric"><span>Empleados</span><strong>{{ facade.number(facade.totales().empleados) }}</strong></div>
+        <div class="billing-metric billing-metric--paid"><span>Pagados</span><strong>{{ facade.number(facade.totales().pagados) }}/{{ facade.number(facade.totales().empleados) }}</strong></div>
+        <div class="billing-metric billing-metric--paid"><span>Total pagado</span><strong>{{ facade.money(facade.totales().montoPagado) }}</strong></div>
       </div>
     </div>
   </section>

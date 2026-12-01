@@ -51,13 +51,26 @@ export class BillingWorkspaceFacade {
   readonly montoRealInput = signal<number | null>(null);
   readonly isSavingPago = signal(false);
   readonly pagosByEmpleado = computed(() => new Map(this.pagos().map(p => [p.idEmpleado, p])));
-  readonly pagadosCount = computed(() => {
-    const ids = new Set(this.rows().map(r => r.idEmpleado));
-    return this.pagos().filter(p => ids.has(p.idEmpleado)).length;
-  });
-  readonly totalPagado = computed(() => {
-    const ids = new Set(this.rows().map(r => r.idEmpleado));
-    return this.pagos().filter(p => ids.has(p.idEmpleado)).reduce((acc, p) => acc + Number(p.montoReal ?? 0), 0);
+  // Totales calculados SOBRE la seleccion mostrada (filtro de empresa + busqueda), no sobre toda la planilla.
+  readonly totales = computed(() => {
+    const rows = this.filteredRows();
+    const pagos = this.pagosByEmpleado();
+    let gasto = 0;
+    let descuentos = 0;
+    let bonificaciones = 0;
+    let pagados = 0;
+    let montoPagado = 0;
+    for (const r of rows) {
+      gasto += Number(r.remuneracionNeta ?? 0);
+      descuentos += Number(r.totalDescuento ?? 0);
+      bonificaciones += Number(r.totalBonificaciones ?? 0);
+      const pago = pagos.get(r.idEmpleado);
+      if (pago) {
+        pagados += 1;
+        montoPagado += Number(pago.montoReal ?? 0);
+      }
+    }
+    return { gasto, descuentos, bonificaciones, empleados: rows.length, pagados, montoPagado };
   });
   // Bonificaciones del empleado del resumen, tomadas de los detalles de la planilla (todas: productividad,
   // puntualidad, movilidad, liderazgo, capacitacion, adicional, horas extra), no de columnas fijas.

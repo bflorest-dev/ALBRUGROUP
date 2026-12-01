@@ -123,6 +123,16 @@ export function canEditScheduleForEmployee(
   return hasSchedule && (hasContract || activeRole === 'ADMINISTRADOR');
 }
 
+export function canOpenScheduleEditor(
+  activeRole: string | null,
+  hasSchedule: boolean,
+  hasContract: boolean
+): boolean {
+  return hasSchedule
+    ? canEditScheduleForEmployee(activeRole, true, hasContract)
+    : hasContract;
+}
+
 @Component({
   selector: 'app-employee-workspace-drawer',
   imports: [DatePipe, FormsModule, ReactiveFormsModule, DateFieldComponent, DatePickerModule, ScheduleWeekEditorComponent, ScheduleDayEditorComponent, ScheduleFooterActionsComponent, ScheduleOverviewControlsComponent, ScheduleExtensionTimelineComponent, ScheduleShiftEditorComponent, LunchDayEditorComponent, PersonalAttendancePanelComponent, PersonalMetricasPanelComponent],
@@ -944,7 +954,7 @@ export class EmployeeWorkspaceDrawerComponent {
   }
 
   protected openScheduleEditor(schedule: HorarioResponse | null = this.schedule()): void {
-    if (!schedule || (!this.contract() && !this.session.hasRole('ADMINISTRADOR'))) return;
+    if (!canOpenScheduleEditor(this.session.getActiveRole(), !!schedule, !!this.contract())) return;
     this.scheduleFacade.openEditor(schedule);
     this.clearActionFeedback();
     this.subview.set('editar-horario');

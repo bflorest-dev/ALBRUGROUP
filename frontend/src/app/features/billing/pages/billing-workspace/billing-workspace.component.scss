@@ -170,28 +170,64 @@
   min-width: 0;
 }
 
-.billing-metric-ledger {
+.billing-ledger {
+  border: 1px solid var(--billing-line);
+  border-radius: 11px;
+  display: flex;
+  flex-wrap: wrap;
   overflow: hidden;
 }
 
-.billing-ledger-row {
-  border-bottom: 1px solid var(--billing-line);
-  display: grid;
-  grid-template-columns: minmax(12rem, 1.35fr) repeat(4, minmax(7.5rem, 1fr));
-  min-width: 0;
+.billing-ledger-head {
+  background: color-mix(in srgb, var(--billing-panel-soft) 72%, transparent);
+  border-right: 1px solid var(--billing-line);
+  display: flex;
+  flex: 1 1 13rem;
+  flex-direction: column;
+  gap: 0.55rem;
+  justify-content: center;
+  min-width: 11rem;
+  padding: 0.9rem 1.1rem;
 }
 
-.billing-ledger-label,
+.billing-ledger-period {
+  color: var(--billing-ink);
+  font: 800 0.72rem/1.2 'Archivo', 'Segoe UI', sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.billing-ledger-nocalc {
+  color: var(--billing-muted);
+  font-size: 0.8rem;
+}
+
+.billing-ledger-grid {
+  background: var(--billing-line);
+  display: grid;
+  flex: 3 1 26rem;
+  gap: 1px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .billing-metric {
-  border-right: 1px solid var(--billing-line);
+  background: var(--billing-panel, #ffffff);
   display: grid;
   gap: 0.35rem;
   min-width: 0;
-  padding: 0.9rem 0.8rem;
+  padding: 0.9rem 0.9rem;
 }
 
-.billing-ledger-label {
-  background: color-mix(in srgb, var(--billing-panel-soft) 72%, transparent);
+@media (max-width: 900px) {
+  .billing-ledger-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .billing-ledger-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .billing-ledger-label span,
@@ -999,15 +1035,6 @@
   }
 }
 
-@media (max-width: 1120px) {
-  .billing-ledger-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .billing-ledger-label {
-    grid-column: 1 / -1;
-  }
-}
 
 .boleta__assign {
   margin-top: 1rem;

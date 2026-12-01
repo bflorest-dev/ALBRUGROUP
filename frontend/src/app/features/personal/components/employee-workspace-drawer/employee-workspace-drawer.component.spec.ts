@@ -2,6 +2,7 @@ import '@angular/compiler';
 import { describe, expect, it } from 'vitest';
 import {
   DAY_OFF_TYPE_OPTIONS,
+  canOpenScheduleEditor,
   canEditScheduleForEmployee,
   canEditVigenteContract,
   canViewContractSection,
@@ -38,6 +39,13 @@ describe('capacidades de ámbito del drawer de PERSONAL', () => {
     expect(canEditScheduleForEmployee('ADMINISTRADOR', true, false)).toBe(true);
     expect(canEditScheduleForEmployee('RRHH', true, false)).toBe(false);
     expect(canEditScheduleForEmployee('ADMINISTRADOR', false, false)).toBe(false);
+  });
+
+  it('permite abrir la creación del horario base cuando existe contrato', () => {
+    expect(canOpenScheduleEditor('RRHH', false, true)).toBe(true);
+    expect(canOpenScheduleEditor('ADMINISTRADOR', false, false)).toBe(false);
+    expect(canOpenScheduleEditor('ADMINISTRADOR', true, false)).toBe(true);
+    expect(canOpenScheduleEditor('RRHH', true, false)).toBe(false);
   });
 
   it('expone las excepciones en el orden operativo y sin alcance global accidental', () => {
