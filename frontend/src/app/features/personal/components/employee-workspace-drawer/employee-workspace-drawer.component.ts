@@ -36,6 +36,7 @@ import { PersonalAttendanceFacade } from '../../facades/personal-attendance.faca
 import { PersonalMetricasPanelComponent } from '../personal-metricas-panel/personal-metricas-panel.component';
 import { PersonalMetricasFacade } from '../../facades/personal-metricas.facade';
 import { DateFieldComponent } from '../../../../shared/components/date-field/date-field.component';
+import { DatePickerModule } from 'primeng/datepicker';
 import {
   PersonalAccessService,
   RoleAuditEntry,
@@ -124,7 +125,7 @@ export function canEditScheduleForEmployee(
 
 @Component({
   selector: 'app-employee-workspace-drawer',
-  imports: [DatePipe, FormsModule, ReactiveFormsModule, DateFieldComponent, ScheduleWeekEditorComponent, ScheduleDayEditorComponent, ScheduleFooterActionsComponent, ScheduleOverviewControlsComponent, ScheduleExtensionTimelineComponent, ScheduleShiftEditorComponent, LunchDayEditorComponent, PersonalAttendancePanelComponent, PersonalMetricasPanelComponent],
+  imports: [DatePipe, FormsModule, ReactiveFormsModule, DateFieldComponent, DatePickerModule, ScheduleWeekEditorComponent, ScheduleDayEditorComponent, ScheduleFooterActionsComponent, ScheduleOverviewControlsComponent, ScheduleExtensionTimelineComponent, ScheduleShiftEditorComponent, LunchDayEditorComponent, PersonalAttendancePanelComponent, PersonalMetricasPanelComponent],
   providers: [PersonalScheduleFacade, PersonalAttendanceFacade, PersonalMetricasFacade],
   templateUrl: './employee-workspace-drawer.component.html',
   styleUrl: './employee-workspace-drawer.component.scss',
@@ -267,6 +268,8 @@ export class EmployeeWorkspaceDrawerComponent {
   protected readonly adjustmentLunchDate = signal(this.today());
   protected readonly adjustmentDayOffDate = signal(this.today());
   protected readonly adjustmentDayOffHasta = signal('');
+  protected readonly adjustmentDayOffCalendarDate = computed(() => this.toCalendarDate(this.adjustmentDayOffDate()));
+  protected readonly adjustmentDayOffHastaCalendarDate = computed(() => this.toCalendarDate(this.adjustmentDayOffHasta()));
   protected readonly adjustmentDayOffType = signal<TipoDiaNoLaborable | ''>('');
   protected readonly adjustmentDayOffReason = signal('');
   protected readonly tipoDiaNoLaborableOptions = DAY_OFF_TYPE_OPTIONS;
@@ -281,13 +284,25 @@ export class EmployeeWorkspaceDrawerComponent {
   }
 
   protected onDayOffStartDateChange(value: string): void {
-    if (!value) return;
+    if (!value) {
+      this.adjustmentDayOffDate.set('');
+      if (this.dayOffEsRango()) this.adjustmentDayOffHasta.set('');
+      return;
+    }
     const previousDate = this.adjustmentDayOffDate();
     const currentEndDate = this.adjustmentDayOffHasta();
     this.adjustmentDayOffDate.set(value);
     if (this.dayOffEsRango() && (!currentEndDate || currentEndDate === previousDate || currentEndDate < value)) {
       this.adjustmentDayOffHasta.set(value);
     }
+  }
+
+  protected onDayOffEndDateChange(value: Date | string | null): void {
+    this.adjustmentDayOffHasta.set(this.toIsoDate(value));
+  }
+
+  protected onDayOffStartDatePickerChange(value: Date | string | null): void {
+    this.onDayOffStartDateChange(this.toIsoDate(value));
   }
 
   /** Un feriado siempre es para todos; los demás tipos quedan limitados al empleado actual. */
@@ -1516,5 +1531,21 @@ export class EmployeeWorkspaceDrawerComponent {
     const month = String(now.getMonth() + 1).padStart(2, '0');
     const day = String(now.getDate()).padStart(2, '0');
     return `${now.getFullYear()}-${month}-${day}`;
+  }
+
+  private toCalendarDate(value: string): Date | null {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+  }
+
+  private toIsoDate(value: Date | string | null): string {
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      const month = String(value.getMonth() + 1).padStart(2, '0');
+      const day = String(value.getDate()).padStart(2, '0');
+      return `${value.getFullYear()}-${month}-${day}`;
+    }
+    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
   }
 }

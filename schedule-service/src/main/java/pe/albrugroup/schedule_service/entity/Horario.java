@@ -2,9 +2,11 @@ package pe.albrugroup.schedule_service.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.Hibernate;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import pe.albrugroup.schedule_service.entity.enums.ModalidadContrato;
+import pe.albrugroup.schedule_service.exception.BadRequestException;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -63,4 +65,36 @@ public class Horario {
     private Instant createdAt;
     @UpdateTimestamp
     private Instant updatedAt;
+
+    /**
+     * Defensa a nivel de persistencia (Bloque B): ningun Horario con dias de descanso puede guardarse
+     * sin EXACTAMENTE un descanso principal. Complementa la validacion de {@code HorarioService}: cubre
+     * cualquier camino, presente o futuro, que persista un Horario (no solo registrar/reemplazar/corregir).
+     *
+     * Solo valida cuando la coleccion de detalles esta cargada en esta operacion. Un cierre que unicamente
+     * setea {@code fechaFin} deja los detalles LAZY sin tocar, asi que no dispara la regla: de ese modo no
+     * bloquea cerrar o reemplazar un horario heredado que todavia no fue corregido.
+     */
+    @PrePersist
+    @PreUpdate
+    void validarInvarianteDescansoPrincipal() {
+        if (detalles == null || !Hibernate.isInitialized(detalles)) {
+            return;
+        }
+        List<HorarioDetalle> descansos = detalles.stream()
+                .filter(detalle -> Boolean.FALSE.equals(detalle.getLaborable()))
+                .toList();
+        if (descansos.isEmpty()) {
+            return;
+        }
+        long principales = descansos.stream()
+                .filter(detalle -> Boolean.TRUE.equals(detalle.getDescansoPrincipal()))
+                .count();
+        if (principales != 1) {
+            throw new BadRequestException(
+                    "Un horario con descansos debe tener exactamente un descanso principal (empleado "
+                            + idEmpleado + ": " + descansos.size() + " descanso(s), " + principales
+                            + " principal(es))");
+        }
+    }
 }

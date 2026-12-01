@@ -341,11 +341,12 @@ dd { margin: 4px 0 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere
 .exception-subview-title h3 { min-width: 0; margin: 0; }
 .exception-subview-title__icon { width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 9px; background: var(--danger-wash); color: var(--danger); font-size: 17px; }
 .exception-subview-title__help { position: relative; display: inline-flex; flex: 0 0 auto; }
-.exception-subview-title__help > button { width: 28px; height: 28px; display: inline-grid; place-items: center; padding: 0; border: 1px solid color-mix(in srgb, var(--danger) 42%, var(--line)); border-radius: 50%; background: transparent; color: var(--danger); font-size: 15px; }
-.exception-subview-title__help > button:hover { background: var(--danger-wash); }
-.exception-subview-title__help > span { position: absolute; z-index: 3; top: calc(100% + 8px); right: 0; transform: none; visibility: hidden; opacity: 0; pointer-events: none; white-space: nowrap; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink-2); box-shadow: 0 8px 18px rgb(20 24 32 / 18%); font-size: 11.5px; line-height: 1.35; transition: opacity 120ms ease, visibility 120ms ease; }
+.exception-subview-title__help > button { width: 24px; height: 24px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--danger); font-size: 16px; }
+.exception-subview-title__help > button:hover { background: transparent; color: var(--ink); }
+.exception-subview-title__help > button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.exception-subview-title__help > span { position: absolute; z-index: 3; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); visibility: hidden; opacity: 0; pointer-events: none; white-space: nowrap; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink-2); box-shadow: 0 8px 18px rgb(20 24 32 / 18%); font-size: 11.5px; line-height: 1.35; transition: opacity 120ms ease, visibility 120ms ease; }
 .exception-subview-title__help:hover > span,
-.exception-subview-title__help:focus-within > span { visibility: visible; opacity: 1; }
+.exception-subview-title__help:focus-within > span { visibility: visible; opacity: 1; pointer-events: auto; }
 .back-button { width: fit-content; border: 0; background: transparent; color: var(--focus); padding: 0; display: inline-flex; align-items: center; gap: 6px; font: 700 12px 'Archivo'; }
 
 .employee-data-overview { display: grid; gap: 24px; }
@@ -381,6 +382,84 @@ dd { margin: 4px 0 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere
 .principal-role select:focus { outline: 0; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent); }
 .form-field input.ng-invalid.ng-touched,
 .form-field select.ng-invalid.ng-touched { border-color: var(--danger); }
+.exception-date-field p-datepicker { display: block; width: 100%; }
+::ng-deep .exception-date-field .p-datepicker {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: stretch;
+  width: 100%;
+}
+::ng-deep .exception-date-field .p-datepicker .p-datepicker-input {
+  width: 100%;
+  height: 38px;
+  min-height: 38px;
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px 0 0 8px;
+  border-right: 0;
+  color: var(--ink);
+  background: var(--panel-2);
+  box-shadow: none;
+  font: 600 12.5px 'Archivo';
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+::ng-deep .exception-date-field .p-datepicker .p-datepicker-dropdown {
+  flex: 0 0 38px;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0 8px 8px 0;
+  background: var(--panel-2);
+  color: var(--ink-2);
+  box-shadow: none;
+  transition: border-color .16s ease, background-color .16s ease, color .16s ease;
+}
+::ng-deep .exception-date-field .p-datepicker .p-datepicker-dropdown:hover:not(:disabled) { border-color: var(--line-strong); background: var(--panel-2); color: var(--ink); }
+::ng-deep .exception-date-field .p-datepicker .p-datepicker-input::placeholder { color: var(--ink-3); }
+::ng-deep .exception-date-field .p-datepicker .p-datepicker-input:hover:not(:disabled) { border-color: var(--line-strong); }
+::ng-deep .exception-date-field .p-datepicker.p-focus .p-datepicker-input,
+::ng-deep .exception-date-field .p-datepicker .p-datepicker-input:focus { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent); }
+::ng-deep .exception-date-field .p-datepicker.p-focus .p-datepicker-dropdown,
+::ng-deep .exception-date-field .p-datepicker .p-datepicker-dropdown:focus-visible { border-color: var(--focus); background: var(--panel-2); color: var(--ink); }
+
+/* El popup se monta en body, por eso estas reglas deben atravesar el encapsulado. */
+::ng-deep .buscador-calendar {
+  z-index: 1400 !important;
+  overflow: hidden;
+  color-scheme: dark;
+  border: 1px solid #333b47;
+  border-radius: 10px;
+  background: #161a21;
+  color: #e9edf3;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, .38);
+}
+
+::ng-deep .buscador-calendar.p-datepicker-panel.p-component {
+  --p-datepicker-panel-background: #161a21;
+  --p-datepicker-panel-color: #e9edf3;
+  --p-datepicker-panel-border-color: #333b47;
+  background: #161a21 !important;
+  border: 1px solid #333b47 !important;
+}
+
+::ng-deep .buscador-calendar {
+  .p-datepicker-header,
+  .p-datepicker-calendar-container { background: #161a21; }
+  .p-datepicker-header { border-bottom: 1px solid #262c36; }
+  .p-datepicker-title,
+  .p-datepicker-prev,
+  .p-datepicker-next { color: #e9edf3; }
+  .p-datepicker-weekday { color: #9aa4b2; }
+  .p-datepicker-day { color: #e9edf3; border-radius: 6px; }
+  .p-datepicker-day:not(.p-datepicker-day-selected):not(.p-disabled):hover { background: #1b2029; }
+  .p-datepicker-day-selected { color: #17120a; background: #e79a3a; }
+  .p-datepicker-day-today { border-color: #67adcb; }
+}
 .check-field { min-height: 42px; display: flex; align-items: center; gap: 9px; color: var(--ink-2); font-size: 12.5px; }
 .check-field input, .role-checks input { accent-color: var(--signal); }
 
@@ -488,7 +567,7 @@ select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .adjustment-context { grid-template-columns: 1fr; }
   .adjustment-context__hint { padding-bottom: 0; }
   .exception-subview-title { align-items: flex-start; flex-wrap: wrap; }
-  .exception-subview-title__help > span { top: calc(100% + 8px); left: 0; transform: none; max-width: min(280px, calc(100vw - 48px)); white-space: normal; }
+  .exception-subview-title__help > span { right: auto; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); max-width: min(280px, calc(100vw - 48px)); white-space: normal; }
 }
 
 @media (prefers-reduced-motion: reduce) {

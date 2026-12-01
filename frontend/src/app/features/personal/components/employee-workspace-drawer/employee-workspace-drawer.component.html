@@ -411,9 +411,40 @@
                 </section>
               }
               <div class="form-grid exception-fields">
-                <label class="form-field"><span>{{ dayOffEsRango() ? 'Desde' : 'Fecha' }}</span><input type="date" [value]="adjustmentDayOffDate()" [disabled]="isSavingAdjustment()" (change)="onDayOffStartDateChange($any($event.target).value)" /></label>
+                <label class="form-field exception-date-field">
+                  <span>{{ dayOffEsRango() ? 'Desde' : 'Fecha' }}</span>
+                  <p-datepicker
+                    [ngModel]="adjustmentDayOffCalendarDate()"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="onDayOffStartDatePickerChange($event)"
+                    dateFormat="dd/mm/yy"
+                    placeholder="dd/mm/aaaa"
+                    [showIcon]="true"
+                    [showButtonBar]="true"
+                    [disabled]="isSavingAdjustment()"
+                    appendTo="body"
+                    [baseZIndex]="1400"
+                    panelStyleClass="buscador-calendar"
+                  />
+                </label>
                 @if (dayOffEsRango()) {
-                  <label class="form-field"><span>Hasta</span><input type="date" [value]="adjustmentDayOffHasta()" [min]="adjustmentDayOffDate()" [disabled]="isSavingAdjustment()" (change)="adjustmentDayOffHasta.set($any($event.target).value)" /></label>
+                  <label class="form-field exception-date-field">
+                    <span>Hasta</span>
+                    <p-datepicker
+                      [ngModel]="adjustmentDayOffHastaCalendarDate()"
+                      [ngModelOptions]="{ standalone: true }"
+                      (ngModelChange)="onDayOffEndDateChange($event)"
+                      dateFormat="dd/mm/yy"
+                      placeholder="dd/mm/aaaa"
+                      [minDate]="adjustmentDayOffCalendarDate()"
+                      [showIcon]="true"
+                      [showButtonBar]="true"
+                      [disabled]="isSavingAdjustment()"
+                      appendTo="body"
+                      [baseZIndex]="1400"
+                      panelStyleClass="buscador-calendar"
+                    />
+                  </label>
                 }
               </div>
               @if (dayOffEsFeriado()) {
