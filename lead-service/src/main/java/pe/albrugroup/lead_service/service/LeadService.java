@@ -7512,13 +7512,17 @@ public class LeadService {
         OperationalDateTime.InstantRange rango = resolverRangoRanking(desde, hasta);
         RankingEquipoScope equipos = resolverEquiposRanking(idEquipo);
         boolean ingresados = modo == ModoConteo.INGRESADOS;
+        ProveedorScopeService.Scope proveedorScope = proveedorScopePreventa();
         List<TipificacionCantidadProjection> rows = switch (campo) {
             case PRIMERA -> eventoRepository.estadoLeadsPorPrimera(
-                    ingresados, rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids());
+                    ingresados, rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids(),
+                    proveedorScope.restringido(), proveedorScope.idsParaQuery());
             case ULTIMA -> eventoRepository.estadoLeadsPorUltima(
-                    ingresados, rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids());
+                    ingresados, rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids(),
+                    proveedorScope.restringido(), proveedorScope.idsParaQuery());
             case MAYOR -> eventoRepository.estadoLeadsPorMayor(
-                    ingresados, rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids());
+                    ingresados, rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids(),
+                    proveedorScope.restringido(), proveedorScope.idsParaQuery());
         };
         long tipificados = rows.stream().mapToLong(TipificacionCantidadProjection::getCantidad).sum();
         long sinTipificar = 0;
@@ -7620,9 +7624,11 @@ public class LeadService {
         LocalDate diaResuelto = OperationalDateTime.resolveDate(dia);
         OperationalDateTime.InstantRange rango = OperationalDateTime.dayRange(diaResuelto);
         RankingEquipoScope equipos = resolverEquiposRanking(idEquipo);
+        ProveedorScopeService.Scope proveedorScope = proveedorScopePreventa();
 
         long incompletas = eventoRepository.contarTipificacionesIncompletasPorHora(
-                rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids());
+                rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids(),
+                proveedorScope.restringido(), proveedorScope.idsParaQuery());
         if (incompletas > 0) {
             throw new BadRequestException(
                     "No se pudo generar el desglose porque existe un registro de tipificación incompleto.");
@@ -7630,7 +7636,8 @@ public class LeadService {
 
         Map<Integer, List<TipificacionPorHoraSegmentoResponse>> segmentosPorHora = new LinkedHashMap<>();
         for (Object[] fila : eventoRepository.resumirTipificacionesPorHora(
-                rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids())) {
+                rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids(),
+                proveedorScope.restringido(), proveedorScope.idsParaQuery())) {
             int hora = ((Number) fila[0]).intValue();
             String codigo = ((String) fila[1]).trim();
             long cantidad = ((Number) fila[2]).longValue();
@@ -7747,13 +7754,15 @@ public class LeadService {
         OperationalDateTime.InstantRange rango = resolverRangoRanking(desde, hasta);
         RankingEquipoScope equipos = resolverEquiposRanking(idEquipo);
         boolean ingresados = modo == ModoConteo.INGRESADOS;
+        ProveedorScopeService.Scope proveedorScope = proveedorScopePreventa();
 
         if ("SIN_TIPIFICAR".equalsIgnoreCase(codigo)) {
             if (!ingresados) {
                 return List.of();
             }
             List<Object[]> filas = eventoRepository.detalleEstadoLeadsSinTipificar(
-                    rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids());
+                    rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids(),
+                    proveedorScope.restringido(), proveedorScope.idsParaQuery());
             return filas.stream()
                     .map(f -> new ResumenEstadoLeadDetalleResponse(
                             ((Number) f[0]).longValue(),
@@ -7768,11 +7777,14 @@ public class LeadService {
 
         List<Object[]> filas = switch (campoEstadoLeads) {
             case PRIMERA -> eventoRepository.detalleEstadoLeadsPorPrimera(
-                    codigo, ingresados, rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids());
+                    codigo, ingresados, rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids(),
+                    proveedorScope.restringido(), proveedorScope.idsParaQuery());
             case ULTIMA -> eventoRepository.detalleEstadoLeadsPorUltima(
-                    codigo, ingresados, rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids());
+                    codigo, ingresados, rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids(),
+                    proveedorScope.restringido(), proveedorScope.idsParaQuery());
             case MAYOR -> eventoRepository.detalleEstadoLeadsPorMayor(
-                    codigo, ingresados, rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids());
+                    codigo, ingresados, rango.inicio(), rango.fin(), equipos.filtrar(), equipos.ids(),
+                    proveedorScope.restringido(), proveedorScope.idsParaQuery());
         };
         return filas.stream()
                 .map(f -> new ResumenEstadoLeadDetalleResponse(
@@ -7921,10 +7933,14 @@ public class LeadService {
         Instant fin = OperationalDateTime.endExclusiveOfDay(hastaResuelto);
 
         boolean ingresados = modo == ModoConteo.INGRESADOS;
+        ProveedorScopeService.Scope proveedorScope = proveedorScopePreventa();
         List<Object[]> filas = switch (campo) {
-            case PRIMERA -> eventoRepository.subtipCampanaPorPrimera(ingresados, inicio, fin);
-            case ULTIMA -> eventoRepository.subtipCampanaPorUltima(ingresados, inicio, fin);
-            case MAYOR -> eventoRepository.subtipCampanaPorMayor(ingresados, inicio, fin);
+            case PRIMERA -> eventoRepository.subtipCampanaPorPrimera(
+                    ingresados, inicio, fin, proveedorScope.restringido(), proveedorScope.idsParaQuery());
+            case ULTIMA -> eventoRepository.subtipCampanaPorUltima(
+                    ingresados, inicio, fin, proveedorScope.restringido(), proveedorScope.idsParaQuery());
+            case MAYOR -> eventoRepository.subtipCampanaPorMayor(
+                    ingresados, inicio, fin, proveedorScope.restringido(), proveedorScope.idsParaQuery());
         };
 
         Map<String, Integer> ordenPorTipi = ordenTipificacionesPreventa(idEquipo);
@@ -7980,8 +7996,9 @@ public class LeadService {
         if (esBackofficeAcotadoPorProveedor()) {
             return new RankingEquipoScope(false, List.of(-1L));
         }
-        // PREVENTA (SUPERVISOR_GTR): el proveedorOrigenFilter ya acota por proveedor;
-        // no se valida acceso por equipo sino que se filtra directamente por el solicitado.
+        // PREVENTA (SUPERVISOR_GTR): el proveedorOrigenFilter acota las queries de entidades;
+        // las queries nativas reciben el mismo scope explícitamente. No se valida acceso por
+        // equipo sino que se filtra directamente por el solicitado.
         if (proveedorScopeService.ambitoActual() == AmbitoProveedor.PREVENTA) {
             return idEquipoSolicitado != null
                     ? new RankingEquipoScope(true, List.of(idEquipoSolicitado))
@@ -8003,6 +8020,13 @@ public class LeadService {
         return idEquipoSolicitado == null
                 ? new RankingEquipoScope(true, equiposUsuario)
                 : new RankingEquipoScope(true, List.of(idEquipoSolicitado));
+    }
+
+    private ProveedorScopeService.Scope proveedorScopePreventa() {
+        if (proveedorScopeService.ambitoActual() != AmbitoProveedor.PREVENTA) {
+            return ProveedorScopeService.Scope.sinRestriccion();
+        }
+        return proveedorScopeService.resolverScope(AmbitoProveedor.PREVENTA);
     }
 
     private RankingEquipoScope resolverEquipoSupervisorSeleccionado(Long idEquipoSolicitado) {

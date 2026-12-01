@@ -604,9 +604,11 @@ public class EventoService {
         Instant inicio = OperationalDateTime.startOfDay(desdeResuelto);
         Instant fin = OperationalDateTime.endExclusiveOfDay(hastaResuelto);
         boolean ingresados = modo == ModoConteo.INGRESADOS;
+        ProveedorScopeService.Scope proveedorScope = proveedorScopePreventa();
 
         return eventoRepository.resumirPreventasParaResumenDiario(
-                        ingresados, campo.name(), inicio, fin)
+                        ingresados, campo.name(), inicio, fin,
+                        proveedorScope.restringido(), proveedorScope.idsParaQuery())
                 .stream()
                 .map(fila -> new ResumenPreventaMetricasEquipoResponse(
                         (Long) fila[0],
@@ -1021,5 +1023,12 @@ public class EventoService {
     }
 
     private record EquipoScope(boolean filtrar, List<Long> ids) {
+    }
+
+    private ProveedorScopeService.Scope proveedorScopePreventa() {
+        if (proveedorScopeService.ambitoActual() != AmbitoProveedor.PREVENTA) {
+            return ProveedorScopeService.Scope.sinRestriccion();
+        }
+        return proveedorScopeService.resolverScope(AmbitoProveedor.PREVENTA);
     }
 }

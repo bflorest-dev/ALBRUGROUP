@@ -1207,10 +1207,12 @@ class LeadServiceGtrGroupingTest {
     void construyeDesglosePorHoraConPorcentajesPorFila() {
         when(currentUser.tieneVisibilidadGlobalEquipos()).thenReturn(true);
         when(eventoRepository.contarTipificacionesIncompletasPorHora(
-                any(Instant.class), any(Instant.class), anyBoolean(), anyCollection()))
+                any(Instant.class), any(Instant.class), anyBoolean(), anyCollection(),
+                anyBoolean(), anyCollection()))
                 .thenReturn(0L);
         when(eventoRepository.resumirTipificacionesPorHora(
-                any(Instant.class), any(Instant.class), anyBoolean(), anyCollection()))
+                any(Instant.class), any(Instant.class), anyBoolean(), anyCollection(),
+                anyBoolean(), anyCollection()))
                 .thenReturn(List.of(
                         new Object[]{9, "SIN_CONTACTO", 2L},
                         new Object[]{9, "PREVENTA", 1L},
@@ -1236,7 +1238,8 @@ class LeadServiceGtrGroupingTest {
     void rechazaDesgloseCuandoHayTipificacionIncompleta() {
         when(currentUser.tieneVisibilidadGlobalEquipos()).thenReturn(true);
         when(eventoRepository.contarTipificacionesIncompletasPorHora(
-                any(Instant.class), any(Instant.class), anyBoolean(), anyCollection()))
+                any(Instant.class), any(Instant.class), anyBoolean(), anyCollection(),
+                anyBoolean(), anyCollection()))
                 .thenReturn(1L);
 
         assertThatThrownBy(() -> leadService.obtenerTipificacionesPorHora(
@@ -1245,7 +1248,8 @@ class LeadServiceGtrGroupingTest {
                 .hasMessage("No se pudo generar el desglose porque existe un registro de tipificación incompleto.");
 
         verify(eventoRepository, never()).resumirTipificacionesPorHora(
-                any(Instant.class), any(Instant.class), anyBoolean(), anyCollection());
+                any(Instant.class), any(Instant.class), anyBoolean(), anyCollection(),
+                anyBoolean(), anyCollection());
     }
 
     @Test

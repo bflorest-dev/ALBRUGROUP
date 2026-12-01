@@ -19,6 +19,7 @@ import pe.albrugroup.schedule_service.repository.HorarioRepository;
 
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -176,7 +177,10 @@ public class BillingIncidenciasService {
         // el ingreso tarde del bono es el hecho crudo (cualquier minuto > 0).
         // Umbral de tardanza: ingreso >= tolerancia (p.ej. >= 5 min). NO es > tolerancia: un ingreso
         // de exactamente la tolerancia YA es tardanza descontable (el tramo 5-9 de la matriz empieza en 5).
-        int minutosTardeBruto = calcularMinutosTardeBruto(asistencia);
+        // Se mide contra el INGRESO BASE del dia (el mas temprano), no el tramo activo: en dias con
+        // tramo "Extra" por la tarde, el fecha_hora_ingreso de la asistencia es el de la tarde y daria
+        // una tardanza falsa de varias horas.
+        int minutosTardeBruto = calcularMinutosTardeBruto(asistencia, tramosArchivados);
         int minutosTarde = minutosTardeBruto >= tolerancia ? minutosTardeBruto : 0;
         boolean ingresoTarde = minutosTardeBruto > 0;
         // Presencia bruta por marcaciones (ingreso->salida, incluye almuerzo). El bono de puntualidad
@@ -194,16 +198,34 @@ public class BillingIncidenciasService {
         );
     }
 
-    private int calcularMinutosTardeBruto(Asistencia asistencia) {
-        if (asistencia.getEntradaProgramada() == null || asistencia.getFechaHoraIngreso() == null) {
+    private int calcularMinutosTardeBruto(Asistencia asistencia, List<AsistenciaTramo> tramosArchivados) {
+        LocalDateTime ingresoBase = ingresoBaseDelDia(asistencia, tramosArchivados);
+        if (asistencia.getEntradaProgramada() == null || ingresoBase == null) {
             return 0;
         }
-        LocalDate fecha = asistencia.getFecha();
         long minutos = Duration.between(
-                fecha.atTime(asistencia.getEntradaProgramada()),
-                asistencia.getFechaHoraIngreso()
+                asistencia.getFecha().atTime(asistencia.getEntradaProgramada()),
+                ingresoBase
         ).toMinutes();
         return (int) Math.max(minutos, 0);
+    }
+
+    /**
+     * Ingreso base del dia: la marca de ingreso mas temprana entre la asistencia (tramo activo) y sus
+     * tramos archivados. La tardanza se mide contra el PRIMER ingreso real, que corresponde a la entrada
+     * programada de la manana; el tramo "Extra" de la tarde no debe contar como tardanza.
+     */
+    private LocalDateTime ingresoBaseDelDia(Asistencia asistencia, List<AsistenciaTramo> tramosArchivados) {
+        LocalDateTime base = asistencia.getFechaHoraIngreso();
+        if (tramosArchivados != null) {
+            for (AsistenciaTramo tramo : tramosArchivados) {
+                LocalDateTime ingreso = tramo.getFechaHoraIngreso();
+                if (ingreso != null && (base == null || ingreso.isBefore(base))) {
+                    base = ingreso;
+                }
+            }
+        }
+        return base;
     }
 
     private int nvl(Integer value) {

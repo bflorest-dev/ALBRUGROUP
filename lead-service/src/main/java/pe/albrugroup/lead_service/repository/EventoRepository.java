@@ -1330,6 +1330,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
                                          AND reg.accion IN ('REGISTRO', 'NUEVA_OPORTUNIDAD')
                                          AND reg.created_at >= :inicio
                                          AND reg.created_at < :fin)))
+                  AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
                 ORDER BY e.id_lead,
                          CASE WHEN :campo = 'PRIMERA' THEN e.created_at END ASC,
                          CASE WHEN :campo = 'ULTIMA' THEN e.created_at END DESC,
@@ -1344,7 +1345,9 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
             @Param("ingresados") boolean ingresados,
             @Param("campo") String campo,
             @Param("inicio") Instant inicio,
-            @Param("fin") Instant fin
+            @Param("fin") Instant fin,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 
     Optional<Evento> findTopByIdLeadAndAccionOrderByCreatedAtDesc(Long idLead, Accion accion);
@@ -2206,12 +2209,15 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
               AND e.created_at < :fin
               AND (e.tipificacion IS NULL OR BTRIM(e.tipificacion) = '')
               AND (:filtrarEquipos = false OR l.id_equipo IN (:equipoIds))
+              AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
             """, nativeQuery = true)
     long contarTipificacionesIncompletasPorHora(
             @Param("inicio") Instant inicio,
             @Param("fin") Instant fin,
             @Param("filtrarEquipos") boolean filtrarEquipos,
-            @Param("equipoIds") Collection<Long> equipoIds
+            @Param("equipoIds") Collection<Long> equipoIds,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 
     @Query(value = """
@@ -2231,6 +2237,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
                   AND e.tipificacion IS NOT NULL
                   AND BTRIM(e.tipificacion) <> ''
                   AND (:filtrarEquipos = false OR l.id_equipo IN (:equipoIds))
+                  AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
                 ORDER BY
                     e.id_lead,
                     DATE_PART('hour', TIMEZONE('America/Lima', e.created_at)),
@@ -2246,7 +2253,9 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
             @Param("inicio") Instant inicio,
             @Param("fin") Instant fin,
             @Param("filtrarEquipos") boolean filtrarEquipos,
-            @Param("equipoIds") Collection<Long> equipoIds
+            @Param("equipoIds") Collection<Long> equipoIds,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 
     // --- Estado leads del día: fuente de verdad = eventos TIPIFICACION del rango ---
@@ -2267,6 +2276,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
                                        AND reg.accion IN ('REGISTRO', 'NUEVA_OPORTUNIDAD')
                                        AND reg.created_at >= :desde AND reg.created_at < :hasta)))
                   AND (:filtrarEquipos = false OR l.id_equipo IN (:equipoIds))
+                  AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
                 ORDER BY e.id_lead, e.created_at DESC
             ) sub
             GROUP BY TRIM(sub.tipificacion)
@@ -2276,7 +2286,9 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
             @Param("desde") Instant desde,
             @Param("hasta") Instant hasta,
             @Param("filtrarEquipos") boolean filtrarEquipos,
-            @Param("equipoIds") Collection<Long> equipoIds
+            @Param("equipoIds") Collection<Long> equipoIds,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 
     @Query(value = """
@@ -2295,6 +2307,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
                                        AND reg.accion IN ('REGISTRO', 'NUEVA_OPORTUNIDAD')
                                        AND reg.created_at >= :desde AND reg.created_at < :hasta)))
                   AND (:filtrarEquipos = false OR l.id_equipo IN (:equipoIds))
+                  AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
                 ORDER BY e.id_lead, e.created_at ASC
             ) sub
             GROUP BY TRIM(sub.tipificacion)
@@ -2304,7 +2317,9 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
             @Param("desde") Instant desde,
             @Param("hasta") Instant hasta,
             @Param("filtrarEquipos") boolean filtrarEquipos,
-            @Param("equipoIds") Collection<Long> equipoIds
+            @Param("equipoIds") Collection<Long> equipoIds,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 
     @Query(value = """
@@ -2331,6 +2346,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
                                        AND reg.accion IN ('REGISTRO', 'NUEVA_OPORTUNIDAD')
                                        AND reg.created_at >= :desde AND reg.created_at < :hasta)))
                   AND (:filtrarEquipos = false OR l.id_equipo IN (:equipoIds))
+                  AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
                 ORDER BY e.id_lead, COALESCE(t.orden, -1) DESC, e.created_at DESC
             ) sub
             GROUP BY TRIM(sub.tipificacion)
@@ -2340,7 +2356,9 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
             @Param("desde") Instant desde,
             @Param("hasta") Instant hasta,
             @Param("filtrarEquipos") boolean filtrarEquipos,
-            @Param("equipoIds") Collection<Long> equipoIds
+            @Param("equipoIds") Collection<Long> equipoIds,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 
     // --- Detalle Estado Leads: devuelve los leads individuales detrás de un código de tipificación ---
@@ -2378,6 +2396,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
                                        AND reg.accion IN ('REGISTRO', 'NUEVA_OPORTUNIDAD')
                                        AND reg.created_at >= :desde AND reg.created_at < :hasta)))
                   AND (:filtrarEquipos = false OR l.id_equipo IN (:equipoIds))
+                  AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
                 ORDER BY e.id_lead, e.created_at DESC
             ) sub
             WHERE TRIM(sub.tipificacion) = :codigoTipificacion
@@ -2388,7 +2407,9 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
             @Param("desde") Instant desde,
             @Param("hasta") Instant hasta,
             @Param("filtrarEquipos") boolean filtrarEquipos,
-            @Param("equipoIds") Collection<Long> equipoIds
+            @Param("equipoIds") Collection<Long> equipoIds,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 
     @Query(value = """
@@ -2421,6 +2442,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
                                        AND reg.accion IN ('REGISTRO', 'NUEVA_OPORTUNIDAD')
                                        AND reg.created_at >= :desde AND reg.created_at < :hasta)))
                   AND (:filtrarEquipos = false OR l.id_equipo IN (:equipoIds))
+                  AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
                 ORDER BY e.id_lead, e.created_at ASC
             ) sub
             WHERE TRIM(sub.tipificacion) = :codigoTipificacion
@@ -2431,7 +2453,9 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
             @Param("desde") Instant desde,
             @Param("hasta") Instant hasta,
             @Param("filtrarEquipos") boolean filtrarEquipos,
-            @Param("equipoIds") Collection<Long> equipoIds
+            @Param("equipoIds") Collection<Long> equipoIds,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 
     @Query(value = """
@@ -2472,6 +2496,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
                                        AND reg.accion IN ('REGISTRO', 'NUEVA_OPORTUNIDAD')
                                        AND reg.created_at >= :desde AND reg.created_at < :hasta)))
                   AND (:filtrarEquipos = false OR l.id_equipo IN (:equipoIds))
+                  AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
                 ORDER BY e.id_lead, COALESCE(t.orden, -1) DESC, e.created_at DESC
             ) sub
             WHERE TRIM(sub.tipificacion) = :codigoTipificacion
@@ -2482,7 +2507,9 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
             @Param("desde") Instant desde,
             @Param("hasta") Instant hasta,
             @Param("filtrarEquipos") boolean filtrarEquipos,
-            @Param("equipoIds") Collection<Long> equipoIds
+            @Param("equipoIds") Collection<Long> equipoIds,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 
     @Query(value = """
@@ -2507,6 +2534,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
                     AND tip.tipificacion IS NOT NULL AND TRIM(tip.tipificacion) <> ''
               )
               AND (:filtrarEquipos = false OR l.id_equipo IN (:equipoIds))
+              AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
             GROUP BY l.id, l.lead, l.usermeta, c.nombre,
                      r.nombre_asesor_ultima_gestion, r.fecha_ultima_gestion
             """, nativeQuery = true)
@@ -2514,7 +2542,9 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
             @Param("desde") Instant desde,
             @Param("hasta") Instant hasta,
             @Param("filtrarEquipos") boolean filtrarEquipos,
-            @Param("equipoIds") Collection<Long> equipoIds
+            @Param("equipoIds") Collection<Long> equipoIds,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 
     // --- Subtip × Campaña: fuente de verdad = eventos TIPIFICACION del rango ---
@@ -2540,6 +2570,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
                            AND EXISTS (SELECT 1 FROM evento reg WHERE reg.id_lead = e.id_lead
                                        AND reg.accion IN ('REGISTRO', 'NUEVA_OPORTUNIDAD')
                                        AND reg.created_at >= :desde AND reg.created_at < :hasta)))
+                  AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
                 ORDER BY e.id_lead, e.created_at DESC
             ) sub
             GROUP BY sub.id_equipo, sub.id_campana, sub.nombre_campana,
@@ -2548,7 +2579,9 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
     List<Object[]> subtipCampanaPorUltima(
             @Param("ingresados") boolean ingresados,
             @Param("desde") Instant desde,
-            @Param("hasta") Instant hasta
+            @Param("hasta") Instant hasta,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 
     @Query(value = """
@@ -2570,6 +2603,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
                            AND EXISTS (SELECT 1 FROM evento reg WHERE reg.id_lead = e.id_lead
                                        AND reg.accion IN ('REGISTRO', 'NUEVA_OPORTUNIDAD')
                                        AND reg.created_at >= :desde AND reg.created_at < :hasta)))
+                  AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
                 ORDER BY e.id_lead, e.created_at ASC
             ) sub
             GROUP BY sub.id_equipo, sub.id_campana, sub.nombre_campana,
@@ -2578,7 +2612,9 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
     List<Object[]> subtipCampanaPorPrimera(
             @Param("ingresados") boolean ingresados,
             @Param("desde") Instant desde,
-            @Param("hasta") Instant hasta
+            @Param("hasta") Instant hasta,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 
     @Query(value = """
@@ -2606,6 +2642,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
                            AND EXISTS (SELECT 1 FROM evento reg WHERE reg.id_lead = e.id_lead
                                        AND reg.accion IN ('REGISTRO', 'NUEVA_OPORTUNIDAD')
                                        AND reg.created_at >= :desde AND reg.created_at < :hasta)))
+                  AND (:filtrarProveedores = false OR l.id_proveedor_origen IN (:proveedorIds))
                 ORDER BY e.id_lead, COALESCE(t.orden, -1) DESC, e.created_at DESC
             ) sub
             GROUP BY sub.id_equipo, sub.id_campana, sub.nombre_campana,
@@ -2614,6 +2651,8 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
     List<Object[]> subtipCampanaPorMayor(
             @Param("ingresados") boolean ingresados,
             @Param("desde") Instant desde,
-            @Param("hasta") Instant hasta
+            @Param("hasta") Instant hasta,
+            @Param("filtrarProveedores") boolean filtrarProveedores,
+            @Param("proveedorIds") Collection<Long> proveedorIds
     );
 }
