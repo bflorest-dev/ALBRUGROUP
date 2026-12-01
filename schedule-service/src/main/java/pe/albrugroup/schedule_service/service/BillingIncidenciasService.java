@@ -174,8 +174,10 @@ public class BillingIncidenciasService {
                 && asistencia.getFechaHoraIngreso() == null;
         // Minutos crudos de retraso (sin tolerancia). La tardanza DESCONTABLE aplica la tolerancia;
         // el ingreso tarde del bono es el hecho crudo (cualquier minuto > 0).
+        // Umbral de tardanza: ingreso >= tolerancia (p.ej. >= 5 min). NO es > tolerancia: un ingreso
+        // de exactamente la tolerancia YA es tardanza descontable (el tramo 5-9 de la matriz empieza en 5).
         int minutosTardeBruto = calcularMinutosTardeBruto(asistencia);
-        int minutosTarde = minutosTardeBruto > tolerancia ? minutosTardeBruto : 0;
+        int minutosTarde = minutosTardeBruto >= tolerancia ? minutosTardeBruto : 0;
         boolean ingresoTarde = minutosTardeBruto > 0;
         // Presencia bruta por marcaciones (ingreso->salida, incluye almuerzo). El bono de puntualidad
         // la compara contra el objetivo: el almuerzo es tiempo valido, no descuenta.

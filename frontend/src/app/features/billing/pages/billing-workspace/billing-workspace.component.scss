@@ -134,9 +134,15 @@
 
 .billing-actions-cell {
   align-items: center;
-  display: inline-flex;
-  gap: 0.35rem;
+  padding-inline: 0.7rem !important;
+}
+
+.billing-actions-cell__inner {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
   justify-content: center;
+  min-inline-size: 6.6rem;
 }
 
 .billing-primary-action:disabled,
@@ -308,7 +314,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto !important;
-  scrollbar-gutter: stable both-edges;
+  scrollbar-gutter: stable;
 }
 
 .billing-table {
@@ -397,6 +403,31 @@
   max-width: 11rem;
 }
 
+.billing-sticky-column--right {
+  left: auto;
+  right: 0;
+  z-index: 3;
+}
+
+.billing-sticky-column--net {
+  right: var(--billing-actions-column-size);
+  width: var(--billing-net-column-size);
+  min-width: var(--billing-net-column-size);
+  max-width: var(--billing-net-column-size);
+  padding-inline-start: 0.9rem !important;
+}
+
+.billing-sticky-column--actions {
+  width: var(--billing-actions-column-size);
+  min-width: var(--billing-actions-column-size);
+  max-width: var(--billing-actions-column-size);
+}
+
+.billing-table {
+  --billing-actions-column-size: 8rem;
+  --billing-net-column-size: 9.5rem;
+}
+
 .billing-table ::ng-deep .p-datatable-thead .billing-sticky-column {
   background: var(--billing-panel-soft);
   box-shadow: 2px 0 6px -2px var(--billing-line-strong);
@@ -405,11 +436,25 @@
   z-index: 4;
 }
 
+.billing-table ::ng-deep .p-datatable-thead .billing-sticky-column--right {
+  box-shadow: -2px 0 6px -2px var(--billing-line-strong);
+  z-index: 5;
+}
+
 .billing-table ::ng-deep .p-datatable-tbody .billing-sticky-column {
   background: var(--billing-panel);
   box-shadow: 2px 0 6px -2px var(--billing-line-strong);
   text-align: left;
   z-index: 2;
+}
+
+.billing-table ::ng-deep .p-datatable-tbody .billing-sticky-column--right {
+  background: var(--billing-panel);
+  z-index: 3;
+}
+
+.billing-table ::ng-deep .p-datatable-tbody .billing-sticky-column--net {
+  box-shadow: -2px 0 6px -2px var(--billing-line-strong);
 }
 
 .billing-person {

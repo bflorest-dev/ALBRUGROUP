@@ -277,6 +277,7 @@ public class ContratoService implements IContrato {
                             .map(contrato -> new ContratoPlanillaResponse(
                                     contrato.getId(),
                                     contrato.getModalidad() == null ? null : contrato.getModalidad().name(),
+                                    contrato.getCategoriaPersonal() == null ? null : contrato.getCategoriaPersonal().name(),
                                     contrato.getSueldoBase(),
                                     contrato.getFechaInicio(),
                                     contrato.getFechaFin()

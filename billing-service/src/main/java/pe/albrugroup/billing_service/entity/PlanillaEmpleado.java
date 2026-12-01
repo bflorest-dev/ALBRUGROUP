@@ -152,6 +152,10 @@ public class PlanillaEmpleado {
     @OneToMany(mappedBy = "planillaEmpleado", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DetallePlanilla> detalles = new ArrayList<>();
 
+    @Builder.Default
+    @OneToMany(mappedBy = "planillaEmpleado", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<BonoEmpleadoPlanilla> bonos = new ArrayList<>();
+
     @Column(updatable = false)
     @CreationTimestamp
     private Instant createdAt;

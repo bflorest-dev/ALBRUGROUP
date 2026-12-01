@@ -620,6 +620,18 @@ app-employee-access-panel .row-actions {
   white-space: nowrap;
 }
 
+.p-tooltip.billing-action-tooltip,
+.p-tooltip.billing-action-tooltip .p-tooltip-text {
+  max-width: none;
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: nowrap;
+}
+
+.p-tooltip.billing-action-tooltip {
+  width: max-content;
+}
+
 /*
  * NO agregar aqui un fondo ambiental con `main.content > * { z-index }`. Se intento y rompio los
  * overlays de todo el layout: crear un contexto de apilamiento en cada hijo directo de .content

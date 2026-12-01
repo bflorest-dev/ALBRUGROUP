@@ -66,6 +66,8 @@ public class RrhhPlanillaClient {
     public record ContratoPlanillaDto(
             Long idContrato,
             String modalidad,
+            // Categoria del contrato (OPERATIVO/ESTRUCTURAL/MANTENIMIENTO); capa de elegibilidad de bonos.
+            String categoriaPersonal,
             BigDecimal sueldoBasico,
             LocalDate fechaInicio,
             LocalDate fechaFin

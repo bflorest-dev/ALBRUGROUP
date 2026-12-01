@@ -7,6 +7,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.albrugroup.billing_service.entity.AdelantoSueldo;
 import pe.albrugroup.billing_service.entity.BonoAdicionalEmpleado;
+import pe.albrugroup.billing_service.entity.BonoEmpleadoPlanilla;
+import pe.albrugroup.billing_service.entity.BonoManualEmpleado;
+import pe.albrugroup.billing_service.entity.enums.TipoBono;
+import pe.albrugroup.billing_service.repository.BonoManualEmpleadoRepository;
+import pe.albrugroup.billing_service.service.bono.BonoCalculado;
+import pe.albrugroup.billing_service.service.bono.BonoCalculoService;
+import pe.albrugroup.billing_service.service.bono.ContextoBonoEmpleado;
 import pe.albrugroup.billing_service.entity.DetallePlanilla;
 import pe.albrugroup.billing_service.entity.MatrizCalculoPlanilla;
 import pe.albrugroup.billing_service.entity.PlanillaEmpleado;
@@ -59,6 +66,8 @@ public class PlanillaService {
     private final LeadPlanillaClient leadClient;
     private final PlanillaPolicyService policy;
     private final MatrizPlanillaService matrizPlanillaService;
+    private final BonoCalculoService bonoCalculoService;
+    private final BonoManualEmpleadoRepository bonoManualEmpleadoRepository;
     private final Clock clock = Clock.systemUTC();
 
     @Value("${billing.timezone:America/Lima}")
@@ -111,6 +120,15 @@ public class PlanillaService {
                         BonoAdicionalEmpleado::getIdEmpleado,
                         Collectors.reducing(BigDecimal.ZERO, BonoAdicionalEmpleado::getMonto, BigDecimal::add)
                 ));
+        // Montos manuales de bonos no calculables (LIDERAZGO) cargados para el periodo.
+        Map<Long, BigDecimal> liderazgoManual = bonoManualEmpleadoRepository.findByAnioAndMes(anio, mes).stream()
+                .filter(bono -> bono.getTipoBono() == TipoBono.LIDERAZGO)
+                .collect(Collectors.groupingBy(
+                        BonoManualEmpleado::getIdEmpleado,
+                        Collectors.reducing(BigDecimal.ZERO, BonoManualEmpleado::getMonto, BigDecimal::add)
+                ));
+        // Catalogo de bonos + asignaciones activas, precargado una vez para toda la planilla.
+        BonoCalculoService.ContextoCatalogo catalogoBonos = bonoCalculoService.cargarContexto(idsEmpleados);
 
         PlanillaGeneral planilla = PlanillaGeneral.builder()
                 .anio(anio)
@@ -136,7 +154,9 @@ public class PlanillaService {
                         ventas.getOrDefault(empleado.idEmpleado(), 0),
                         adelantos.getOrDefault(empleado.idEmpleado(), BigDecimal.ZERO),
                         bonosAdicionales.getOrDefault(empleado.idEmpleado(), BigDecimal.ZERO),
-                        matriz
+                        matriz,
+                        catalogoBonos,
+                        liderazgoManual.get(empleado.idEmpleado())
                 ))
                 .toList();
 
@@ -258,7 +278,9 @@ public class PlanillaService {
             int ventasValidas,
             BigDecimal adelanto,
             BigDecimal bonoAdicional,
-            MatrizCalculoPlanilla matriz
+            MatrizCalculoPlanilla matriz,
+            BonoCalculoService.ContextoCatalogo catalogoBonos,
+            BigDecimal liderazgoManual
     ) {
         List<TramoTemporal> tramos = empleado.contratos().stream()
                 .map(contrato -> crearTramoTemporal(periodo, contrato, incidencias, diasLibres, matriz))
@@ -282,12 +304,24 @@ public class PlanillaService {
         BigDecimal descuentoTardanzas = sum(tramos, TramoTemporal::descuentoTardanzas);
         BigDecimal descuentoFaltas = sum(tramos, TramoTemporal::descuentoFaltas);
         BigDecimal pagoExtras = sum(tramos, TramoTemporal::pagoExtras);
-        BigDecimal bonoProductividad = policy.bonoProductividad(matriz, dominante.modalidad(), ventasValidas);
-        BigDecimal bonoPuntualidad = policy.bonoPuntualidad(matriz, dominante.modalidad(), ingresosTarde, minutosJornada, minutosObjetivo);
-        BigDecimal bonoCapacitacion = policy.bonoCapacitacion(matriz, empleado.primerContratoInicio() != null
-                && YearMonth.from(empleado.primerContratoInicio()).equals(periodo));
+        // Bonos desacoplados: el orquestador ejecuta la calculadora de cada bono asignado (+ liderazgo manual).
+        boolean primerContratoEnMes = empleado.primerContratoInicio() != null
+                && YearMonth.from(empleado.primerContratoInicio()).equals(periodo);
+        ContextoBonoEmpleado ctxBono = new ContextoBonoEmpleado(
+                empleado.idEmpleado(), dominante.modalidad(), dominante.categoria(),
+                ingresosTarde, tardanzas, minutosJornada, minutosObjetivo, ventasValidas,
+                primerContratoEnMes, liderazgoManual);
+        List<BonoCalculado> bonosCalculados = bonoCalculoService.calcular(catalogoBonos, ctxBono);
+        Map<TipoBono, BigDecimal> bonoMontos = bonosCalculados.stream()
+                .collect(Collectors.toMap(BonoCalculado::tipo, BonoCalculado::monto));
+        BigDecimal cero = PlanillaPolicyService.money(BigDecimal.ZERO);
+        BigDecimal bonoProductividad = bonoMontos.getOrDefault(TipoBono.PRODUCTIVIDAD, cero);
+        BigDecimal bonoPuntualidad = bonoMontos.getOrDefault(TipoBono.PUNTUALIDAD, cero);
+        BigDecimal bonoCapacitacion = bonoMontos.getOrDefault(TipoBono.CAPACITACION, cero);
+        BigDecimal totalBonos = bonosCalculados.stream()
+                .map(BonoCalculado::monto).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal totalDescuento = PlanillaPolicyService.money(descuentoTardanzas.add(descuentoFaltas).add(adelanto));
-        BigDecimal totalBonificaciones = PlanillaPolicyService.money(bonoProductividad.add(bonoPuntualidad).add(bonoCapacitacion).add(bonoAdicional).add(pagoExtras));
+        BigDecimal totalBonificaciones = PlanillaPolicyService.money(totalBonos.add(bonoAdicional).add(pagoExtras));
         BigDecimal remuneracionNeta = PlanillaPolicyService.money(sueldoAfecto.subtract(totalDescuento).add(totalBonificaciones));
 
         PlanillaEmpleado fila = PlanillaEmpleado.builder()
@@ -332,9 +366,18 @@ public class PlanillaService {
         fila.getDetalles().add(detalle(fila, null, Concepto.DESCUENTO_TARDANZAS, TipoMovimiento.DESCUENTO, "Descuento por tardanzas", null, BigDecimal.valueOf(tardanzas), null, descuentoTardanzas, "SCHEDULE"));
         fila.getDetalles().add(detalle(fila, null, Concepto.DESCUENTO_FALTAS, TipoMovimiento.DESCUENTO, "Descuento por faltas", null, BigDecimal.valueOf(faltas), dominante.pagoDiaHabil(), descuentoFaltas, "SCHEDULE"));
         fila.getDetalles().add(detalle(fila, null, Concepto.ADELANTO_SUELDO, TipoMovimiento.DESCUENTO, "Adelantos de sueldo", null, BigDecimal.ONE, null, adelanto, "BILLING"));
-        fila.getDetalles().add(detalle(fila, null, Concepto.BONO_PRODUCTIVIDAD, TipoMovimiento.INGRESO, "Bono de productividad", null, BigDecimal.valueOf(ventasValidas), null, bonoProductividad, "LEAD"));
-        fila.getDetalles().add(detalle(fila, null, Concepto.BONO_PUNTUALIDAD, TipoMovimiento.INGRESO, "Bono de puntualidad", null, BigDecimal.valueOf(tardanzas), null, bonoPuntualidad, "SCHEDULE"));
-        fila.getDetalles().add(detalle(fila, null, Concepto.BONO_CAPACITACION, TipoMovimiento.INGRESO, "Bono de capacitacion", null, BigDecimal.ONE, null, bonoCapacitacion, "RRHH"));
+        // Bonos calculados: snapshot inmutable por planilla + detalle dinamico (concepto segun el tipo).
+        for (BonoCalculado bono : bonosCalculados) {
+            fila.getBonos().add(BonoEmpleadoPlanilla.builder()
+                    .planillaEmpleado(fila)
+                    .tipoBono(bono.tipo())
+                    .monto(bono.monto())
+                    .calculado(true)
+                    .build());
+            BonoDetalleMeta meta = metaDetalleBono(bono.tipo());
+            BigDecimal cantidad = bono.tipo() == TipoBono.PRODUCTIVIDAD ? BigDecimal.valueOf(ventasValidas) : null;
+            fila.getDetalles().add(detalle(fila, null, meta.concepto(), TipoMovimiento.INGRESO, meta.descripcion(), null, cantidad, null, bono.monto(), meta.fuente()));
+        }
         fila.getDetalles().add(detalle(fila, null, Concepto.BONO_ADICIONAL, TipoMovimiento.INGRESO, "Bonos adicionales manuales", null, BigDecimal.ONE, null, bonoAdicional, "BILLING"));
         fila.getDetalles().add(detalle(fila, null, Concepto.HORAS_EXTRA, TipoMovimiento.INGRESO, "Pago por horas extra completas", null, BigDecimal.valueOf(Math.floorDiv(minutosExtra, 60)), null, pagoExtras, "SCHEDULE"));
         return fila;
@@ -389,6 +432,7 @@ public class PlanillaService {
                 desde,
                 hasta,
                 modalidad,
+                contrato.categoriaPersonal(),
                 PlanillaPolicyService.money(contrato.sueldoBasico()),
                 horasDia,
                 diasValidos,
@@ -455,6 +499,20 @@ public class PlanillaService {
                 .monto(PlanillaPolicyService.money(monto))
                 .fuente(fuente)
                 .build();
+    }
+
+    private BonoDetalleMeta metaDetalleBono(TipoBono tipo) {
+        return switch (tipo) {
+            case PUNTUALIDAD -> new BonoDetalleMeta(Concepto.BONO_PUNTUALIDAD, "Bono de puntualidad", "SCHEDULE");
+            case MOVILIDAD -> new BonoDetalleMeta(Concepto.BONO_MOVILIDAD, "Bono de movilidad", "SCHEDULE");
+            case PRODUCTIVIDAD -> new BonoDetalleMeta(Concepto.BONO_PRODUCTIVIDAD, "Bono de productividad", "LEAD");
+            case CAPACITACION -> new BonoDetalleMeta(Concepto.BONO_CAPACITACION, "Bono de capacitacion", "RRHH");
+            case LIDERAZGO -> new BonoDetalleMeta(Concepto.BONO_LIDERAZGO, "Bono de liderazgo", "BILLING");
+            case ADICIONAL -> new BonoDetalleMeta(Concepto.BONO_ADICIONAL, "Bono adicional", "BILLING");
+        };
+    }
+
+    private record BonoDetalleMeta(Concepto concepto, String descripcion, String fuente) {
     }
 
     private PlanillaGeneralResponse toResponse(PlanillaGeneral planilla) {
@@ -616,6 +674,7 @@ public class PlanillaService {
             LocalDate fechaDesdeTramo,
             LocalDate fechaHastaTramo,
             ModalidadTrabajo modalidad,
+            String categoria,
             BigDecimal sueldoBasico,
             Integer horasDia,
             Integer diasValidos,
