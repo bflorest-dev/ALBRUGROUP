@@ -133,6 +133,19 @@ export function canOpenScheduleEditor(
     : hasContract;
 }
 
+export type DayEditorView = 'ajuste-jornada-extra' | 'editar-dia-opciones' | 'editar-dia';
+
+export function dayEditorViewFor(
+  day: Pick<JornadaEfectivaPeriodoDiaResponse, 'estado' | 'cambios'>
+): DayEditorView {
+  const hasEmployeeChange = day.cambios.some((change) =>
+    change.tipo !== 'DIA_NO_LABORABLE' || change.alcance === 'EMPLEADO'
+  );
+  if (hasEmployeeChange) return 'editar-dia-opciones';
+  if (day.estado === 'DESCANSO_BASE' || day.estado === 'DIA_LIBRE') return 'ajuste-jornada-extra';
+  return 'editar-dia';
+}
+
 @Component({
   selector: 'app-employee-workspace-drawer',
   imports: [DatePipe, FormsModule, ReactiveFormsModule, DateFieldComponent, DatePickerModule, ScheduleWeekEditorComponent, ScheduleDayEditorComponent, ScheduleFooterActionsComponent, ScheduleOverviewControlsComponent, ScheduleExtensionTimelineComponent, ScheduleShiftEditorComponent, LunchDayEditorComponent, PersonalAttendancePanelComponent, PersonalMetricasPanelComponent],
@@ -253,7 +266,6 @@ export class EmployeeWorkspaceDrawerComponent {
       ? this.scheduleFacade.jornadaPeriodo()?.dias.find((day) => day.fecha === date) ?? null
       : null;
   });
-  protected readonly selectedDayHasChanges = computed(() => Boolean(this.selectedScheduleDay()?.cambios.length));
   protected readonly selectedDayCanReset = computed(() => {
     const day = this.selectedScheduleDay();
     if (!day || !this.scheduleFacade.canMutateOperationalData()) return false;
@@ -1068,11 +1080,12 @@ export class EmployeeWorkspaceDrawerComponent {
     this.clearActionFeedback();
     this.resetDayConfirming.set(false);
     this.scheduleFacade.adjustmentDate.set(day.fecha);
-    if (this.isLiberatedDay(day)) {
+    const view = dayEditorViewFor(day);
+    if (view === 'ajuste-jornada-extra') {
       this.openDayAdjustment('ajuste-jornada-extra', day.fecha);
       return;
     }
-    this.subview.set(this.selectedDayHasChanges() ? 'editar-dia-opciones' : 'editar-dia');
+    this.subview.set(view);
   }
 
   protected openSpecificDayPicker(): void {
@@ -1109,16 +1122,12 @@ export class EmployeeWorkspaceDrawerComponent {
     this.scheduleFacade.adjustmentDate.set(day.fecha);
     // Un día liberado (descanso base o feriado/vacaciones) no se "reprograma" reemplazando la jornada:
     // trabajarlo se registra como jornada extraordinaria (tramo extra), que conserva el día liberado.
-    if (this.isLiberatedDay(day)) {
+    const view = dayEditorViewFor(day);
+    if (view === 'ajuste-jornada-extra') {
       this.openDayAdjustment('ajuste-jornada-extra', day.fecha);
       return;
     }
-    this.subview.set(day.cambios.length ? 'editar-dia-opciones' : 'editar-dia');
-  }
-
-  /** Día sin obligación de jornada base: descanso del horario o día liberado de calendario. */
-  private isLiberatedDay(day: JornadaEfectivaPeriodoDiaResponse): boolean {
-    return day.estado === 'DESCANSO_BASE' || day.estado === 'DIA_LIBRE';
+    this.subview.set(view);
   }
 
   protected openSingleDayEditor(): void {
@@ -1126,11 +1135,12 @@ export class EmployeeWorkspaceDrawerComponent {
     if (!day) return;
     this.clearActionFeedback();
     this.resetDayConfirming.set(false);
-    if (this.isLiberatedDay(day)) {
+    const view = dayEditorViewFor(day);
+    if (view === 'ajuste-jornada-extra') {
       this.openDayAdjustment('ajuste-jornada-extra', day.fecha);
       return;
     }
-    this.subview.set('editar-dia');
+    this.subview.set(view);
   }
 
   protected requestResetDay(): void {

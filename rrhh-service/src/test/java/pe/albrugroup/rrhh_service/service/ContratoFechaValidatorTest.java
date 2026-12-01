@@ -14,27 +14,24 @@ class ContratoFechaValidatorTest {
 
     @Test
     void permiteCerrarElMismoDiaDeInicio() {
-        ContratoFechaValidator.validarFechaCierre(INICIO, INICIO, HOY);
+        ContratoFechaValidator.validarFechaCierre(INICIO, INICIO);
     }
 
     @Test
     void permiteCerrarAntesDeHoySiNoEsAnteriorAlInicio() {
-        ContratoFechaValidator.validarFechaCierre(INICIO, LocalDate.of(2026, 9, 15), HOY);
+        ContratoFechaValidator.validarFechaCierre(INICIO, LocalDate.of(2026, 9, 15));
     }
 
     @Test
     void rechazaFechaAnteriorAlInicio() {
         assertThatThrownBy(() -> ContratoFechaValidator.validarFechaCierre(
-                INICIO, INICIO.minusDays(1), HOY))
+                INICIO, INICIO.minusDays(1)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("fecha de fin");
     }
 
     @Test
-    void rechazaFechaPosteriorAHoy() {
-        assertThatThrownBy(() -> ContratoFechaValidator.validarFechaCierre(
-                INICIO, HOY.plusDays(1), HOY))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("posterior a hoy");
+    void permiteFechaPosteriorAHoy() {
+        ContratoFechaValidator.validarFechaCierre(INICIO, HOY.plusDays(1));
     }
 }

@@ -35,11 +35,7 @@ public interface LeadSeguimientoRepository extends JpaRepository<LeadSeguimiento
                   JOIN p.periodoFacturacionPostventa pf
                   WHERE p.lead = l
                     AND pf.numeroPeriodo = 1
-                    AND (
-                        (p.fechaPago IS NOT NULL
-                         AND p.fechaPago > COALESCE(pf.fechaVencimientoConfirmado, pf.fechaVencimientoEstimado))
-                        OR p.condicion = :condicionCashbackPostventa
-                    )
+                    AND p.condicion = :condicionCashbackPostventa
               )
             GROUP BY r.idAsesorMerito
             """)

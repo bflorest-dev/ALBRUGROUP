@@ -504,6 +504,53 @@
   width: 100%;
 }
 
+/* El popup se monta en body; el selector debe conservar el tema oscuro del panel. */
+::ng-deep .panel-baja-date-panel {
+  z-index: 1400 !important;
+  overflow: hidden;
+  color-scheme: dark;
+  border: 1px solid #333b47;
+  border-radius: 10px;
+  background: #161a21;
+  color: #e9edf3;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38);
+}
+
+::ng-deep .panel-baja-date-panel.p-datepicker-panel.p-component {
+  --p-datepicker-panel-background: #161a21;
+  --p-datepicker-panel-color: #e9edf3;
+  --p-datepicker-panel-border-color: #333b47;
+  background: #161a21 !important;
+  border: 1px solid #333b47 !important;
+}
+
+::ng-deep .panel-baja-date-panel {
+  .p-datepicker-header,
+  .p-datepicker-calendar-container { background: #161a21; }
+  .p-datepicker-header { border-bottom: 1px solid #262c36; }
+  .p-datepicker-title,
+  .p-datepicker-select-month,
+  .p-datepicker-select-year,
+  .p-datepicker-prev-button,
+  .p-datepicker-next-button { color: #e9edf3 !important; }
+  .p-datepicker-prev-button,
+  .p-datepicker-next-button { background: transparent !important; }
+  .p-datepicker-prev-button:hover:not(:disabled),
+  .p-datepicker-next-button:hover:not(:disabled),
+  .p-datepicker-prev-button:focus-visible,
+  .p-datepicker-next-button:focus-visible {
+    background: #27303c !important;
+    color: #ffffff !important;
+  }
+  .p-datepicker-weekday { color: #b8c1ce; }
+  .p-datepicker-day { color: #e9edf3; border-radius: 6px; }
+  .p-datepicker-day:not(.p-datepicker-day-selected):not(.p-disabled):hover { background: #1b2029; }
+  .p-datepicker-day-selected { color: #17120a; background: #e79a3a; }
+  .p-datepicker-day-today { border-color: #67adcb; }
+  .p-datepicker-buttonbar { border-top: 1px solid #262c36; }
+  .p-datepicker-buttonbar .p-button { color: #cbd5e1; }
+}
+
 .baja-dialog__date-hint {
   color: var(--app-text-muted);
   display: block;

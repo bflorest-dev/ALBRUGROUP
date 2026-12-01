@@ -84,10 +84,10 @@ public class EmpleadoService implements IEmpleado {
             throw new EmpleadoInactivoException(idEmpleado);
         }
         LocalDate hoy = LocalDate.now();
-        ContratoFechaValidator.validarFechaCierre(null, request.getFechaFin(), hoy);
+        ContratoFechaValidator.validarFechaCierre(null, request.getFechaFin());
         contratoRepository.findContratoVigenteByEmpleadoId(idEmpleado, hoy)
                 .ifPresent(contrato -> {
-                    ContratoFechaValidator.validarFechaCierre(contrato.getFechaInicio(), request.getFechaFin(), hoy);
+                    ContratoFechaValidator.validarFechaCierre(contrato.getFechaInicio(), request.getFechaFin());
                     contrato.setFechaFin(request.getFechaFin());
                 });
         empleado.setEstadoOperativo(EstadoOperativo.INACTIVO);

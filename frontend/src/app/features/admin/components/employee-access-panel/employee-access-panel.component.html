@@ -485,11 +485,11 @@
       placeholder="dd/mm/aaaa"
       [ngModel]="bajaFechaFin()"
       (ngModelChange)="bajaFechaFin.set($event)"
-      [max]="today"
       panelStyleClass="panel-baja-date-panel"
       [baseZIndex]="1400"
+      appendTo="self"
     />
-    <small class="baja-dialog__date-hint">La fecha debe ser hoy o anterior. El backend verificará también el inicio del contrato.</small>
+    <small class="baja-dialog__date-hint">Puedes seleccionar cualquier fecha. Se validará que no sea anterior al inicio del contrato.</small>
     @if (bajaErrorMessage()) {
       <p-message severity="error" [text]="bajaErrorMessage()" />
     }

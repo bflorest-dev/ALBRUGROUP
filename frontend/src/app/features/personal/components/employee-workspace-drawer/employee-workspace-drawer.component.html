@@ -198,11 +198,11 @@
               inputId="drawer-baja-fecha-fin"
               placeholder="dd/mm/aaaa"
               [min]="contract()?.fechaInicio ?? null"
-              [max]="today()"
               panelStyleClass="drawer-baja-date-panel"
               [baseZIndex]="1400"
+              appendTo="self"
             />
-            <small class="adjustment-date-row__hint">La fecha debe estar entre el inicio del contrato y hoy.</small>
+            <small class="adjustment-date-row__hint">Puedes seleccionar cualquier fecha desde el inicio del contrato.</small>
           </form>
           <p class="danger-note"><strong>Confirma únicamente si la relación laboral debe cerrarse ahora.</strong></p>
         </section>

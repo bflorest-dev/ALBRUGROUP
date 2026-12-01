@@ -6,6 +6,7 @@ import {
   canEditScheduleForEmployee,
   canEditVigenteContract,
   canViewContractSection,
+  dayEditorViewFor,
   scopeCapabilitiesForRoles
 } from './employee-workspace-drawer.component';
 
@@ -46,6 +47,16 @@ describe('capacidades de ámbito del drawer de PERSONAL', () => {
     expect(canOpenScheduleEditor('ADMINISTRADOR', false, false)).toBe(false);
     expect(canOpenScheduleEditor('ADMINISTRADOR', true, false)).toBe(true);
     expect(canOpenScheduleEditor('RRHH', true, false)).toBe(false);
+  });
+
+  it('prioriza cambios propios antes de tratar un día liberado como jornada extra', () => {
+    const day = (estado: string, cambios: Array<{ tipo: string; alcance: string | null }>) =>
+      ({ estado, cambios } as Parameters<typeof dayEditorViewFor>[0]);
+
+    expect(dayEditorViewFor(day('DIA_LIBRE', [{ tipo: 'DIA_NO_LABORABLE', alcance: 'EMPLEADO' }]))).toBe('editar-dia-opciones');
+    expect(dayEditorViewFor(day('DIA_LIBRE', [{ tipo: 'DIA_NO_LABORABLE', alcance: 'GLOBAL' }]))).toBe('ajuste-jornada-extra');
+    expect(dayEditorViewFor(day('CON_HORARIO', [{ tipo: 'EXCEPCION_HORARIO', alcance: 'EMPLEADO' }]))).toBe('editar-dia-opciones');
+    expect(dayEditorViewFor(day('CON_HORARIO', []))).toBe('editar-dia');
   });
 
   it('expone las excepciones en el orden operativo y sin alcance global accidental', () => {
