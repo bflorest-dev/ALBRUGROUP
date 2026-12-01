@@ -1095,17 +1095,49 @@
 }
 
 .boleta__pay-amount {
+  align-items: center;
   background: var(--billing-panel);
   border: 1px solid var(--billing-line);
   border-radius: 7px;
-  color: var(--billing-ink);
-  font: 700 0.88rem/1 Archivo, 'Segoe UI', sans-serif;
+  display: flex;
+  gap: 0.35rem;
   min-inline-size: 0;
   min-block-size: 2.45rem;
-  padding: 0.5rem 0.65rem;
+  padding-inline: 0.65rem;
 }
 
-.boleta__pay-amount:focus-visible,
+.boleta__pay-amount:focus-within {
+  border-color: var(--billing-signal);
+  outline: 2px solid var(--billing-signal);
+  outline-offset: 2px;
+}
+
+.boleta__pay-amount input {
+  background: transparent;
+  border: 0;
+  color: var(--billing-ink);
+  font: 700 0.88rem/1 Archivo, 'Segoe UI', sans-serif;
+  inline-size: 100%;
+  min-inline-size: 0;
+  outline: 0;
+  padding: 0;
+}
+
+.boleta__pay-currency {
+  color: var(--billing-muted);
+  font: 800 0.84rem/1 Archivo, 'Segoe UI', sans-serif;
+}
+
+.boleta__pay-amount-label {
+  block-size: 1px;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+}
+
 .boleta__pay-info:focus-visible {
   outline: 2px solid var(--billing-signal);
   outline-offset: 2px;

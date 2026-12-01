@@ -647,15 +647,18 @@
         } @else {
           <div class="boleta__pay-action-row">
             <div class="boleta__pay-title">Registrar pago</div>
-            <input
-              class="boleta__pay-amount"
-              type="number"
-              min="0"
-              step="0.01"
-              aria-label="Monto real a pagar"
-              [ngModel]="facade.montoRealInput()"
-              (ngModelChange)="facade.montoRealInput.set($event)"
-            />
+            <label class="boleta__pay-amount">
+              <span class="boleta__pay-amount-label">Monto real a pagar</span>
+              <span class="boleta__pay-currency" aria-hidden="true">S/</span>
+              <input
+                type="text"
+                inputmode="decimal"
+                pattern="[0-9]*([.,][0-9]{0,2})?"
+                autocomplete="off"
+                [ngModel]="facade.montoRealInput()"
+                (ngModelChange)="facade.montoRealInput.set($event)"
+              />
+            </label>
             <button class="billing-primary-action billing-primary-action--pay" type="button" (click)="facade.registrarPago()" [disabled]="facade.isSavingPago()">
               <i class="pi pi-money-bill" aria-hidden="true"></i>
               Registrar pago
