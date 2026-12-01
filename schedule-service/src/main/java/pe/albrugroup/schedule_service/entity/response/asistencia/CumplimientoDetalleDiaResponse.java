@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -30,6 +31,9 @@ public class CumplimientoDetalleDiaResponse {
     /** true cuando la salida fue cerrada automáticamente o por reconciliación, no por marca manual. */
     private Boolean salidaForzada;
     private Boolean jornadaCerrada;
+    private Boolean marcacionEditadaAdministrativamente;
+    private Long marcacionEditadaPor;
+    private Instant marcacionEditadaAt;
     private Integer minutosObjetivoDia;
     /** Horas PROGRAMADAS del dia (concepto 2): minutos realmente asignados en el horario, netos de almuerzo.
      *  Distinto del objetivo contractual (minutosObjetivoDia): el objetivo es la meta de la modalidad; lo

@@ -3,6 +3,7 @@ package pe.albrugroup.schedule_service.entity.response.asistencia;
 import lombok.Builder;
 import lombok.Getter;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,6 +23,9 @@ public class ReporteDiaResponse {
     private Boolean jornadaCerrada;
     /** Comentario administrativo vigente para toda la asistencia del dia. */
     private String comentarioMarcacion;
+    private Boolean marcacionEditadaAdministrativamente;
+    private Long marcacionEditadaPor;
+    private Instant marcacionEditadaAt;
 
     /** Marcaciones reales existentes, con identificadores estables para correccion administrativa. */
     private List<MarcacionEditableResponse> marcaciones;

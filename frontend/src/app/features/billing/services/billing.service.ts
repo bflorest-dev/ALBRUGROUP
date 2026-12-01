@@ -10,6 +10,8 @@ export type BillingConcepto =
   | 'SUELDO_AFECTO'
   | 'BONO_PRODUCTIVIDAD'
   | 'BONO_PUNTUALIDAD'
+  | 'BONO_MOVILIDAD'
+  | 'BONO_LIDERAZGO'
   | 'BONO_CAPACITACION'
   | 'BONO_ADICIONAL'
   | 'HORAS_EXTRA'
@@ -19,6 +21,38 @@ export type BillingConcepto =
   | 'VENTAS_VALIDAS'
   | 'TARDANZA_REGISTRADA'
   | 'FALTA_REGISTRADA';
+
+export type BillingTipoBono =
+  | 'PUNTUALIDAD'
+  | 'MOVILIDAD'
+  | 'PRODUCTIVIDAD'
+  | 'LIDERAZGO'
+  | 'CAPACITACION'
+  | 'ADICIONAL';
+
+export type BonoResponse = {
+  id: number;
+  tipoBono: BillingTipoBono;
+  nombre: string;
+  activo: boolean;
+};
+
+export type EmpleadoBonoResponse = {
+  tipoBono: BillingTipoBono;
+  nombre: string;
+  asignado: boolean;
+};
+
+export type BonoManualResponse = {
+  id: number;
+  idEmpleado: number;
+  anio: number;
+  mes: number;
+  tipoBono: BillingTipoBono;
+  monto: number;
+  registradoPor: string | null;
+  registradoAt: string | null;
+};
 export type BillingTipoMovimiento = 'INGRESO' | 'DESCUENTO' | 'INFORMATIVO';
 
 export type DetallePlanillaResponse = {
@@ -256,6 +290,22 @@ export class BillingService {
 
   obtenerResumenPago(idPlanilla: number, idEmpleado: number): Observable<ResumenPagoEmpleadoResponse> {
     return this.http.get<ResumenPagoEmpleadoResponse>(`${this.billingUrl}/planillas/${idPlanilla}/empleados/${idEmpleado}/resumen`);
+  }
+
+  listarCatalogoBonos(): Observable<BonoResponse[]> {
+    return this.http.get<BonoResponse[]>(`${this.billingUrl}/bonos`);
+  }
+
+  listarAsignacionesBono(idEmpleado: number): Observable<EmpleadoBonoResponse[]> {
+    return this.http.get<EmpleadoBonoResponse[]>(`${this.billingUrl}/empleados/${idEmpleado}/bonos`);
+  }
+
+  asignarBonos(idEmpleado: number, tipos: BillingTipoBono[]): Observable<EmpleadoBonoResponse[]> {
+    return this.http.put<EmpleadoBonoResponse[]>(`${this.billingUrl}/empleados/${idEmpleado}/bonos`, { tipos });
+  }
+
+  registrarBonoManual(request: { idEmpleado: number; anio: number; mes: number; tipoBono: BillingTipoBono; monto: number }): Observable<BonoManualResponse> {
+    return this.http.post<BonoManualResponse>(`${this.billingUrl}/bonos-manuales`, request);
   }
 
   private periodParams(anio: number, mes: number): HttpParams {

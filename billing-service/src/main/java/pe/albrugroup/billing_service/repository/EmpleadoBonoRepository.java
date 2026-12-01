@@ -13,4 +13,8 @@ public interface EmpleadoBonoRepository extends JpaRepository<EmpleadoBono, Long
     @Query("select eb from EmpleadoBono eb join fetch eb.bono b "
             + "where eb.activo = true and b.activo = true and eb.idEmpleado in :empleados")
     List<EmpleadoBono> findActivasByEmpleados(@Param("empleados") List<Long> empleados);
+
+    /** Todas las asignaciones (activas e inactivas) de un empleado, con el bono cargado. */
+    @Query("select eb from EmpleadoBono eb join fetch eb.bono where eb.idEmpleado = :idEmpleado")
+    List<EmpleadoBono> findByIdEmpleadoConBono(@Param("idEmpleado") Long idEmpleado);
 }

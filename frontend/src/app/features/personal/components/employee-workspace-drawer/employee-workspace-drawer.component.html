@@ -821,7 +821,10 @@
           <div class="access-messages">@if (roleError()) { <p class="feedback error" role="alert">{{ roleError() }}</p> } @if (roleSuccess()) { <p class="feedback success" role="status">{{ roleSuccess() }}</p> }</div>
         </section>
       } @else if (section() === 'asistencia') {
-        <app-personal-attendance-panel [employeeId]="current.employee.idEmpleado" />
+        <app-personal-attendance-panel
+          [employeeId]="current.employee.idEmpleado"
+          [employeeNames]="employeeNames()"
+        />
       } @else if (section() === 'metricas') {
         <app-personal-metricas-panel [employeeId]="current.employee.idEmpleado" />
       }

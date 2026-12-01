@@ -60,7 +60,22 @@
                   [attr.aria-controls]="'attendance-detail-' + day.fecha"
                   (click)="toggleDay(day.fecha)"
                 >
-                  <span class="attendance-day__date"><strong>{{ dayDate(day.fecha) }}</strong><small>{{ day.fecha }}</small></span>
+                  <span class="attendance-day__audit-slot">
+                    @if (day.marcacionEditadaAdministrativamente) {
+                      <span
+                        class="attendance-day__audit"
+                        role="img"
+                        [attr.title]="administrativeEditLabel(day)"
+                        [attr.aria-label]="administrativeEditLabel(day)"
+                      >
+                        <i class="ti ti-edit" aria-hidden="true"></i>
+                      </span>
+                    }
+                  </span>
+                  <span class="attendance-day__date">
+                    <strong>{{ dayDate(day.fecha) }}</strong>
+                    <small>{{ day.fecha }}</small>
+                  </span>
                   <span class="attendance-status" [class]="'attendance-status attendance-status--' + dayState(day)">{{ dayStateLabel(day) }}</span>
                   <span class="attendance-day__cell attendance-day__cell--scheduled"><small>Programado</small><strong>{{ scheduleLabel(day) }}</strong><span class="attendance-tags">@if (day.minutosExtra > 0) {<em>+ Extra</em>} @if (day.minutosCompensados > 0) {<em>+ Comp</em>}</span></span>
                   <span class="attendance-day__cell"><small>Marcaciones</small><strong>{{ connectionLabel(day) }}</strong>@if (day.salidaForzada && day.horaSalidaAsistencia) {<span class="attendance-note">Salida automática</span>} @if (day.horaEntradaAsistencia && !day.horaSalidaAsistencia) {<span class="attendance-note">Jornada abierta</span>} @if (lunchLabel(day, true)) {<span class="attendance-note">Alm. {{ lunchLabel(day, true) }}</span>}</span>

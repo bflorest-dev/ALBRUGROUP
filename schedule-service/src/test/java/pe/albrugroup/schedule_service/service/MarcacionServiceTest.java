@@ -918,7 +918,11 @@ class MarcacionServiceTest {
         ), "  Primer comentario  "));
 
         assertThat(asistencia.getComentarioMarcacion()).isEqualTo("Primer comentario");
+        assertThat(asistencia.getMarcacionEditadaAdministrativamente()).isTrue();
+        assertThat(asistencia.getMarcacionEditadaPor()).isEqualTo(EMP);
+        assertThat(asistencia.getMarcacionEditadaAt()).isNotNull();
         assertThat(reporteInicial.getComentarioMarcacion()).isEqualTo("Primer comentario");
+        assertThat(reporteInicial.getMarcacionEditadaPor()).isEqualTo(EMP);
 
         service.corregirMarcaciones(EMP, DIA, new CorregirMarcacionesRequest(List.of(
                 new MarcacionPatchRequest(TipoRegistroMarcacion.PRINCIPAL, 1L,
@@ -1086,6 +1090,9 @@ class MarcacionServiceTest {
         assertThat(creada.getFechaHoraIngreso()).isEqualTo(LocalDateTime.of(DIA, LocalTime.of(8, 0)));
         assertThat(creada.getFechaHoraSalida()).isEqualTo(LocalDateTime.of(DIA, LocalTime.of(17, 0)));
         assertThat(creada.getComentarioMarcacion()).isEqualTo("Marcación ingresada por RRHH");
+        assertThat(creada.getMarcacionEditadaAdministrativamente()).isTrue();
+        assertThat(creada.getMarcacionEditadaPor()).isEqualTo(EMP);
+        assertThat(creada.getMarcacionEditadaAt()).isNotNull();
         assertThat(creada.getSalidaForzada()).isFalse();
         assertThat(creada.getEstadoActual()).isEqualTo(EstadoAsistencia.OFFLINE);
         verify(resumenMensualService).recalcularSiCorresponde(EMP, DIA);

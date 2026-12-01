@@ -69,6 +69,7 @@ export function personalAttendanceDurationLabel(minutes: number): string {
 })
 export class PersonalAttendancePanelComponent {
   readonly employeeId = input(0);
+  readonly employeeNames = input<Record<number, string>>({});
   protected readonly attendance = inject(PersonalAttendanceFacade);
 
   constructor() {
@@ -188,6 +189,14 @@ export class PersonalAttendancePanelComponent {
 
   protected trackDay(_: number, day: CumplimientoDetalleDiaResponse): string {
     return day.fecha;
+  }
+
+  protected administrativeEditLabel(day: CumplimientoDetalleDiaResponse): string {
+    if (!day.marcacionEditadaAdministrativamente) return '';
+    const editorId = day.marcacionEditadaPor;
+    if (editorId == null) return 'Editada administrativamente; autor histórico no disponible';
+    const editorName = this.employeeNames()[editorId] ?? `Empleado #${editorId}`;
+    return `Editada administrativamente por ${editorName}`;
   }
 
   private range(start: string | null, end: string | null): string {

@@ -50,6 +50,7 @@ import pe.albrugroup.schedule_service.service.ParametroAsistenciaResolver.Effect
 
 import java.time.DayOfWeek;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -1304,6 +1305,7 @@ public class MarcacionService {
                     salidaPrincipalAnterior, asistencia.getFechaHoraSalida());
         }
         aplicarComentarioMarcacion(asistencia, comentarioMarcacion);
+        registrarEdicionAdministrativa(asistencia);
         recalcularMinutos(asistencia);
         asistenciaTramoRepository.saveAll(archivados);
         asistenciaRepository.save(asistencia);
@@ -1374,6 +1376,7 @@ public class MarcacionService {
         }
 
         aplicarComentarioMarcacion(asistencia, comentarioMarcacion);
+        registrarEdicionAdministrativa(asistencia);
         recalcularMinutos(asistencia);
         asistenciaRepository.save(asistencia);
         resumenMensualService.recalcularSiCorresponde(idEmpleado, fecha);
@@ -1481,6 +1484,12 @@ public class MarcacionService {
         if (comentario != null) {
             asistencia.setComentarioMarcacion(comentario);
         }
+    }
+
+    private void registrarEdicionAdministrativa(Asistencia asistencia) {
+        asistencia.setMarcacionEditadaAdministrativamente(true);
+        asistencia.setMarcacionEditadaPor(currentUser.empleadoID());
+        asistencia.setMarcacionEditadaAt(Instant.now());
     }
 
     private void validarNoSolapamiento(Map<String, MarcacionObjetivo> objetivos,
@@ -1761,6 +1770,10 @@ public class MarcacionService {
                 .tieneHorario(jornada != null)
                 .jornadaCerrada(asistencia != null && asistencia.getFechaHoraSalida() != null)
                 .comentarioMarcacion(asistencia != null ? asistencia.getComentarioMarcacion() : null)
+                .marcacionEditadaAdministrativamente(asistencia != null
+                        && Boolean.TRUE.equals(asistencia.getMarcacionEditadaAdministrativamente()))
+                .marcacionEditadaPor(asistencia != null ? asistencia.getMarcacionEditadaPor() : null)
+                .marcacionEditadaAt(asistencia != null ? asistencia.getMarcacionEditadaAt() : null)
                 .marcaciones(marcacionesEditables(asistencia))
                 .tramos(construirTramosDia(asistencia, jornada))
                 .sesiones(sesiones)

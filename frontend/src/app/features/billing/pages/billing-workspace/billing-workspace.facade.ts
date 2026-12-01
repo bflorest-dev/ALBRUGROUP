@@ -3,6 +3,8 @@ import { firstValueFrom } from 'rxjs';
 import {
   BillingModalidad,
   BillingService,
+  BillingTipoBono,
+  EmpleadoBonoResponse,
   MatrizPlanillaRequest,
   MatrizPlanillaResponse,
   PlanillaAjustesResponse,
@@ -40,6 +42,12 @@ export class BillingWorkspaceFacade {
   readonly adelantoDescripcion = signal('');
   readonly bonoAdicionalMonto = signal<number | null>(null);
   readonly bonoAdicionalComentario = signal('');
+  readonly bonoAsignaciones = signal<EmpleadoBonoResponse[]>([]);
+  readonly isSavingBonos = signal(false);
+  readonly liderazgoMonto = signal<number | null>(null);
+  // LIDERAZGO y ADICIONAL son manuales (monto por periodo), no asignacion permanente: no se togglean aqui.
+  readonly bonosAsignables = computed(() =>
+    this.bonoAsignaciones().filter(b => b.tipoBono !== 'LIDERAZGO' && b.tipoBono !== 'ADICIONAL'));
 
   readonly companyMap = signal<Map<number, string>>(new Map());
   readonly companyFilter = signal<string | null>(null);
@@ -178,9 +186,12 @@ export class BillingWorkspaceFacade {
     this.resumenVisible.set(true);
     this.isLoadingResumen.set(true);
     this.errorMessage.set(null);
+    this.liderazgoMonto.set(null);
+    this.bonoAsignaciones.set([]);
     try {
       const data = await firstValueFrom(this.billingService.obtenerResumenPago(planilla.id, row.idEmpleado));
       this.resumenData.set(data);
+      await this.loadBonoAsignaciones(row.idEmpleado);
     } catch (error) {
       this.errorMessage.set(this.getErrorMessage(error, 'No se pudo cargar el resumen de pago.'));
       this.resumenVisible.set(false);
@@ -314,6 +325,58 @@ export class BillingWorkspaceFacade {
   closeAdjustments(): void {
     this.adjustmentVisible.set(false);
     this.adjustmentEmployee.set(null);
+  }
+
+  toggleBono(tipo: BillingTipoBono, asignado: boolean): void {
+    this.bonoAsignaciones.update(list => list.map(b => b.tipoBono === tipo ? { ...b, asignado } : b));
+  }
+
+  async saveBonos(): Promise<void> {
+    const employee = this.resumenEmployee();
+    if (!employee) return;
+    const tipos = this.bonoAsignaciones().filter(b => b.asignado).map(b => b.tipoBono);
+    this.isSavingBonos.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    try {
+      const result = await firstValueFrom(this.billingService.asignarBonos(employee.idEmpleado, tipos));
+      this.bonoAsignaciones.set(result);
+      this.successMessage.set('Bonos asignados. Presiona Calcular planilla para regenerar el borrador.');
+    } catch (error) {
+      this.errorMessage.set(this.getErrorMessage(error, 'No se pudieron guardar los bonos.'));
+    } finally {
+      this.isSavingBonos.set(false);
+    }
+  }
+
+  async saveLiderazgo(): Promise<void> {
+    const employee = this.resumenEmployee();
+    const monto = Number(this.liderazgoMonto() ?? 0);
+    if (!employee || monto <= 0) {
+      this.errorMessage.set('Ingresa el monto del bono de liderazgo.');
+      return;
+    }
+    const { anio, mes } = this.parseMonth(this.selectedMonth());
+    this.isSavingBonos.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    try {
+      await firstValueFrom(this.billingService.registrarBonoManual({ idEmpleado: employee.idEmpleado, anio, mes, tipoBono: 'LIDERAZGO', monto }));
+      this.liderazgoMonto.set(null);
+      this.successMessage.set('Bono de liderazgo guardado. Presiona Calcular planilla para regenerar el borrador.');
+    } catch (error) {
+      this.errorMessage.set(this.getErrorMessage(error, 'No se pudo guardar el bono de liderazgo.'));
+    } finally {
+      this.isSavingBonos.set(false);
+    }
+  }
+
+  private async loadBonoAsignaciones(idEmpleado: number): Promise<void> {
+    try {
+      this.bonoAsignaciones.set(await firstValueFrom(this.billingService.listarAsignacionesBono(idEmpleado)));
+    } catch {
+      this.bonoAsignaciones.set([]);
+    }
   }
 
   async saveAdelanto(): Promise<void> {

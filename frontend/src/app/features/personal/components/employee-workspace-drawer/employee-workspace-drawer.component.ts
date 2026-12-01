@@ -142,6 +142,7 @@ export class EmployeeWorkspaceDrawerComponent {
   private activeEmployeeId: number | null = null;
 
   readonly row = input<PersonalDirectoryRow | null>(null);
+  readonly employeeNames = input<Record<number, string>>({});
   readonly visible = input(false);
   readonly theme = input<'light' | 'dark'>('light');
   readonly canManageRoles = input(false);

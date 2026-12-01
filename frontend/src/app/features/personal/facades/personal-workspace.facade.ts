@@ -225,6 +225,12 @@ export class PersonalWorkspaceFacade implements OnDestroy {
   readonly selectedRow = computed(() =>
     this.rows().find((row) => row.employee.idEmpleado === this.selectedEmployeeId()) ?? null
   );
+  readonly employeeNameById = computed<Record<number, string>>(() =>
+    Object.fromEntries(this.employees().map((employee) => [
+      employee.idEmpleado,
+      `${employee.nombres} ${employee.apellidos}`.trim()
+    ]))
+  );
 
   constructor() {
     const state = this.readUiState();

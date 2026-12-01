@@ -112,6 +112,7 @@
 .attendance-day__row { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: stretch; gap: 0; }
 
 .attendance-day__summary {
+  position: relative;
   width: 100%;
   display: grid;
   grid-template-columns: minmax(80px, 90px) minmax(72px, 82px) minmax(120px, 1.05fr) minmax(120px, 1fr) minmax(60px, 72px) 18px;
@@ -127,6 +128,29 @@
 }
 
 .attendance-day__summary:hover { background: color-mix(in srgb, var(--panel-2) 70%, transparent); }
+.attendance-day__audit-slot {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: -5px;
+  width: 22px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  transform: translateY(-50%);
+}
+.attendance-day__audit {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--signal-line);
+  border-radius: 6px;
+  color: var(--signal);
+  background: var(--signal-wash);
+  cursor: help;
+}
+.attendance-day__audit i { font-size: 14px; }
 .attendance-day__date { display: grid; gap: 4px; }
 .attendance-day__date strong { font-size: 12px; text-transform: capitalize; }
 .attendance-day__date small,

@@ -31,6 +31,9 @@ export interface CumplimientoDetalleDiaResponse {
   horaSalidaAsistencia: string | null;
   salidaForzada: boolean;
   jornadaCerrada: boolean;
+  marcacionEditadaAdministrativamente: boolean;
+  marcacionEditadaPor: number | null;
+  marcacionEditadaAt: string | null;
   minutosObjetivoDia: number;
   minutosProgramadoDia: number;
   minutosTrabajados: number;

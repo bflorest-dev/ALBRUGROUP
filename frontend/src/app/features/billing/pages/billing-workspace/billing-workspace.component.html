@@ -624,6 +624,38 @@
           <div class="boleta__item boleta__item--empty">Sin datos bancarios registrados</div>
         }
       </div>
+
+      <div class="boleta__assign">
+        <div class="boleta__section-title">Bonos asignados</div>
+        <p class="billing-hint">Marca los bonos que se le calcularán. Al retirar uno deja de calcularse desde este mes; las planillas anteriores lo conservan. Luego vuelve a calcular la planilla.</p>
+        <div class="billing-bono-grid">
+          @for (bono of facade.bonosAsignables(); track bono.tipoBono) {
+            <label class="billing-bono-option">
+              <input type="checkbox" [checked]="bono.asignado" (change)="facade.toggleBono(bono.tipoBono, $any($event.target).checked)" />
+              <span>{{ bono.nombre }}</span>
+            </label>
+          } @empty {
+            <p>No hay bonos en el catálogo.</p>
+          }
+        </div>
+        <button class="billing-primary-action" type="button" (click)="facade.saveBonos()" [disabled]="facade.isSavingBonos()">
+          <i class="pi pi-save" aria-hidden="true"></i>
+          Guardar bonos
+        </button>
+
+        <div class="boleta__section-title">Bono de liderazgo (manual)</div>
+        <p class="billing-hint">Monto para este periodo; se paga tal cual.</p>
+        <div class="billing-form-row">
+          <label class="billing-field">
+            <span>Monto</span>
+            <input type="number" min="0" step="0.01" [ngModel]="facade.liderazgoMonto()" (ngModelChange)="facade.liderazgoMonto.set($event)" />
+          </label>
+          <button class="billing-primary-action" type="button" (click)="facade.saveLiderazgo()" [disabled]="facade.isSavingBonos()">
+            <i class="pi pi-save" aria-hidden="true"></i>
+            Guardar liderazgo
+          </button>
+        </div>
+      </div>
     </div>
   }
 

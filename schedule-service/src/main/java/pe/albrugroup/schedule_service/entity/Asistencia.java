@@ -41,6 +41,16 @@ public class Asistencia {
     /** Comentario administrativo vigente de la marcacion del dia; el ultimo texto no vacio reemplaza al anterior. */
     @Column(name = "comentario_marcacion", length = 500)
     private String comentarioMarcacion;
+    /** Indica que alguna marcacion real del dia fue modificada por administracion. */
+    @Builder.Default
+    @Column(name = "marcacion_editada_administrativamente", nullable = false)
+    private Boolean marcacionEditadaAdministrativamente = false;
+    /** Empleado que realizo la ultima edicion administrativa; Long en Java / BIGINT en PostgreSQL. */
+    @Column(name = "marcacion_editada_por")
+    private Long marcacionEditadaPor;
+    /** Momento de la ultima edicion administrativa. */
+    @Column(name = "marcacion_editada_at")
+    private Instant marcacionEditadaAt;
     /** true = la salida del segmento actual fue un cierre forzado (expiracion/reconciliacion), no marca real. */
     @Column(name = "salida_forzada")
     private Boolean salidaForzada;

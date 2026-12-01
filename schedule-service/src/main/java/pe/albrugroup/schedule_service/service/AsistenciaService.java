@@ -1002,6 +1002,10 @@ public class AsistenciaService implements IAsistencia {
                 .horaSalidaAsistencia(horaSalidaAsistencia)
                 .salidaForzada(asistencia != null && Boolean.TRUE.equals(asistencia.getSalidaForzada()))
                 .jornadaCerrada(asistencia != null && asistencia.getFechaHoraSalida() != null)
+                .marcacionEditadaAdministrativamente(asistencia != null
+                        && Boolean.TRUE.equals(asistencia.getMarcacionEditadaAdministrativamente()))
+                .marcacionEditadaPor(asistencia != null ? asistencia.getMarcacionEditadaPor() : null)
+                .marcacionEditadaAt(asistencia != null ? asistencia.getMarcacionEditadaAt() : null)
                 .minutosObjetivoDia(jornadaEfectivaResolver.minutosObjetivoModalidad(idEmpleado, fecha))
                 .minutosProgramadoDia(asistencia != null && asistencia.getMinutosObjetivoDia() != null
                         ? asistencia.getMinutosObjetivoDia()
