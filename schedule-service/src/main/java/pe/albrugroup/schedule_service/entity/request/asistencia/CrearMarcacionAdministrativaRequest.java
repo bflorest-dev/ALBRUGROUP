@@ -7,6 +7,16 @@ public record CrearMarcacionAdministrativaRequest(
         LocalDateTime entrada,
         LocalDateTime salida,
         LocalDateTime almuerzoInicio,
-        LocalDateTime almuerzoFin
+        LocalDateTime almuerzoFin,
+        String comentario
 ) {
+
+    public CrearMarcacionAdministrativaRequest(
+            LocalDateTime entrada,
+            LocalDateTime salida,
+            LocalDateTime almuerzoInicio,
+            LocalDateTime almuerzoFin
+    ) {
+        this(entrada, salida, almuerzoInicio, almuerzoFin, null);
+    }
 }

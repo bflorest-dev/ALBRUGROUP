@@ -151,7 +151,7 @@ describe('PersonalAttendanceFacade', () => {
     facade.expandedDay.set(date);
     facade.editingDay.set(date);
 
-    await facade.saveMarcaciones(date, { marcaciones: [] });
+    await facade.saveMarcaciones(date, { marcaciones: [], comentario: null });
 
     expect(corregirMarcaciones).toHaveBeenCalledOnce();
     expect(facade.editingDay()).toBeNull();
@@ -175,7 +175,8 @@ describe('PersonalAttendanceFacade', () => {
       entrada: `${date}T08:00:00`,
       salida: `${date}T16:00:00`,
       almuerzoInicio: `${date}T13:00:00`,
-      almuerzoFin: `${date}T14:00:00`
+      almuerzoFin: `${date}T14:00:00`,
+      comentario: null
     };
     await facade.createMarcacionAdministrativa(date, request);
 

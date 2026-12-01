@@ -42,6 +42,7 @@ export interface ReporteDiaResponse {
   fecha: string;
   tieneHorario: boolean | null;
   jornadaCerrada: boolean | null;
+  comentarioMarcacion: string | null;
 
   marcaciones: MarcacionEditableResponse[] | null;
   tramos: TramoDiaResponse[] | null;

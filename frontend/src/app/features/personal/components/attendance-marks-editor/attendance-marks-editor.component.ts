@@ -32,6 +32,7 @@ export class AttendanceMarksEditorComponent {
   protected readonly creationSalida = signal('');
   protected readonly creationAlmuerzoInicio = signal('');
   protected readonly creationAlmuerzoFin = signal('');
+  protected readonly comentario = signal('');
   protected readonly error = signal('');
 
   constructor() {
@@ -49,6 +50,7 @@ export class AttendanceMarksEditorComponent {
       // El almuerzo programado habilita los campos, pero no se presume que fue tomado.
       this.creationAlmuerzoInicio.set('');
       this.creationAlmuerzoFin.set('');
+      this.comentario.set(report?.comentarioMarcacion ?? '');
       this.error.set('');
     });
   }
@@ -81,6 +83,11 @@ export class AttendanceMarksEditorComponent {
     this.error.set('');
   }
 
+  protected setComentario(value: string): void {
+    this.comentario.set(value);
+    this.error.set('');
+  }
+
   protected markLabel(mark: MarcacionEditableResponse): string {
     if (mark.tipoRegistro === 'PRINCIPAL' && mark.esBase) return 'Marcación principal';
     if (mark.tipoTramo === 'COMPENSABLE') return 'Compensación';
@@ -95,7 +102,8 @@ export class AttendanceMarksEditorComponent {
     return `${this.time(mark.entradaProgramada)} – ${mark.salidaProgramada ? this.time(mark.salidaProgramada) : '—'}`;
   }
 
-  protected submit(): void {
+  protected submit(event?: Event): void {
+    event?.preventDefault();
     const report = this.reporte();
     const drafts = this.drafts();
     if (!report || !drafts.length) {
@@ -115,7 +123,8 @@ export class AttendanceMarksEditorComponent {
         idRegistro: draft.source.idRegistro,
         entrada: this.timestamp(draft.source.entradaReal, draft.entrada, report.fecha),
         salida: this.timestamp(draft.source.salidaReal, draft.salida, report.fecha)
-      }))
+      })),
+      comentario: this.comentarioPayload()
     });
   }
 
@@ -148,7 +157,8 @@ export class AttendanceMarksEditorComponent {
       entrada: this.toRequestTimestamp(entrada),
       salida: this.toRequestTimestamp(salida),
       almuerzoInicio: almuerzoInicio ? this.toRequestTimestamp(almuerzoInicio) : null,
-      almuerzoFin: almuerzoFin ? this.toRequestTimestamp(almuerzoFin) : null
+      almuerzoFin: almuerzoFin ? this.toRequestTimestamp(almuerzoFin) : null,
+      comentario: this.comentarioPayload()
     });
   }
 
@@ -202,6 +212,11 @@ export class AttendanceMarksEditorComponent {
 
   private toRequestTimestamp(value: string): string {
     return value.length === 16 ? `${value}:00` : value;
+  }
+
+  private comentarioPayload(): string | null {
+    const value = this.comentario().trim();
+    return value || null;
   }
 
   private datetimeLocal(value: string | null): string {

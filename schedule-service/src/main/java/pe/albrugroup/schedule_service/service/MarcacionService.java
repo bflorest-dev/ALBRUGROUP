@@ -77,6 +77,7 @@ public class MarcacionService {
     private static final String OJT_ROLE = "OJT";
     private static final int MAX_MINUTOS_ALMUERZO = 60;
     private static final int MAX_MINUTOS_SERVICIOS_POR_DEFECTO = 15;
+    private static final int MAX_COMENTARIO_MARCACION = 500;
 
     private final AsistenciaRepository asistenciaRepository;
     private final AsistenciaTramoRepository asistenciaTramoRepository;
@@ -1215,6 +1216,7 @@ public class MarcacionService {
         if (request == null || request.marcaciones() == null || request.marcaciones().isEmpty()) {
             throw new BadRequestException("Debes indicar al menos una marcación para corregir");
         }
+        String comentarioMarcacion = normalizarComentarioMarcacion(request.comentario());
 
         Asistencia asistencia = asistenciaRepository.findByIdEmpleadoAndFecha(idEmpleado, fecha)
                 .orElseThrow(() -> new NotFoundException("No existe una asistencia registrada para esa fecha"));
@@ -1301,6 +1303,7 @@ public class MarcacionService {
             presenciaTramoService.registrarCierreManual(idEmpleado, fecha,
                     salidaPrincipalAnterior, asistencia.getFechaHoraSalida());
         }
+        aplicarComentarioMarcacion(asistencia, comentarioMarcacion);
         recalcularMinutos(asistencia);
         asistenciaTramoRepository.saveAll(archivados);
         asistenciaRepository.save(asistencia);
@@ -1331,6 +1334,7 @@ public class MarcacionService {
         if (request == null || request.entrada() == null || request.salida() == null) {
             throw new BadRequestException("La marcacion administrativa requiere entrada y salida");
         }
+        String comentarioMarcacion = normalizarComentarioMarcacion(request.comentario());
         validarFechaYIntervalo(fecha, request.entrada(), request.salida());
 
         JornadaEfectivaResponse jornada = jornadaEfectivaResolver.resolverSiExiste(idEmpleado, fecha)
@@ -1369,6 +1373,7 @@ public class MarcacionService {
                     request.almuerzoInicio(), request.almuerzoFin()).toMinutes());
         }
 
+        aplicarComentarioMarcacion(asistencia, comentarioMarcacion);
         recalcularMinutos(asistencia);
         asistenciaRepository.save(asistencia);
         resumenMensualService.recalcularSiCorresponde(idEmpleado, fecha);
@@ -1456,6 +1461,25 @@ public class MarcacionService {
         }
         if (salida != null && !salida.isAfter(ingreso)) {
             throw new BadRequestException("La salida debe ser posterior a la entrada");
+        }
+    }
+
+    private String normalizarComentarioMarcacion(String comentario) {
+        if (comentario == null || comentario.isBlank()) {
+            return null;
+        }
+        String normalizado = comentario.trim();
+        if (normalizado.length() > MAX_COMENTARIO_MARCACION) {
+            throw new BadRequestException(
+                    "El comentario de la marcación no puede superar " + MAX_COMENTARIO_MARCACION + " caracteres");
+        }
+        return normalizado;
+    }
+
+    private void aplicarComentarioMarcacion(Asistencia asistencia, String comentario) {
+        // Un texto vacío no borra el comentario existente; solo un nuevo texto no vacío lo reemplaza.
+        if (comentario != null) {
+            asistencia.setComentarioMarcacion(comentario);
         }
     }
 
@@ -1736,6 +1760,7 @@ public class MarcacionService {
                 .fecha(fecha)
                 .tieneHorario(jornada != null)
                 .jornadaCerrada(asistencia != null && asistencia.getFechaHoraSalida() != null)
+                .comentarioMarcacion(asistencia != null ? asistencia.getComentarioMarcacion() : null)
                 .marcaciones(marcacionesEditables(asistencia))
                 .tramos(construirTramosDia(asistencia, jornada))
                 .sesiones(sesiones)

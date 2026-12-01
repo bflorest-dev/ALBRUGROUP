@@ -20,6 +20,8 @@ public class ReporteDiaResponse {
     private LocalDate fecha;
     private Boolean tieneHorario;
     private Boolean jornadaCerrada;
+    /** Comentario administrativo vigente para toda la asistencia del dia. */
+    private String comentarioMarcacion;
 
     /** Marcaciones reales existentes, con identificadores estables para correccion administrativa. */
     private List<MarcacionEditableResponse> marcaciones;

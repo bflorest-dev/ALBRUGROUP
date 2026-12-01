@@ -25,6 +25,7 @@ describe('AttendanceMarksEditorComponent', () => {
     }],
     tieneHorario: true,
     jornadaCerrada: false,
+    comentarioMarcacion: null,
     tramos: [],
     sesiones: [],
     tiemposMuertos: [],
@@ -75,7 +76,8 @@ describe('AttendanceMarksEditorComponent', () => {
         tipoRegistro: 'PRINCIPAL',
         idRegistro: 10,
         entrada: '2026-09-03T06:53:00',
-        salida: '2026-09-03T17:00:00'
+        salida: '2026-09-03T17:00:00',
+        comentario: null
       }]
     });
   });
@@ -119,7 +121,35 @@ describe('AttendanceMarksEditorComponent', () => {
       entrada: '2026-09-03T08:00:00',
       salida: '2026-09-03T17:00:00',
       almuerzoInicio: '2026-09-03T13:00:00',
-      almuerzoFin: '2026-09-03T14:00:00'
+      almuerzoFin: '2026-09-03T14:00:00',
+      comentario: null
     });
+  });
+
+  it('muestra el comentario vigente y envía el nuevo comentario del día', () => {
+    const emitted = vi.fn();
+    fixture.componentInstance.guardar.subscribe(emitted);
+    fixture.componentRef.setInput('reporte', {
+      ...reporteJornadaAbierta,
+      comentarioMarcacion: 'Comentario anterior'
+    });
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const comentario = root.querySelector<HTMLTextAreaElement>('#marks-editor-comment-correction');
+    expect(comentario?.value).toBe('Comentario anterior');
+    if (!comentario) throw new Error('No se encontró el comentario de la corrección');
+
+    comentario.value = 'Comentario final';
+    comentario.dispatchEvent(new Event('input', { bubbles: true }));
+    const salida = root.querySelector<HTMLInputElement>('input[aria-label="Salida de Marcación principal"]');
+    if (!salida) throw new Error('No se encontró el campo de salida');
+    salida.value = '17:00';
+    salida.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    root.querySelector<HTMLButtonElement>('.marks-editor__save')?.click();
+
+    expect(emitted).toHaveBeenCalledWith(expect.objectContaining({ comentario: 'Comentario final' }));
   });
 });

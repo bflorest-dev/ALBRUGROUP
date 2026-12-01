@@ -21,6 +21,7 @@
 .marks-editor__date { color: var(--ink-3) !important; font: 600 11px 'Spline Sans Mono', ui-monospace, monospace; }
 
 .marks-editor__creation-form { display: grid; gap: 12px; }
+.marks-editor__correction-form { display: grid; gap: 12px; }
 .marks-editor__hint { margin: 0; color: var(--ink-2); font-size: 11px; }
 .marks-editor__creation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .marks-editor__creation-grid label { display: grid; gap: 4px; color: var(--ink-3); font-size: 10px; font-weight: 700; }
@@ -37,6 +38,23 @@
 .marks-editor__creation-grid input:focus-visible,
 .mark-row input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .marks-editor__creation-grid input:user-invalid { border-color: var(--danger); }
+
+.marks-editor__comment { display: grid; gap: 4px; }
+.marks-editor__comment label { display: grid; gap: 4px; color: var(--ink-3); font-size: 10px; font-weight: 700; }
+.marks-editor__comment textarea {
+  min-height: 72px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: max(1rem, 1em);
+  line-height: 1.4;
+  resize: vertical;
+}
+.marks-editor__comment textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.marks-editor__comment-help { margin: 0; color: var(--ink-3); font-size: 10px; }
 
 .marks-editor__list { display: grid; gap: 8px; }
 .mark-row {

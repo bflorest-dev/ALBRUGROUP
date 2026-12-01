@@ -76,8 +76,17 @@ public class PlanillaPolicyService {
         return modalidadConfig(matriz, modalidad).getHorasDia();
     }
 
-    public BigDecimal bonoPuntualidad(MatrizCalculoPlanilla matriz, ModalidadTrabajo modalidad, int tardanzas, int minutosTrabajados, int minutosObjetivo) {
-        if (tardanzas > 0 || minutosTrabajados < minutosObjetivo) {
+    /**
+     * Bono de puntualidad. Dos condiciones, ambas obligatorias:
+     * <ol>
+     *   <li>Cero ingresos tarde en el mes: ni un solo dia ingreso despues de su hora de entrada.
+     *       Se evalua SIN tolerancia ({@code ingresosTarde} cuenta cualquier minuto > 0), a diferencia
+     *       del descuento por tardanzas, que si aplica la tolerancia.</li>
+     *   <li>Cumplio sus horas objetivo del mes ({@code minutosTrabajados >= minutosObjetivo}).</li>
+     * </ol>
+     */
+    public BigDecimal bonoPuntualidad(MatrizCalculoPlanilla matriz, ModalidadTrabajo modalidad, int ingresosTarde, int minutosTrabajados, int minutosObjetivo) {
+        if (ingresosTarde > 0 || minutosTrabajados < minutosObjetivo) {
             return money(BigDecimal.ZERO);
         }
         return money(modalidadConfig(matriz, modalidad).getBonoPuntualidad());

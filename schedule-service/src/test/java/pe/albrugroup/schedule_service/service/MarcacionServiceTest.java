@@ -906,6 +906,63 @@ class MarcacionServiceTest {
     }
 
     @Test
+    void guardaYReemplazaElComentarioDiarioDeLaCorreccion() {
+        reloj(18, 0);
+        Asistencia asistencia = asistenciaOnline(LocalDateTime.of(DIA, LocalTime.of(8, 0)), 0);
+        asistencia.setFechaHoraSalida(LocalDateTime.of(DIA, LocalTime.of(17, 0)));
+        almacen.set(asistencia);
+
+        ReporteDiaResponse reporteInicial = service.corregirMarcaciones(EMP, DIA, new CorregirMarcacionesRequest(List.of(
+                new MarcacionPatchRequest(TipoRegistroMarcacion.PRINCIPAL, 1L,
+                        LocalDateTime.of(DIA, LocalTime.of(8, 15)), LocalDateTime.of(DIA, LocalTime.of(17, 15)))
+        ), "  Primer comentario  "));
+
+        assertThat(asistencia.getComentarioMarcacion()).isEqualTo("Primer comentario");
+        assertThat(reporteInicial.getComentarioMarcacion()).isEqualTo("Primer comentario");
+
+        service.corregirMarcaciones(EMP, DIA, new CorregirMarcacionesRequest(List.of(
+                new MarcacionPatchRequest(TipoRegistroMarcacion.PRINCIPAL, 1L,
+                        LocalDateTime.of(DIA, LocalTime.of(8, 20)), LocalDateTime.of(DIA, LocalTime.of(17, 20)))
+        ), "Comentario final"));
+
+        assertThat(asistencia.getComentarioMarcacion()).isEqualTo("Comentario final");
+    }
+
+    @Test
+    void comentarioVacioConservaElComentarioDiarioAnterior() {
+        reloj(18, 0);
+        Asistencia asistencia = asistenciaOnline(LocalDateTime.of(DIA, LocalTime.of(8, 0)), 0);
+        asistencia.setFechaHoraSalida(LocalDateTime.of(DIA, LocalTime.of(17, 0)));
+        almacen.set(asistencia);
+
+        service.corregirMarcaciones(EMP, DIA, new CorregirMarcacionesRequest(List.of(
+                new MarcacionPatchRequest(TipoRegistroMarcacion.PRINCIPAL, 1L,
+                        LocalDateTime.of(DIA, LocalTime.of(8, 15)), LocalDateTime.of(DIA, LocalTime.of(17, 15)))
+        ), "Comentario vigente"));
+        service.corregirMarcaciones(EMP, DIA, new CorregirMarcacionesRequest(List.of(
+                new MarcacionPatchRequest(TipoRegistroMarcacion.PRINCIPAL, 1L,
+                        LocalDateTime.of(DIA, LocalTime.of(8, 20)), LocalDateTime.of(DIA, LocalTime.of(17, 20)))
+        ), "   "));
+
+        assertThat(asistencia.getComentarioMarcacion()).isEqualTo("Comentario vigente");
+    }
+
+    @Test
+    void rechazaComentarioDeMarcacionMayorAlLimite() {
+        reloj(18, 0);
+        Asistencia asistencia = asistenciaOnline(LocalDateTime.of(DIA, LocalTime.of(8, 0)), 0);
+        asistencia.setFechaHoraSalida(LocalDateTime.of(DIA, LocalTime.of(17, 0)));
+        almacen.set(asistencia);
+
+        assertThatThrownBy(() -> service.corregirMarcaciones(EMP, DIA, new CorregirMarcacionesRequest(List.of(
+                new MarcacionPatchRequest(TipoRegistroMarcacion.PRINCIPAL, 1L,
+                        LocalDateTime.of(DIA, LocalTime.of(8, 15)), LocalDateTime.of(DIA, LocalTime.of(17, 15)))
+        ), "x".repeat(501))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("500");
+    }
+
+    @Test
     void jornadaAbiertaPermiteCorregirEntradaYSalidaManual() {
         reloj(18, 0);
         Asistencia asistencia = asistenciaOnline(LocalDateTime.of(DIA, LocalTime.of(8, 0)), 0);
@@ -1017,7 +1074,8 @@ class MarcacionServiceTest {
                 LocalDateTime.of(DIA, LocalTime.of(8, 0)),
                 LocalDateTime.of(DIA, LocalTime.of(17, 0)),
                 null,
-                null
+                null,
+                "Marcación ingresada por RRHH"
         ));
 
         Asistencia creada = almacen.get();
@@ -1027,6 +1085,7 @@ class MarcacionServiceTest {
         assertThat(creada.getIdHorario()).isEqualTo(7L);
         assertThat(creada.getFechaHoraIngreso()).isEqualTo(LocalDateTime.of(DIA, LocalTime.of(8, 0)));
         assertThat(creada.getFechaHoraSalida()).isEqualTo(LocalDateTime.of(DIA, LocalTime.of(17, 0)));
+        assertThat(creada.getComentarioMarcacion()).isEqualTo("Marcación ingresada por RRHH");
         assertThat(creada.getSalidaForzada()).isFalse();
         assertThat(creada.getEstadoActual()).isEqualTo(EstadoAsistencia.OFFLINE);
         verify(resumenMensualService).recalcularSiCorresponde(EMP, DIA);

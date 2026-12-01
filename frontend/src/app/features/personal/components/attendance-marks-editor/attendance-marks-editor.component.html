@@ -57,6 +57,24 @@
         }
       </div>
 
+      <div class="marks-editor__comment">
+        <label for="marks-editor-comment-create">
+          <span>Comentario de la modificación</span>
+          <textarea
+            id="marks-editor-comment-create"
+            name="comentario"
+            rows="3"
+            maxlength="500"
+            aria-describedby="marks-editor-comment-create-help"
+            [value]="comentario()"
+            (input)="setComentario($any($event.target).value)"
+          ></textarea>
+        </label>
+        <p id="marks-editor-comment-create-help" class="marks-editor__comment-help">
+          Si dejas el campo vacío, se conserva el comentario anterior.
+        </p>
+      </div>
+
       @if (error() || externalError()) {
         <p class="marks-editor__error" role="alert"><i class="ti ti-alert-triangle" aria-hidden="true"></i>{{ error() || externalError() }}</p>
       }
@@ -69,50 +87,68 @@
   } @else if (!reporte()) {
     <p class="marks-editor__empty">Cargando el detalle de este día…</p>
   } @else {
-    <div class="marks-editor__list">
-      @for (draft of drafts(); track draft.source.tipoRegistro + ':' + draft.source.idRegistro; let index = $index) {
-        <article class="mark-row" [class.mark-row--base]="draft.source.esBase">
-          <div class="mark-row__context">
-            <strong>{{ markLabel(draft.source) }}</strong>
-            <span>Programado {{ scheduledLabel(draft.source) }}</span>
-            @if (draft.source.motivo) { <small>{{ draft.source.motivo }}</small> }
-          </div>
-          <label>
-            <span>Entrada</span>
-            <input
-              type="time"
-              [value]="draft.entrada"
-              [attr.aria-label]="'Entrada de ' + markLabel(draft.source)"
-              (input)="setTime(index, 'entrada', $any($event.target).value)"
-            />
-          </label>
-          <label>
-            <span>Salida</span>
-            <input
-              type="time"
-              [value]="draft.salida"
-              [attr.aria-label]="'Salida de ' + markLabel(draft.source)"
-              (input)="setTime(index, 'salida', $any($event.target).value)"
-            />
-          </label>
-          @if (draft.source.abierta) {
-            <em class="mark-row__open">Jornada abierta</em>
-          } @else if (draft.source.salidaForzada) {
-            <em class="mark-row__forced">Salida automática</em>
-          }
-        </article>
+    <form class="marks-editor__correction-form" aria-labelledby="marks-editor-title" (submit)="submit($event)">
+      <div class="marks-editor__list">
+        @for (draft of drafts(); track draft.source.tipoRegistro + ':' + draft.source.idRegistro; let index = $index) {
+          <article class="mark-row" [class.mark-row--base]="draft.source.esBase">
+            <div class="mark-row__context">
+              <strong>{{ markLabel(draft.source) }}</strong>
+              <span>Programado {{ scheduledLabel(draft.source) }}</span>
+              @if (draft.source.motivo) { <small>{{ draft.source.motivo }}</small> }
+            </div>
+            <label>
+              <span>Entrada</span>
+              <input
+                type="time"
+                [value]="draft.entrada"
+                [attr.aria-label]="'Entrada de ' + markLabel(draft.source)"
+                (input)="setTime(index, 'entrada', $any($event.target).value)"
+              />
+            </label>
+            <label>
+              <span>Salida</span>
+              <input
+                type="time"
+                [value]="draft.salida"
+                [attr.aria-label]="'Salida de ' + markLabel(draft.source)"
+                (input)="setTime(index, 'salida', $any($event.target).value)"
+              />
+            </label>
+            @if (draft.source.abierta) {
+              <em class="mark-row__open">Jornada abierta</em>
+            } @else if (draft.source.salidaForzada) {
+              <em class="mark-row__forced">Salida automática</em>
+            }
+          </article>
+        }
+      </div>
+
+      <div class="marks-editor__comment">
+        <label for="marks-editor-comment-correction">
+          <span>Comentario de la modificación</span>
+          <textarea
+            id="marks-editor-comment-correction"
+            name="comentario"
+            rows="3"
+            maxlength="500"
+            aria-describedby="marks-editor-comment-correction-help"
+            [value]="comentario()"
+            (input)="setComentario($any($event.target).value)"
+          ></textarea>
+        </label>
+        <p id="marks-editor-comment-correction-help" class="marks-editor__comment-help">
+          Si dejas el campo vacío, se conserva el comentario anterior.
+        </p>
+      </div>
+
+      @if (error() || externalError()) {
+        <p class="marks-editor__error" role="alert"><i class="ti ti-alert-triangle" aria-hidden="true"></i>{{ error() || externalError() }}</p>
       }
-    </div>
-  }
 
-  @if (!isCreationMode() && reporte()) {
-    @if (error() || externalError()) {
-      <p class="marks-editor__error" role="alert"><i class="ti ti-alert-triangle" aria-hidden="true"></i>{{ error() || externalError() }}</p>
-    }
-
-    <footer class="marks-editor__actions">
-      <button type="button" class="marks-editor__cancel" [disabled]="saving()" (click)="cancel()">Cancelar</button>
-      <button type="button" class="marks-editor__save" [disabled]="saving() || !drafts().length" (click)="submit()">{{ saving() ? 'Guardando…' : 'Guardar cambios' }}</button>
-    </footer>
+      <footer class="marks-editor__actions">
+        <button type="button" class="marks-editor__cancel" [disabled]="saving()" (click)="cancel()">Cancelar</button>
+        <button type="submit" class="marks-editor__save" [disabled]="saving() || !drafts().length">{{ saving() ? 'Guardando…' : 'Guardar cambios' }}</button>
+      </footer>
+    </form>
   }
 </section>

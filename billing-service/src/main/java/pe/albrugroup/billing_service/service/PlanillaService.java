@@ -272,6 +272,7 @@ public class PlanillaService {
                 .max(Comparator.comparing(TramoTemporal::diasValidos).thenComparing(TramoTemporal::fechaHastaTramo))
                 .orElseThrow();
         int tardanzas = tramos.stream().mapToInt(TramoTemporal::tardanzas).sum();
+        int ingresosTarde = tramos.stream().mapToInt(TramoTemporal::ingresosTarde).sum();
         int faltas = tramos.stream().mapToInt(TramoTemporal::faltas).sum();
         int minutosExtra = tramos.stream().mapToInt(TramoTemporal::minutosExtra).sum();
         int diasValidos = tramos.stream().mapToInt(TramoTemporal::diasValidos).sum();
@@ -282,7 +283,7 @@ public class PlanillaService {
         BigDecimal descuentoFaltas = sum(tramos, TramoTemporal::descuentoFaltas);
         BigDecimal pagoExtras = sum(tramos, TramoTemporal::pagoExtras);
         BigDecimal bonoProductividad = policy.bonoProductividad(matriz, dominante.modalidad(), ventasValidas);
-        BigDecimal bonoPuntualidad = policy.bonoPuntualidad(matriz, dominante.modalidad(), tardanzas, minutosJornada, minutosObjetivo);
+        BigDecimal bonoPuntualidad = policy.bonoPuntualidad(matriz, dominante.modalidad(), ingresosTarde, minutosJornada, minutosObjetivo);
         BigDecimal bonoCapacitacion = policy.bonoCapacitacion(matriz, empleado.primerContratoInicio() != null
                 && YearMonth.from(empleado.primerContratoInicio()).equals(periodo));
         BigDecimal totalDescuento = PlanillaPolicyService.money(descuentoTardanzas.add(descuentoFaltas).add(adelanto));
@@ -361,6 +362,8 @@ public class PlanillaService {
                 .filter(incidencia -> !incidencia.fecha().isBefore(desde) && !incidencia.fecha().isAfter(hasta))
                 .toList();
         int tardanzas = (int) delTramo.stream().filter(SchedulePlanillaClient.IncidenciaDiaDto::tardanza).count();
+        // Ingresos tarde SIN tolerancia: solo alimentan el bono de puntualidad (cualquiera descalifica).
+        int ingresosTarde = (int) delTramo.stream().filter(SchedulePlanillaClient.IncidenciaDiaDto::ingresoTarde).count();
         int faltas = (int) delTramo.stream().filter(SchedulePlanillaClient.IncidenciaDiaDto::falta).count();
         // minutosExtra del schedule es tiempo de gestión, no horas extras remuneradas; queda en 0 hasta que se defina el concepto de pago
         int minutosExtra = 0;
@@ -392,6 +395,7 @@ public class PlanillaService {
                 pagoDiaHabil,
                 sueldoAfecto,
                 tardanzas,
+                ingresosTarde,
                 faltas,
                 PlanillaPolicyService.money(descuentoTardanzas),
                 descuentoFaltas,
@@ -618,6 +622,7 @@ public class PlanillaService {
             BigDecimal pagoDiaHabil,
             BigDecimal sueldoAfecto,
             Integer tardanzas,
+            Integer ingresosTarde,
             Integer faltas,
             BigDecimal descuentoTardanzas,
             BigDecimal descuentoFaltas,

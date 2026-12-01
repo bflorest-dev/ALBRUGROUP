@@ -24,6 +24,7 @@ export interface MarcacionPatchRequest {
 
 export interface CorregirMarcacionesRequest {
   marcaciones: MarcacionPatchRequest[];
+  comentario: string | null;
 }
 
 export interface CrearMarcacionAdministrativaRequest {
@@ -31,4 +32,5 @@ export interface CrearMarcacionAdministrativaRequest {
   salida: string;
   almuerzoInicio: string | null;
   almuerzoFin: string | null;
+  comentario: string | null;
 }

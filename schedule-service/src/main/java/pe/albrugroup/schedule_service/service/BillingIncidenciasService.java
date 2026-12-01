@@ -81,7 +81,7 @@ public class BillingIncidenciasService {
                         .map(jornada -> Boolean.TRUE.equals(jornada.getLaborableBase()))
                         .orElse(false);
                 if (laborable) {
-                    incidencias.add(new BillingIncidenciaDiaResponse(fecha, true, false, 0, 0, 0, 0));
+                    incidencias.add(new BillingIncidenciaDiaResponse(fecha, true, false, false, 0, 0, 0, 0));
                 }
             }
             incidencias.sort(Comparator.comparing(BillingIncidenciaDiaResponse::fecha));
@@ -172,7 +172,11 @@ public class BillingIncidenciasService {
         boolean falta = asistencia.getMinutosObjetivoDia() != null
                 && asistencia.getMinutosObjetivoDia() > 0
                 && asistencia.getFechaHoraIngreso() == null;
-        int minutosTarde = calcularMinutosTarde(asistencia, tolerancia);
+        // Minutos crudos de retraso (sin tolerancia). La tardanza DESCONTABLE aplica la tolerancia;
+        // el ingreso tarde del bono es el hecho crudo (cualquier minuto > 0).
+        int minutosTardeBruto = calcularMinutosTardeBruto(asistencia);
+        int minutosTarde = minutosTardeBruto > tolerancia ? minutosTardeBruto : 0;
+        boolean ingresoTarde = minutosTardeBruto > 0;
         // Presencia bruta por marcaciones (ingreso->salida, incluye almuerzo). El bono de puntualidad
         // la compara contra el objetivo: el almuerzo es tiempo valido, no descuenta.
         int minutosJornada = PresenciaMarcacion.bruta(asistencia, tramosArchivados);
@@ -180,6 +184,7 @@ public class BillingIncidenciasService {
                 asistencia.getFecha(),
                 falta,
                 minutosTarde > 0,
+                ingresoTarde,
                 minutosTarde,
                 nvl(asistencia.getMinutosExtra()),
                 nvl(asistencia.getMinutosTrabajados()),
@@ -187,7 +192,7 @@ public class BillingIncidenciasService {
         );
     }
 
-    private int calcularMinutosTarde(Asistencia asistencia, int tolerancia) {
+    private int calcularMinutosTardeBruto(Asistencia asistencia) {
         if (asistencia.getEntradaProgramada() == null || asistencia.getFechaHoraIngreso() == null) {
             return 0;
         }
@@ -196,7 +201,7 @@ public class BillingIncidenciasService {
                 fecha.atTime(asistencia.getEntradaProgramada()),
                 asistencia.getFechaHoraIngreso()
         ).toMinutes();
-        return minutos > tolerancia ? (int) minutos : 0;
+        return (int) Math.max(minutos, 0);
     }
 
     private int nvl(Integer value) {

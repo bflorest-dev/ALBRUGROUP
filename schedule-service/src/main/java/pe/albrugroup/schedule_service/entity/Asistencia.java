@@ -38,6 +38,9 @@ public class Asistencia {
     private LocalTime finAlmuerzoProgramado;
     private LocalDateTime fechaHoraIngreso;
     private LocalDateTime fechaHoraSalida;
+    /** Comentario administrativo vigente de la marcacion del dia; el ultimo texto no vacio reemplaza al anterior. */
+    @Column(name = "comentario_marcacion", length = 500)
+    private String comentarioMarcacion;
     /** true = la salida del segmento actual fue un cierre forzado (expiracion/reconciliacion), no marca real. */
     @Column(name = "salida_forzada")
     private Boolean salidaForzada;

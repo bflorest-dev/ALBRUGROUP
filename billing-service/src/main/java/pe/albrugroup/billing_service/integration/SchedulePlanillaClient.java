@@ -45,6 +45,8 @@ public class SchedulePlanillaClient {
             LocalDate fecha,
             boolean falta,
             boolean tardanza,
+            // Ingreso tarde SIN tolerancia (minutos > 0): solo lo usa el bono de puntualidad.
+            boolean ingresoTarde,
             Integer minutosTarde,
             Integer minutosExtra,
             Integer minutosTrabajados,
