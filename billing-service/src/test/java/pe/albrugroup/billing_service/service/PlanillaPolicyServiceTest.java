@@ -17,9 +17,12 @@ class PlanillaPolicyServiceTest {
     private final MatrizCalculoPlanilla matriz = matrizInicial();
 
     @Test
-    void calculaDiasHabilesSinDomingosReales() {
-        assertThat(policy.diasHabiles(YearMonth.of(2026, 9))).isEqualTo(26);
-        assertThat(policy.diasHabiles(YearMonth.of(2026, 8))).isEqualTo(26);
+    void calculaDiasRealesDelMes() {
+        // Prorrateo por dias reales del mes evaluado (28/29/30/31), sin excluir domingos.
+        assertThat(policy.diasHabiles(YearMonth.of(2026, 9))).isEqualTo(30);  // septiembre
+        assertThat(policy.diasHabiles(YearMonth.of(2026, 8))).isEqualTo(31);  // agosto
+        assertThat(policy.diasHabiles(YearMonth.of(2026, 2))).isEqualTo(28);  // febrero no bisiesto
+        assertThat(policy.diasHabiles(YearMonth.of(2026, 11))).isEqualTo(30); // noviembre (caso Hoyming)
     }
 
     @Test

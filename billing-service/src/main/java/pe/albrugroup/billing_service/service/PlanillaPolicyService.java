@@ -16,16 +16,20 @@ import java.time.YearMonth;
 @Service
 public class PlanillaPolicyService {
 
+    /**
+     * Divisor del prorrateo de sueldo: la cantidad REAL de dias del mes evaluado (28/29/30/31).
+     * Cada dia del mes (descansos y domingos incluidos) es pagado, asi que un mes completo siempre
+     * vale el sueldo integro. NO se asume que el descanso sea domingo: el descanso principal/secundario
+     * es asunto de schedule (horas objetivo/programadas), no del prorrateo de planilla.
+     */
     public int diasHabiles(YearMonth periodo) {
-        int count = 0;
-        for (int day = 1; day <= periodo.lengthOfMonth(); day++) {
-            if (periodo.atDay(day).getDayOfWeek() != DayOfWeek.SUNDAY) {
-                count++;
-            }
-        }
-        return count;
+        return periodo.lengthOfMonth();
     }
 
+    /**
+     * Dias NO-domingo en el rango. Ya no se usa para el prorrateo del sueldo (eso va por dias reales
+     * del mes); queda solo como insumo del objetivo del bono de puntualidad.
+     */
     public int diasHabilesEntre(LocalDate desde, LocalDate hasta) {
         int count = 0;
         LocalDate cursor = desde;

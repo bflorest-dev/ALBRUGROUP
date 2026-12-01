@@ -353,7 +353,10 @@ public class PlanillaService {
         ModalidadTrabajo modalidad = parseModalidad(contrato.modalidad());
         int diasHabiles = policy.diasHabiles(periodo);
         BigDecimal pagoDiaHabil = policy.pagoDiaHabil(contrato.sueldoBasico(), diasHabiles);
-        int diasValidos = policy.diasHabilesEntre(desde, hasta);
+        // Prorrateo por dias REALES del tramo (incluye descansos/domingos, que son pagados).
+        int diasValidos = (int) (hasta.toEpochDay() - desde.toEpochDay()) + 1;
+        // Dias no-domingo del tramo: SOLO para el objetivo del bono de puntualidad (no para el sueldo).
+        int diasHabilesTramoBono = policy.diasHabilesEntre(desde, hasta);
         List<SchedulePlanillaClient.IncidenciaDiaDto> delTramo = incidencias.stream()
                 .filter(incidencia -> !incidencia.fecha().isBefore(desde) && !incidencia.fecha().isAfter(hasta))
                 .toList();
@@ -365,7 +368,8 @@ public class PlanillaService {
         long diasLibresEnTramo = diasLibres.stream()
                 .filter(d -> !d.isBefore(desde) && !d.isAfter(hasta) && d.getDayOfWeek() != java.time.DayOfWeek.SUNDAY)
                 .count();
-        int diasEfectivos = (int) Math.max(diasValidos - diasLibresEnTramo, 0);
+        // Objetivo del bono: usa dias no-domingo (no el prorrateo por dias reales), sin cambios.
+        int diasEfectivos = (int) Math.max(diasHabilesTramoBono - diasLibresEnTramo, 0);
         int minutosObjetivo = horasDia * diasEfectivos * 60;
         int minutosJornada = delTramo.stream().mapToInt(i -> nvl(i.minutosJornada())).sum();
         BigDecimal descuentoTardanzas = delTramo.stream()
