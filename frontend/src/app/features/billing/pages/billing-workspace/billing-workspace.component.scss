@@ -329,6 +329,52 @@
   white-space: nowrap;
 }
 
+.billing-sort-button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 0.35rem;
+  justify-content: center;
+  letter-spacing: inherit;
+  min-block-size: 2rem;
+  min-inline-size: 100%;
+  padding: 0.3rem 0.25rem;
+  text-align: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+}
+
+.billing-sort-button:hover {
+  color: var(--billing-signal);
+}
+
+.billing-sort-button:focus-visible {
+  outline: 2px solid var(--billing-contract);
+  outline-offset: -2px;
+}
+
+.billing-sort-icon {
+  opacity: 0.7;
+  transition: color 120ms ease, opacity 120ms ease, transform 120ms ease;
+}
+
+.billing-table ::ng-deep .p-datatable-thead > tr > th[aria-sort] .billing-sort-icon {
+  color: var(--billing-signal);
+  opacity: 1;
+}
+
+.billing-table ::ng-deep .p-datatable-thead > tr > th[aria-sort='descending'] .billing-sort-icon {
+  transform: rotate(180deg);
+}
+
+.billing-table ::ng-deep .p-datatable-thead > tr > th.billing-sticky-column .billing-sort-button {
+  justify-content: flex-start;
+}
+
 .billing-table ::ng-deep .p-datatable-thead {
   z-index: 5;
 }
@@ -460,6 +506,18 @@
   color: var(--billing-muted) !important;
   padding: 2.5rem !important;
   text-align: center !important;
+}
+
+.billing-visually-hidden {
+  border: 0;
+  clip-path: inset(50%);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 .billing-drawer-header {

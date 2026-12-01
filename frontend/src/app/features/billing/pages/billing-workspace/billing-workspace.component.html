@@ -108,9 +108,11 @@
       </div>
     }
 
+    <span class="billing-visually-hidden" role="status" aria-live="polite">{{ sortAnnouncement() }}</span>
+
     <div class="billing-table-scroll">
       <p-table
-        [value]="facade.filteredRows()"
+        [value]="sortedRows()"
         [loading]="facade.isLoading() || facade.isCalculating()"
         [scrollable]="true"
         scrollHeight="flex"
@@ -120,8 +122,32 @@
       >
         <ng-template #header>
           <tr class="billing-table__group-row">
-            <th rowspan="2" class="billing-sticky-column">Nombres</th>
-            <th rowspan="2">Apellidos</th>
+            <th
+              rowspan="2"
+              class="billing-sticky-column"
+              [attr.aria-sort]="sortColumn() === 'nombres' ? sortDirection() : null"
+            >
+              <button
+                type="button"
+                class="billing-sort-button"
+                aria-description="Ordenable; alterna entre ascendente y descendente."
+                (click)="toggleSort('nombres')"
+              >
+                <span>Nombres</span>
+                <i class="pi pi-sort-alt billing-sort-icon" aria-hidden="true"></i>
+              </button>
+            </th>
+            <th rowspan="2" [attr.aria-sort]="sortColumn() === 'apellidos' ? sortDirection() : null">
+              <button
+                type="button"
+                class="billing-sort-button"
+                aria-description="Ordenable; alterna entre ascendente y descendente."
+                (click)="toggleSort('apellidos')"
+              >
+                <span>Apellidos</span>
+                <i class="pi pi-sort-alt billing-sort-icon" aria-hidden="true"></i>
+              </button>
+            </th>
             <th colspan="2" class="billing-band billing-band--identity">Documento</th>
             <th colspan="8" class="billing-band billing-band--contract">Contrato</th>
             <th colspan="3" class="billing-band billing-band--attendance">Asistencia</th>
@@ -133,7 +159,20 @@
           <tr>
             <th class="billing-band--identity">Tipo</th>
             <th class="billing-band--identity">Numero</th>
-            <th class="billing-band--contract">Modalidad</th>
+            <th
+              class="billing-band--contract"
+              [attr.aria-sort]="sortColumn() === 'modalidad' ? sortDirection() : null"
+            >
+              <button
+                type="button"
+                class="billing-sort-button"
+                aria-description="Ordenable por horas; alterna entre menos horas y más horas."
+                (click)="toggleSort('modalidad')"
+              >
+                <span>Modalidad</span>
+                <i class="pi pi-sort-alt billing-sort-icon" aria-hidden="true"></i>
+              </button>
+            </th>
             <th class="billing-band--contract">Sueldo basico</th>
             <th class="billing-band--contract">Dias mes</th>
             <th class="billing-band--contract">Dias habiles</th>
