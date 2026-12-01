@@ -371,10 +371,6 @@
   transform: rotate(180deg);
 }
 
-.billing-table ::ng-deep .p-datatable-thead > tr > th.billing-sticky-column .billing-sort-button {
-  justify-content: flex-start;
-}
-
 .billing-table ::ng-deep .p-datatable-thead {
   z-index: 5;
 }
@@ -405,7 +401,7 @@
   background: var(--billing-panel-soft);
   box-shadow: 2px 0 6px -2px var(--billing-line-strong);
   top: 0;
-  text-align: left;
+  text-align: center;
   z-index: 4;
 }
 

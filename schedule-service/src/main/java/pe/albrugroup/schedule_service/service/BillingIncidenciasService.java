@@ -33,6 +33,7 @@ public class BillingIncidenciasService {
     private final DiaNoLaborableRepository diaNoLaborableRepository;
     private final ExcepcionHorarioRepository excepcionHorarioRepository;
     private final HorarioRepository horarioRepository;
+    private final JornadaEfectivaResolver jornadaResolver;
 
     @Transactional(readOnly = true)
     public List<BillingEmpleadoIncidenciasResponse> obtenerIncidencias(Integer anio, Integer mes, List<Long> empleados) {
@@ -56,8 +57,35 @@ public class BillingIncidenciasService {
                         Asistencia::getIdEmpleado,
                         Collectors.mapping(
                                 a -> toIncidencia(a, tolerancia, tramosPorAsistencia.getOrDefault(a.getId(), List.of())),
-                                Collectors.toList())
+                                Collectors.toCollection(ArrayList::new))
                 ));
+
+        // Faltas de dias laborables efectivos SIN fila de asistencia. El resumen mensual ya las cuenta
+        // (dia laborable + sin registro -> falta), pero el map de arriba solo recorre filas existentes:
+        // sin esto, una ausencia que nunca se marco no llega a billing y la planilla subcuenta faltas
+        // (sobrepago). Se usa la MISMA definicion de laborable que el resumen (JornadaEfectivaResolver):
+        // excluye descansos, feriados, permisos, vacaciones, descanso medico y dias libres puntuales.
+        Map<Long, Set<LocalDate>> fechasConFila = asistencias.stream()
+                .collect(Collectors.groupingBy(
+                        Asistencia::getIdEmpleado,
+                        Collectors.mapping(Asistencia::getFecha, Collectors.toSet())));
+        for (Long idEmpleado : empleados) {
+            Set<LocalDate> conFila = fechasConFila.getOrDefault(idEmpleado, Set.of());
+            List<BillingIncidenciaDiaResponse> incidencias =
+                    porEmpleado.computeIfAbsent(idEmpleado, k -> new ArrayList<>());
+            for (LocalDate fecha = desde; !fecha.isAfter(hasta); fecha = fecha.plusDays(1)) {
+                if (conFila.contains(fecha)) {
+                    continue;
+                }
+                boolean laborable = jornadaResolver.resolverSiExiste(idEmpleado, fecha)
+                        .map(jornada -> Boolean.TRUE.equals(jornada.getLaborableBase()))
+                        .orElse(false);
+                if (laborable) {
+                    incidencias.add(new BillingIncidenciaDiaResponse(fecha, true, false, 0, 0, 0, 0));
+                }
+            }
+            incidencias.sort(Comparator.comparing(BillingIncidenciaDiaResponse::fecha));
+        }
 
         Map<Long, List<LocalDate>> diasLibresPorEmpleado = calcularDiasLibres(empleados, asistencias, desde, hasta);
 
