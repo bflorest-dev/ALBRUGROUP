@@ -323,8 +323,8 @@
             }
             @if (facade.periodoFilter() === 'PERSONALIZADO') {
               <div class="period-filter__custom" role="group" aria-label="Rango personalizado">
-                <label>Desde<input #fechaDesde type="date" [value]="facade.customFechaDesde()" (input)="facade.setCustomFechaDesde($any($event.target).value)" (change)="facade.setCustomFechaDesde($any($event.target).value)" /></label>
-                <label>Hasta<input #fechaHasta type="date" [value]="facade.customFechaHasta()" (input)="facade.setCustomFechaHasta($any($event.target).value)" (change)="facade.setCustomFechaHasta($any($event.target).value)" /></label>
+                <label for="operational-period-from">Desde<input #fechaDesde id="operational-period-from" name="fechaDesde" type="date" [value]="facade.customFechaDesde()" (input)="facade.setCustomFechaDesde($any($event.target).value)" (change)="facade.setCustomFechaDesde($any($event.target).value)" /></label>
+                <label for="operational-period-to">Hasta<input #fechaHasta id="operational-period-to" name="fechaHasta" type="date" [value]="facade.customFechaHasta()" (input)="facade.setCustomFechaHasta($any($event.target).value)" (change)="facade.setCustomFechaHasta($any($event.target).value)" /></label>
                 <button type="button" class="button button--primary button--small" (click)="applyCustomPeriodo(periodoMenu, fechaDesde.value, fechaHasta.value)">Aplicar periodo</button>
               </div>
             }
