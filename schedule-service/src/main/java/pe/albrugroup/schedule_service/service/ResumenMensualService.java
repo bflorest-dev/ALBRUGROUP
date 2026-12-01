@@ -275,8 +275,8 @@ public class ResumenMensualService {
         if (asistencia.getFechaHoraIngreso() == null || asistencia.getEntradaProgramada() == null) {
             return false;
         }
-        return asistencia.getFechaHoraIngreso().toLocalTime()
-                .isAfter(asistencia.getEntradaProgramada().plusMinutes(tolerancia));
+        return !asistencia.getFechaHoraIngreso().toLocalTime()
+                .isBefore(asistencia.getEntradaProgramada().plusMinutes(tolerancia));
     }
 
     private int safe(Integer valor) {

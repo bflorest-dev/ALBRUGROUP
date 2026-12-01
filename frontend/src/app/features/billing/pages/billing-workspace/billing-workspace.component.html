@@ -534,72 +534,57 @@
         </div>
       </div>
 
-      <div class="boleta__card boleta__card--primary">
-        <div class="boleta__card-label">Sueldo del mes</div>
-        <div class="boleta__card-amount">{{ facade.money(resumen.sueldoAfecto) }}</div>
-        <div class="boleta__card-note">Sueldo base {{ facade.money(resumen.sueldoBasico) }}</div>
-      </div>
+      <div class="boleta__summary">
+        <div class="boleta__card boleta__card--primary">
+          <div class="boleta__card-label">Sueldo del mes</div>
+          <div class="boleta__card-amount">{{ facade.money(resumen.sueldoAfecto) }}</div>
+          <div class="boleta__card-note">Sueldo base {{ facade.money(resumen.sueldoBasico) }}</div>
+        </div>
 
-      <div class="boleta__section-title">Bonificaciones</div>
-      <div class="boleta__items">
-        @if (resumen.bonoProductividad > 0) {
-          <div class="boleta__item boleta__item--bonus">
-            <span>Bono por ventas</span>
-            <span>+ {{ facade.money(resumen.bonoProductividad) }}</span>
-          </div>
-        }
-        @if (resumen.bonoPuntualidad > 0) {
-          <div class="boleta__item boleta__item--bonus">
-            <span>Bono por puntualidad</span>
-            <span>+ {{ facade.money(resumen.bonoPuntualidad) }}</span>
-          </div>
-        }
-        @if (resumen.bonoCapacitacion > 0) {
-          <div class="boleta__item boleta__item--bonus">
-            <span>Bono por capacitación</span>
-            <span>+ {{ facade.money(resumen.bonoCapacitacion) }}</span>
-          </div>
-        }
-        @if (resumen.pagoExtras > 0) {
-          <div class="boleta__item boleta__item--bonus">
-            <span>Pago por horas extras ({{ facade.hoursFromMinutes(resumen.minutosExtras) }})</span>
-            <span>+ {{ facade.money(resumen.pagoExtras) }}</span>
-          </div>
-        }
-        @if (resumen.bonoAdicional > 0) {
-          <div class="boleta__item boleta__item--bonus">
-            <span>Bono adicional</span>
-            <span>+ {{ facade.money(resumen.bonoAdicional) }}</span>
-          </div>
-        }
-        @if (resumen.totalBonificaciones === 0) {
-          <div class="boleta__item boleta__item--empty">Sin bonos este mes</div>
-        }
-      </div>
+        <div class="boleta__movements">
+          <section class="boleta__mv boleta__mv--in">
+            <header class="boleta__mv-head">
+              <span class="boleta__mv-title">Bonificaciones</span>
+              <span class="boleta__mv-sum">+ {{ facade.money(resumen.totalBonificaciones) }}</span>
+            </header>
+            @for (bonif of facade.bonificacionesResumen(); track bonif.descripcion) {
+              <div class="boleta__mv-row">
+                <span class="boleta__mv-name">{{ bonif.descripcion }}</span>
+                <span class="boleta__mv-amt">+ {{ facade.money(bonif.monto) }}</span>
+              </div>
+            } @empty {
+              <div class="boleta__mv-empty">Sin bonos este mes</div>
+            }
+          </section>
 
-      <div class="boleta__section-title">Descuentos</div>
-      <div class="boleta__items">
-        @if (resumen.descuentoTardanzas > 0) {
-          <div class="boleta__item boleta__item--discount">
-            <span>Tardanzas ({{ resumen.tardanzas }})</span>
-            <span>− {{ facade.money(resumen.descuentoTardanzas) }}</span>
-          </div>
-        }
-        @if (resumen.descuentoFaltas > 0) {
-          <div class="boleta__item boleta__item--discount">
-            <span>Faltas ({{ resumen.faltasInjustificadas }})</span>
-            <span>− {{ facade.money(resumen.descuentoFaltas) }}</span>
-          </div>
-        }
-        @if (resumen.adelantoSueldo > 0) {
-          <div class="boleta__item boleta__item--discount">
-            <span>Adelanto de sueldo</span>
-            <span>− {{ facade.money(resumen.adelantoSueldo) }}</span>
-          </div>
-        }
-        @if (resumen.totalDescuento === 0) {
-          <div class="boleta__item boleta__item--empty">Sin descuentos este mes</div>
-        }
+          <section class="boleta__mv boleta__mv--out">
+            <header class="boleta__mv-head">
+              <span class="boleta__mv-title">Descuentos</span>
+              <span class="boleta__mv-sum">− {{ facade.money(resumen.totalDescuento) }}</span>
+            </header>
+            @if (resumen.descuentoTardanzas > 0) {
+              <div class="boleta__mv-row">
+                <span class="boleta__mv-name">Tardanzas ({{ resumen.tardanzas }})</span>
+                <span class="boleta__mv-amt">− {{ facade.money(resumen.descuentoTardanzas) }}</span>
+              </div>
+            }
+            @if (resumen.descuentoFaltas > 0) {
+              <div class="boleta__mv-row">
+                <span class="boleta__mv-name">Faltas ({{ resumen.faltasInjustificadas }})</span>
+                <span class="boleta__mv-amt">− {{ facade.money(resumen.descuentoFaltas) }}</span>
+              </div>
+            }
+            @if (resumen.adelantoSueldo > 0) {
+              <div class="boleta__mv-row">
+                <span class="boleta__mv-name">Adelanto de sueldo</span>
+                <span class="boleta__mv-amt">− {{ facade.money(resumen.adelantoSueldo) }}</span>
+              </div>
+            }
+            @if (resumen.totalDescuento === 0) {
+              <div class="boleta__mv-empty">Sin descuentos este mes</div>
+            }
+          </section>
+        </div>
       </div>
 
       <div class="boleta__total">

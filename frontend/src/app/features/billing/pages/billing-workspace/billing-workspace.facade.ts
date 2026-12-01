@@ -59,6 +59,15 @@ export class BillingWorkspaceFacade {
     const ids = new Set(this.rows().map(r => r.idEmpleado));
     return this.pagos().filter(p => ids.has(p.idEmpleado)).reduce((acc, p) => acc + Number(p.montoReal ?? 0), 0);
   });
+  // Bonificaciones del empleado del resumen, tomadas de los detalles de la planilla (todas: productividad,
+  // puntualidad, movilidad, liderazgo, capacitacion, adicional, horas extra), no de columnas fijas.
+  readonly bonificacionesResumen = computed(() => {
+    const row = this.resumenEmployee();
+    if (!row?.detalles) return [];
+    return row.detalles
+      .filter(d => d.tipoMovimiento === 'INGRESO' && d.concepto !== 'SUELDO_AFECTO' && Number(d.monto) > 0)
+      .map(d => ({ descripcion: d.descripcion, monto: Number(d.monto) }));
+  });
   // LIDERAZGO y ADICIONAL son manuales (monto por periodo), no asignacion permanente: no se togglean aqui.
   readonly bonosAsignables = computed(() =>
     this.bonoAsignaciones().filter(b => b.tipoBono !== 'LIDERAZGO' && b.tipoBono !== 'ADICIONAL'));

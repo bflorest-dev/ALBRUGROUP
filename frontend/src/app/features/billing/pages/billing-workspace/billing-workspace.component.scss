@@ -1078,3 +1078,112 @@
   color: #94a3b8;
   font-weight: 600;
 }
+
+/* Resumen de pago: bloque superior en dos columnas (sueldo | movimientos). */
+.boleta__summary {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  gap: 0.85rem;
+  align-items: start;
+}
+
+.boleta__summary .boleta__card--primary {
+  height: 100%;
+}
+
+.boleta__movements {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.boleta__mv {
+  border: 1px solid var(--billing-line);
+  border-radius: 10px;
+  padding: 0.7rem 0.85rem 0.55rem;
+}
+
+.boleta__mv--in {
+  background: color-mix(in srgb, var(--billing-bonus) 7%, #ffffff);
+  border-color: color-mix(in srgb, var(--billing-bonus) 26%, var(--billing-line));
+}
+
+.boleta__mv--out {
+  background: color-mix(in srgb, var(--billing-discount) 7%, #ffffff);
+  border-color: color-mix(in srgb, var(--billing-discount) 26%, var(--billing-line));
+}
+
+.boleta__mv-head {
+  align-items: baseline;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  margin-bottom: 0.35rem;
+  padding-bottom: 0.4rem;
+}
+
+.boleta__mv--in .boleta__mv-head {
+  color: var(--billing-bonus);
+}
+
+.boleta__mv--out .boleta__mv-head {
+  color: var(--billing-discount);
+}
+
+.boleta__mv-title {
+  font: 700 0.66rem/1.2 'Archivo', 'Segoe UI', sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.boleta__mv-sum {
+  font: 800 0.95rem/1 'Spline Sans Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.boleta__mv-row {
+  align-items: center;
+  display: flex;
+  gap: 0.6rem;
+  justify-content: space-between;
+  padding: 0.32rem 0;
+}
+
+.boleta__mv-row + .boleta__mv-row {
+  border-top: 1px solid color-mix(in srgb, var(--billing-line) 65%, transparent);
+}
+
+.boleta__mv-name {
+  color: var(--billing-ink);
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+.boleta__mv-amt {
+  font: 700 0.84rem/1 'Spline Sans Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.boleta__mv--in .boleta__mv-amt {
+  color: var(--billing-bonus);
+}
+
+.boleta__mv--out .boleta__mv-amt {
+  color: var(--billing-discount);
+}
+
+.boleta__mv-empty {
+  color: var(--billing-muted);
+  font-size: 0.78rem;
+  font-style: italic;
+  padding: 0.2rem 0;
+}
+
+@media (max-width: 620px) {
+  .boleta__summary {
+    grid-template-columns: 1fr;
+  }
+}

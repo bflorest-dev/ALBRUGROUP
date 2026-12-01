@@ -93,18 +93,24 @@ class AsistenciaServiceTest {
     private AsistenciaService service;
 
     @Test
-    void aplicaToleranciaDeCincoMinutosSoloParaEtiquetaDeTardanzaEnReporte() {
+    void marcaTardanzaDesdeCincoMinutosEnElReporte() {
         LocalDate fechaDentroTolerancia = LocalDate.of(2026, 6, 11);
-        LocalDate fechaFueraTolerancia = LocalDate.of(2026, 6, 12);
+        LocalDate fechaEnElLimite = LocalDate.of(2026, 6, 12);
+        LocalDate fechaFueraTolerancia = LocalDate.of(2026, 6, 13);
         Asistencia dentroTolerancia = asistenciaReporte(
                 1L,
                 fechaDentroTolerancia,
-                LocalDateTime.of(2026, 6, 11, 13, 5, 58)
+                LocalDateTime.of(2026, 6, 11, 13, 4, 58)
+        );
+        Asistencia enElLimite = asistenciaReporte(
+                2L,
+                fechaEnElLimite,
+                LocalDateTime.of(2026, 6, 12, 13, 5, 0)
         );
         Asistencia fueraTolerancia = asistenciaReporte(
-                2L,
+                3L,
                 fechaFueraTolerancia,
-                LocalDateTime.of(2026, 6, 12, 13, 6, 0)
+                LocalDateTime.of(2026, 6, 13, 13, 6, 0)
         );
         fueraTolerancia.setSalidaForzada(true);
         ConsultaCumplimientoRequest request = ConsultaCumplimientoRequest.builder()
@@ -117,19 +123,20 @@ class AsistenciaServiceTest {
                 List.of(32L),
                 fechaDentroTolerancia,
                 fechaFueraTolerancia
-        )).thenReturn(List.of(dentroTolerancia, fueraTolerancia));
-        when(asistenciaTramoRepository.findByAsistenciaIdInOrderByAsistenciaIdAscIdAsc(List.of(1L, 2L)))
+        )).thenReturn(List.of(dentroTolerancia, enElLimite, fueraTolerancia));
+        when(asistenciaTramoRepository.findByAsistenciaIdInOrderByAsistenciaIdAscIdAsc(List.of(1L, 2L, 3L)))
                 .thenReturn(List.of());
 
         CumplimientoResumenResponse resumen = service.getCumplimientoResumen(request);
         CumplimientoDetalleResponse detalle = service.getCumplimientoDetalle(request);
 
-        assertThat(resumen.getEmpleados().getFirst().getCantidadTardanzas()).isEqualTo(1);
+        assertThat(resumen.getEmpleados().getFirst().getCantidadTardanzas()).isEqualTo(2);
         assertThat(detalle.getEmpleados().getFirst().getDias().get(0).getTardanza()).isFalse();
         assertThat(detalle.getEmpleados().getFirst().getDias().get(1).getTardanza()).isTrue();
+        assertThat(detalle.getEmpleados().getFirst().getDias().get(2).getTardanza()).isTrue();
         assertThat(detalle.getEmpleados().getFirst().getDias().get(0).getMinutosBalance()).isEqualTo(-6);
         assertThat(detalle.getEmpleados().getFirst().getDias().get(0).getSalidaForzada()).isFalse();
-        assertThat(detalle.getEmpleados().getFirst().getDias().get(1).getSalidaForzada()).isTrue();
+        assertThat(detalle.getEmpleados().getFirst().getDias().get(2).getSalidaForzada()).isTrue();
     }
 
     @Test

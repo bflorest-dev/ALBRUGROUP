@@ -1198,8 +1198,8 @@ public class AsistenciaService implements IAsistencia {
     private boolean esTardanza(LocalDateTime fechaHoraIngreso, LocalTime horaEntradaEstablecida) {
         return fechaHoraIngreso != null
                 && horaEntradaEstablecida != null
-                && fechaHoraIngreso.toLocalTime().truncatedTo(ChronoUnit.MINUTES)
-                .isAfter(horaEntradaEstablecida.plusMinutes(MINUTOS_TOLERANCIA_TARDANZA_REPORTE));
+                && !fechaHoraIngreso.toLocalTime().truncatedTo(ChronoUnit.MINUTES)
+                .isBefore(horaEntradaEstablecida.plusMinutes(MINUTOS_TOLERANCIA_TARDANZA_REPORTE));
     }
 
     private DetalleAsistenciaResponse toDetalleOperativoResponse(Asistencia asistencia) {

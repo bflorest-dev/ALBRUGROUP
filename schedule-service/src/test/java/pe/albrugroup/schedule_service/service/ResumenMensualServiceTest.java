@@ -257,6 +257,23 @@ class ResumenMensualServiceTest {
         assertThat(r.getBalanceFinal()).isZero();       // el extra no toca el balance
     }
 
+    @Test
+    void diaConCincoMinutosDeRetrasoEsTardanza() {
+        when(resumenRepository.findByIdEmpleadoAndAnioAndMes(EMP, ANIO, JULIO)).thenReturn(Optional.empty());
+        LocalDate fecha = LocalDate.of(ANIO, JULIO, 8);
+        Asistencia asistencia = asistencia(fecha, LocalTime.of(8, 5), 480, 0, 0);
+        when(asistenciaRepository.findByIdEmpleadoAndFechaBetweenOrderByFechaAsc(eq(EMP), any(), any()))
+                .thenReturn(List.of(asistencia));
+        when(ajusteRepository.findByIdEmpleadoAndFechaOperativaBetweenAndEstado(eq(EMP), any(), any(), eq(EstadoAjusteJornada.ACTIVO)))
+                .thenReturn(List.of());
+
+        ResumenMensualResponse r = service.obtener(EMP, ANIO, JULIO);
+
+        assertThat(r.getDiasPresente()).isZero();
+        assertThat(r.getDiasTardanza()).isEqualTo(1);
+        assertThat(r.getCantidadTardanzas()).isEqualTo(1);
+    }
+
     // ===================== helpers =====================
 
     /** Escenario de julio: 5 dias con marca (presente/tardanza/compensada/justificada/extra), resto falta. */
