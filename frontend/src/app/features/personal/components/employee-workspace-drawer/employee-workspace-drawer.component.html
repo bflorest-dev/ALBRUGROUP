@@ -300,10 +300,21 @@
         <section class="drawer-subview day-adjustment-view">
           <div class="subview-heading">
             <button class="back-button" type="button" [disabled]="isSavingAdjustment()" (click)="closeDayAdjustment()"><i class="ti ti-arrow-left"></i>Volver</button>
-            <div>
-              <h3>{{ adjustmentTitle() }}</h3>
-              <p>Gestiona una excepción del día sin salir del expediente del empleado.</p>
-            </div>
+            @if (adjustmentView === 'ajuste-dia-libre') {
+              <div class="exception-subview-title">
+                <span class="exception-subview-title__icon" aria-hidden="true"><i class="ti ti-calendar-off"></i></span>
+                <h3>{{ adjustmentTitle() }}</h3>
+                <span class="exception-subview-title__help">
+                  <button type="button" aria-label="Más información sobre declarar una excepción" aria-describedby="exception-subview-help"><i class="ti ti-alert-circle" aria-hidden="true"></i></button>
+                  <span id="exception-subview-help" role="tooltip">Registra una excepción que modifica la jornada esperada del empleado.</span>
+                </span>
+              </div>
+            } @else {
+              <div>
+                <h3>{{ adjustmentTitle() }}</h3>
+                <p>Gestiona una excepción del día sin salir del expediente del empleado.</p>
+              </div>
+            }
           </div>
 
           @if (adjustmentView !== 'ajuste-dia-libre') {
@@ -376,10 +387,6 @@
             </div>
           } @else if (adjustmentView === 'ajuste-dia-libre') {
             <div class="adjustment-form">
-              <div class="adjustment-form__intro">
-                <span class="adjustment-form__icon adjustment-form__icon--danger"><i class="ti ti-calendar-off"></i></span>
-                <div><strong>Excepción de asistencia</strong><p>Registra una excepción que modifica la jornada esperada del empleado.</p></div>
-              </div>
               <label class="form-field exception-type-field">
                 <span>Tipo de excepción</span>
                 <select
@@ -404,7 +411,7 @@
                 </section>
               }
               <div class="form-grid exception-fields">
-                <label class="form-field"><span>{{ dayOffEsRango() ? 'Desde' : 'Fecha' }}</span><input type="date" [value]="adjustmentDayOffDate()" [disabled]="isSavingAdjustment()" (change)="adjustmentDayOffDate.set($any($event.target).value)" /></label>
+                <label class="form-field"><span>{{ dayOffEsRango() ? 'Desde' : 'Fecha' }}</span><input type="date" [value]="adjustmentDayOffDate()" [disabled]="isSavingAdjustment()" (change)="onDayOffStartDateChange($any($event.target).value)" /></label>
                 @if (dayOffEsRango()) {
                   <label class="form-field"><span>Hasta</span><input type="date" [value]="adjustmentDayOffHasta()" [min]="adjustmentDayOffDate()" [disabled]="isSavingAdjustment()" (change)="adjustmentDayOffHasta.set($any($event.target).value)" /></label>
                 }

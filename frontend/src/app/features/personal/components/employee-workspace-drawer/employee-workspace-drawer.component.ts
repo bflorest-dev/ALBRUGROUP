@@ -277,7 +277,17 @@ export class EmployeeWorkspaceDrawerComponent {
   protected onDayOffTypeChange(value: string): void {
     const option = DAY_OFF_TYPE_OPTIONS.find((item) => item.value === value);
     this.adjustmentDayOffType.set(option?.value ?? '');
-    if (!option?.allowsRange) this.adjustmentDayOffHasta.set('');
+    this.adjustmentDayOffHasta.set(option?.allowsRange ? this.adjustmentDayOffDate() : '');
+  }
+
+  protected onDayOffStartDateChange(value: string): void {
+    if (!value) return;
+    const previousDate = this.adjustmentDayOffDate();
+    const currentEndDate = this.adjustmentDayOffHasta();
+    this.adjustmentDayOffDate.set(value);
+    if (this.dayOffEsRango() && (!currentEndDate || currentEndDate === previousDate || currentEndDate < value)) {
+      this.adjustmentDayOffHasta.set(value);
+    }
   }
 
   /** Un feriado siempre es para todos; los demás tipos quedan limitados al empleado actual. */
@@ -1164,7 +1174,7 @@ export class EmployeeWorkspaceDrawerComponent {
       case 'ajuste-jornada-extra': return 'Habilitar jornada en día libre';
       case 'ajuste-compensar-falta': return 'Compensar falta con día libre';
       case 'ajuste-almuerzo': return 'Modificar almuerzo del día';
-      case 'ajuste-dia-libre': return 'Declarar excepción';
+      case 'ajuste-dia-libre': return 'Declarar Excepción de Asistencia';
       default: return 'Ajuste del día';
     }
   }
