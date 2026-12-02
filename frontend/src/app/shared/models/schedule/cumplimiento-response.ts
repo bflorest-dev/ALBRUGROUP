@@ -25,6 +25,8 @@ export interface CumplimientoDetalleDiaResponse {
   /** Tipo del día no laborable (FERIADO/VACACIONES/DESCANSO_MEDICO/PERMISO) cuando el día es libre por
    *  declaración; null si es laborable o si el día libre viene del horario base (descanso) o excepción genérica. */
   tipoDiaNoLaborable: string | null;
+  /** Motivo/comentario de la declaración que liberó el día, cuando existe. */
+  motivoDiaNoLaborable: string | null;
   horaEntradaEstablecida: string | null;
   horaEntradaAsistencia: string | null;
   horaSalidaEstablecida: string | null;

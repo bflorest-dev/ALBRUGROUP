@@ -1,16 +1,20 @@
-<div class="date-field" [class.date-field--disabled]="isDisabled || readonly">
+<div
+  class="date-field"
+  [class.date-field--disabled]="isDisabled || readonly"
+  (pointerdown)="onCalendarNavigationPointerDown($event)"
+>
   @if (label) {
     <label class="date-field__label" [attr.for]="inputId">{{ label }}</label>
   }
 
   <p-datepicker
+    #datePicker
     [inputId]="inputId"
     [ngModel]="selectedDate"
     (ngModelChange)="onDateSelected($event)"
     [placeholder]="placeholder"
     [minDate]="parsedMinDate"
     [maxDate]="parsedMaxDate"
-    [defaultDate]="calendarViewDate()"
     [showIcon]="true"
     iconDisplay="input"
     [showButtonBar]="true"
@@ -23,8 +27,6 @@
     [appendTo]="appendTo"
     [inputStyleClass]="inputStyleClass"
     [panelStyleClass]="panelStyleClass"
-    (onMonthChange)="onCalendarMonthChange($event)"
-    (onYearChange)="onCalendarYearChange($event)"
     (mouseenter)="onMouseEnter()"
   />
 </div>

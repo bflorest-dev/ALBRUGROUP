@@ -996,6 +996,9 @@ public class AsistenciaService implements IAsistencia {
                 .tipoDiaNoLaborable(programacion.laborable()
                         ? null
                         : nombreTipoDiaLibre(jornadaEfectivaResolver.tipoDiaLibre(idEmpleado, fecha)))
+                .motivoDiaNoLaborable(programacion.laborable()
+                        ? null
+                        : jornadaEfectivaResolver.motivoDiaLibre(idEmpleado, fecha))
                 .horaEntradaEstablecida(horaEntradaEstablecida)
                 .horaEntradaAsistencia(horaEntradaAsistencia)
                 .horaSalidaEstablecida(horaSalidaEstablecida)

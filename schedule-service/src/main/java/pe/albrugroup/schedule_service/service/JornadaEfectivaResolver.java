@@ -225,6 +225,15 @@ public class JornadaEfectivaResolver {
         return dia.getTipo();
     }
 
+    /** Motivo de la declaracion de dia no laborable aplicable a (empleado, fecha). */
+    public String motivoDiaLibre(Long idEmpleado, LocalDate fecha) {
+        DiaNoLaborable dia = resolverDiaNoLaborable(idEmpleado, fecha);
+        if (dia == null || Boolean.TRUE.equals(dia.getLaborable())) {
+            return null;
+        }
+        return dia.getMotivo();
+    }
+
     /** Override de calendario aplicable a (empleado, fecha): el mas angosto gana (EMPLEADO > GLOBAL). */
     private DiaNoLaborable resolverDiaNoLaborable(Long idEmpleado, LocalDate fecha) {
         List<DiaNoLaborable> dias = diaNoLaborableRepository.findByFecha(fecha);

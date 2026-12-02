@@ -19,6 +19,7 @@ import pe.albrugroup.schedule_service.entity.enums.Dia;
 import pe.albrugroup.schedule_service.entity.enums.EstadoAsistencia;
 import pe.albrugroup.schedule_service.entity.enums.OrigenAjusteJornada;
 import pe.albrugroup.schedule_service.entity.enums.OrigenTramo;
+import pe.albrugroup.schedule_service.entity.enums.TipoDiaNoLaborable;
 import pe.albrugroup.schedule_service.entity.enums.TipoExcepcionHorario;
 import pe.albrugroup.schedule_service.entity.request.asistencia.ConsultaCumplimientoRequest;
 import pe.albrugroup.schedule_service.entity.request.asistencia.MovimientoAsistenciaRequest;
@@ -158,6 +159,22 @@ class AsistenciaServiceTest {
         assertThat(dia.getHoraEntradaAsistencia()).isEqualTo(LocalTime.of(7, 0));
         assertThat(dia.getHoraSalidaAsistencia()).isEqualTo(LocalTime.of(11, 0));
         assertThat(dia.getTramos()).isEmpty();
+    }
+
+    @Test
+    void exponeElMotivoDeUnPermisoEnElDetalleMensual() {
+        LocalDate fecha = LocalDate.of(2026, 11, 11);
+        Asistencia asistencia = asistenciaReporte(1L, fecha, fecha.atTime(9, 0));
+
+        when(jornadaEfectivaResolver.tipoDiaLibre(32L, fecha)).thenReturn(TipoDiaNoLaborable.PERMISO);
+        when(jornadaEfectivaResolver.motivoDiaLibre(32L, fecha)).thenReturn("Cita médica autorizada");
+        when(marcacionService.calcularTotalesDia(32L, fecha))
+                .thenReturn(new MarcacionService.TotalesDia(0, 0));
+
+        CumplimientoDetalleDiaResponse dia = consultarDia(asistencia, List.of());
+
+        assertThat(dia.getTipoDiaNoLaborable()).isEqualTo("PERMISO");
+        assertThat(dia.getMotivoDiaNoLaborable()).isEqualTo("Cita médica autorizada");
     }
 
     @Test

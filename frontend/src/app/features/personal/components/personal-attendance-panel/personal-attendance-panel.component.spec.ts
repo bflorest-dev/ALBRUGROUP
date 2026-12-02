@@ -1,3 +1,4 @@
+import '@angular/compiler';
 import { describe, expect, it } from 'vitest';
 import { CumplimientoDetalleDiaResponse } from '../../../../shared/models/schedule/cumplimiento-response';
 import {
@@ -10,6 +11,7 @@ const baseDay: CumplimientoDetalleDiaResponse = {
   fecha: '2026-09-10',
   laborable: true,
   tipoDiaNoLaborable: null,
+  motivoDiaNoLaborable: null,
   horaEntradaEstablecida: '09:00:00',
   horaEntradaAsistencia: '09:00:00',
   horaSalidaEstablecida: '18:00:00',

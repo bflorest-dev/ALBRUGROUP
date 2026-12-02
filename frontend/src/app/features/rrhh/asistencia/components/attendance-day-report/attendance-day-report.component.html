@@ -5,7 +5,7 @@
   </div>
 } @else if (error()) {
   <p-message severity="error" [text]="error()!" />
-} @else if (sinDatos()) {
+} @else if (sinDatos() && showNoScheduleMessage()) {
   <p-message severity="info" text="Este día no tiene jornada programada." />
 } @else if (reporte()) {
   <div class="dr" [class.dr--personal]="variant() === 'personal'">

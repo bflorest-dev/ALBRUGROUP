@@ -457,7 +457,11 @@ export class BillingWorkspaceFacade {
     if (row) {
       this.resumenEmployee.set(row);
       try {
-        this.resumenData.set(await firstValueFrom(this.billingService.obtenerResumenPago(planilla.id, idEmpleado)));
+        const data = await firstValueFrom(this.billingService.obtenerResumenPago(planilla.id, idEmpleado));
+        this.resumenData.set(data);
+        // Sincronizar el input de "Registrar pago" con el nuevo total a depositar (si aún no está pagado).
+        const pago = this.pagosByEmpleado().get(idEmpleado);
+        this.montoRealInput.set(pago ? Number(pago.montoReal) : Number(data.remuneracionNeta));
       } catch {
         /* mantener resumen previo */
       }

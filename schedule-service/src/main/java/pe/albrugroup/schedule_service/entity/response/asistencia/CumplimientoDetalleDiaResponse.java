@@ -24,6 +24,8 @@ public class CumplimientoDetalleDiaResponse {
      *  declaracion de dia no laborable. Null cuando es laborable o cuando el dia libre viene del horario base
      *  (descanso) o de una excepcion generica sin tipo. */
     private String tipoDiaNoLaborable;
+    /** Motivo/comentario de la declaracion que libero el dia, cuando existe. */
+    private String motivoDiaNoLaborable;
     private LocalTime horaEntradaEstablecida;
     private LocalTime horaEntradaAsistencia;
     private LocalTime horaSalidaEstablecida;

@@ -1,8 +1,7 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, Input, OnDestroy, forwardRef, inject, signal } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, Input, OnDestroy, ViewChild, forwardRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { DatePickerModule } from 'primeng/datepicker';
-import type { DatePickerMonthChangeEvent, DatePickerYearChangeEvent } from 'primeng/types/datepicker';
+import { DatePicker, DatePickerModule } from 'primeng/datepicker';
 
 @Component({
   selector: 'app-date-field',
@@ -34,8 +33,9 @@ export class DateFieldComponent implements ControlValueAccessor, AfterViewInit, 
   /** Prefix opcional para fechas de negocio históricas (p. ej. `20` → 20xx). */
   @Input() fixedYearPrefix: string | null = null;
 
+  @ViewChild('datePicker') private datePicker?: DatePicker;
+
   protected selectedDate: Date | null = null;
-  protected readonly calendarViewDate = signal(new Date());
   protected isDisabled = false;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -45,11 +45,6 @@ export class DateFieldComponent implements ControlValueAccessor, AfterViewInit, 
   private onTouched: () => void = () => {};
 
   ngAfterViewInit(): void {
-    this.host.nativeElement.addEventListener('click', this.onCalendarPanelClick, true);
-    this.removeListeners.push(
-      () => this.host.nativeElement.removeEventListener('click', this.onCalendarPanelClick, true)
-    );
-
     this.dateInput = this.host.nativeElement.querySelector<HTMLInputElement>('input.p-datepicker-input');
     if (!this.dateInput) return;
 
@@ -69,7 +64,6 @@ export class DateFieldComponent implements ControlValueAccessor, AfterViewInit, 
   writeValue(value: string | null): void {
     const parsed = this.parseIsoDate(value);
     this.selectedDate = parsed;
-    if (parsed) this.calendarViewDate.set(parsed);
   }
 
   registerOnChange(fn: (value: string) => void): void {
@@ -107,14 +101,6 @@ export class DateFieldComponent implements ControlValueAccessor, AfterViewInit, 
   protected onMouseEnter(): void {
     if (!this.openOnHover || this.isDisabled || this.readonly) return;
     this.dateInput?.focus();
-  }
-
-  protected onCalendarMonthChange(event: DatePickerMonthChangeEvent): void {
-    this.setCalendarViewDate(event.month, event.year);
-  }
-
-  protected onCalendarYearChange(event: DatePickerYearChangeEvent): void {
-    this.setCalendarViewDate(event.month, event.year);
   }
 
   protected get parsedMinDate(): Date | null {
@@ -187,60 +173,30 @@ export class DateFieldComponent implements ControlValueAccessor, AfterViewInit, 
       return false;
     }
     this.selectedDate = date;
-    this.calendarViewDate.set(date);
     this.onChange(this.toIsoDate(date));
     return true;
   }
 
-  private setCalendarViewDate(month?: number, year?: number): void {
-    if (!month || !year) return;
-    const nextDate = new Date(year, month - 1, 1);
-    window.setTimeout(() => this.calendarViewDate.set(nextDate), 0);
-  }
-
-  private readonly onCalendarPanelClick = (event: MouseEvent): void => {
+  protected onCalendarNavigationPointerDown(event: PointerEvent): void {
     const target = event.target;
     if (!(target instanceof Element)) return;
 
     const panel = target.closest<HTMLElement>('.p-datepicker-panel');
-    if (!panel) return;
+    if (!panel || panel.closest('app-date-field') !== this.host.nativeElement) return;
 
-    const previousButton = target.closest('.p-datepicker-prev-button');
-    const nextButton = target.closest('.p-datepicker-next-button');
-    if (previousButton || nextButton) {
-      const direction = previousButton ? -1 : 1;
-      const current = this.calendarViewDate();
-      const isMonthView = !!panel.querySelector('.p-datepicker-month-view');
-      const isYearView = !!panel.querySelector('.p-datepicker-year-view');
-      const nextDate = isYearView
-        ? new Date(current.getFullYear() + direction * 10, current.getMonth(), 1)
-        : isMonthView
-          ? new Date(current.getFullYear() + direction, current.getMonth(), 1)
-          : new Date(current.getFullYear(), current.getMonth() + direction, 1);
-      this.setCalendarViewDate(nextDate.getMonth() + 1, nextDate.getFullYear());
+    if (target.closest('.p-datepicker-prev-button')) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.datePicker?.navBackward(event);
       return;
     }
 
-    const monthCell = target.closest<HTMLElement>('.p-datepicker-month');
-    if (monthCell) {
-      const monthCells = Array.from(panel.querySelectorAll<HTMLElement>('.p-datepicker-month'));
-      const month = monthCells.indexOf(monthCell);
-      const year = Number(panel.querySelector('.p-datepicker-select-year')?.textContent?.trim());
-      if (month >= 0 && Number.isInteger(year)) {
-        this.setCalendarViewDate(month + 1, year);
-      }
-      return;
+    if (target.closest('.p-datepicker-next-button')) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.datePicker?.navForward(event);
     }
-
-    const yearCell = target.closest<HTMLElement>('.p-datepicker-year');
-    if (yearCell) {
-      const year = Number(yearCell.textContent?.trim());
-      if (Number.isInteger(year)) {
-        const current = this.calendarViewDate();
-        this.setCalendarViewDate(current.getMonth() + 1, year);
-      }
-    }
-  };
+  }
 
   private formatDisplayDate(date: Date): string {
     return new Intl.DateTimeFormat('es-PE', {
