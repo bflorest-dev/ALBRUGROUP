@@ -19,6 +19,7 @@ export type SupervisorListFilters = {
   etapa?: string;
   estado?: string;
   estadoBandeja?: string;
+  buscar?: string;
   negocio?: RecruitmentNegocio;
   pageNumber?: number;
   pageSize?: number;
@@ -37,12 +38,13 @@ export class RecruitmentSupervisorService {
     let params = new HttpParams()
       .set('pageNumber', filters.pageNumber ?? 0)
       .set('pageSize', filters.pageSize ?? 12)
-      .set('sortBy', filters.sortBy ?? 'updatedAt')
+      .set('sortBy', filters.sortBy ?? 'createdAt')
       .set('direction', filters.direction ?? 'desc');
 
     if (filters.etapa) params = params.set('etapa', filters.etapa);
     if (filters.estado) params = params.set('estado', filters.estado);
     if (filters.estadoBandeja) params = params.set('estadoBandeja', filters.estadoBandeja);
+    if (filters.buscar) params = params.set('buscar', filters.buscar);
     if (filters.negocio) params = params.set('negocio', filters.negocio);
 
     return this.http.get<PageResponse<PostulacionResponse>>(

@@ -142,10 +142,11 @@ public class PostulacionController {
             @RequestParam(required = false) Etapa etapa,
             @RequestParam(required = false) EstadoPostulacion estado,
             @RequestParam(required = false) EstadoBandejaPostulacion estadoBandeja,
+            @RequestParam(required = false) String buscar,
             @RequestParam Negocio negocio,
             @Valid @ModelAttribute PageRequest pageRequest
     ) {
-        return ResponseEntity.ok(postulacionService.listarBandejaSupervisor(etapa, estado, estadoBandeja, negocio, pageRequest));
+        return ResponseEntity.ok(postulacionService.listarBandejaSupervisor(etapa, estado, estadoBandeja, buscar, negocio, pageRequest));
     }
 
     @GetMapping("/resumen-supervisor")

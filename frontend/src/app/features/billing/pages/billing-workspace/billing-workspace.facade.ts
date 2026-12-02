@@ -33,12 +33,10 @@ export class BillingWorkspaceFacade {
   readonly selectedEmployee = signal<PlanillaEmpleadoResponse | null>(null);
   readonly detailVisible = signal(false);
   readonly matrixVisible = signal(false);
-  readonly adjustmentVisible = signal(false);
   readonly isSavingMatrix = signal(false);
   readonly isSavingAdjustment = signal(false);
   readonly matrixForm = signal<MatrizPlanillaRequest | null>(null);
   readonly activeMatrix = signal<MatrizPlanillaResponse | null>(null);
-  readonly adjustmentEmployee = signal<PlanillaEmpleadoResponse | null>(null);
   readonly adjustments = signal<PlanillaAjustesResponse | null>(null);
   readonly adelantoMonto = signal<number | null>(null);
   readonly adelantoDescripcion = signal('');
@@ -79,9 +77,18 @@ export class BillingWorkspaceFacade {
   readonly bonificacionesResumen = computed(() => {
     const row = this.resumenEmployee();
     if (!row?.detalles) return [];
+    const adicionales = this.employeeBonosAdicionales();
     return row.detalles
       .filter(d => d.tipoMovimiento === 'INGRESO' && d.concepto !== 'SUELDO_AFECTO' && Number(d.monto) > 0)
-      .map(d => ({ descripcion: d.descripcion, monto: Number(d.monto) }));
+      .map(d => {
+        if (d.concepto === 'BONO_ADICIONAL') {
+          const comentario = adicionales.length > 1
+            ? adicionales.map(b => `${this.money(b.monto)} — ${b.comentario}`).join(' · ')
+            : (adicionales[0]?.comentario ?? '');
+          return { descripcion: 'Bono adicional', monto: Number(d.monto), comentario };
+        }
+        return { descripcion: d.descripcion, monto: Number(d.monto), comentario: '' };
+      });
   });
   // LIDERAZGO y ADICIONAL son manuales (monto por periodo), no asignacion permanente: no se togglean aqui.
   readonly bonosAsignables = computed(() =>
@@ -120,12 +127,12 @@ export class BillingWorkspaceFacade {
   });
   readonly periodLabel = computed(() => this.formatPeriod(this.selectedMonth()));
   readonly employeeAdelantos = computed(() => {
-    const employee = this.adjustmentEmployee();
+    const employee = this.resumenEmployee();
     if (!employee) return [];
     return this.adjustments()?.adelantos.filter(item => item.idEmpleado === employee.idEmpleado) ?? [];
   });
   readonly employeeBonosAdicionales = computed(() => {
-    const employee = this.adjustmentEmployee();
+    const employee = this.resumenEmployee();
     if (!employee) return [];
     return this.adjustments()?.bonosAdicionales.filter(item => item.idEmpleado === employee.idEmpleado) ?? [];
   });
@@ -226,6 +233,10 @@ export class BillingWorkspaceFacade {
     this.errorMessage.set(null);
     this.liderazgoMonto.set(null);
     this.bonoAsignaciones.set([]);
+    this.adelantoMonto.set(null);
+    this.adelantoDescripcion.set('');
+    this.bonoAdicionalMonto.set(null);
+    this.bonoAdicionalComentario.set('');
     try {
       const data = await firstValueFrom(this.billingService.obtenerResumenPago(planilla.id, row.idEmpleado));
       this.resumenData.set(data);
@@ -350,23 +361,6 @@ export class BillingWorkspaceFacade {
     }
   }
 
-  async openAdjustments(row: PlanillaEmpleadoResponse): Promise<void> {
-    const planilla = this.planilla();
-    if (!planilla) return;
-    this.adjustmentEmployee.set(row);
-    this.adjustmentVisible.set(true);
-    this.adelantoMonto.set(null);
-    this.adelantoDescripcion.set('');
-    this.bonoAdicionalMonto.set(null);
-    this.bonoAdicionalComentario.set('');
-    await this.loadAdjustments();
-  }
-
-  closeAdjustments(): void {
-    this.adjustmentVisible.set(false);
-    this.adjustmentEmployee.set(null);
-  }
-
   toggleBono(tipo: BillingTipoBono, asignado: boolean): void {
     this.bonoAsignaciones.update(list => list.map(b => b.tipoBono === tipo ? { ...b, asignado } : b));
   }
@@ -433,6 +427,11 @@ export class BillingWorkspaceFacade {
   netoFinal(idEmpleado: number, calculado: number): number {
     const pago = this.pagosByEmpleado().get(idEmpleado);
     return pago ? Number(pago.montoReal) : Number(calculado);
+  }
+
+  /** true si el neto calculado actual difiere de un monto ya pagado (con tolerancia de centavo). */
+  difiereDePagado(netoCalculado: number, montoPagado: number): boolean {
+    return Math.abs(Number(netoCalculado) - Number(montoPagado)) >= 0.01;
   }
 
   /** Monto calculado de un bono para el empleado del resumen (desde los detalles de la planilla).
@@ -522,7 +521,7 @@ export class BillingWorkspaceFacade {
   }
 
   async saveAdelanto(): Promise<void> {
-    const employee = this.adjustmentEmployee();
+    const employee = this.resumenEmployee();
     const monto = Number(this.adelantoMonto() ?? 0);
     const descripcion = this.adelantoDescripcion().trim();
     if (!employee || monto <= 0 || !descripcion) {
@@ -532,12 +531,13 @@ export class BillingWorkspaceFacade {
     const { anio, mes } = this.parseMonth(this.selectedMonth());
     this.isSavingAdjustment.set(true);
     this.errorMessage.set(null);
+    this.successMessage.set(null);
     try {
       await firstValueFrom(this.billingService.registrarAdelanto({ idEmpleado: employee.idEmpleado, anio, mes, monto, descripcion }));
       this.adelantoMonto.set(null);
       this.adelantoDescripcion.set('');
-      await this.loadAdjustments();
-      this.successMessage.set('Adelanto guardado. Presiona Calcular planilla para regenerar el borrador.');
+      await this.recalcularYRefrescarResumen(employee.idEmpleado);
+      this.successMessage.set('Adelanto guardado y recalculado.');
     } catch (error) {
       this.errorMessage.set(this.getErrorMessage(error, 'No se pudo registrar el adelanto.'));
     } finally {
@@ -546,7 +546,7 @@ export class BillingWorkspaceFacade {
   }
 
   async saveBonoAdicional(): Promise<void> {
-    const employee = this.adjustmentEmployee();
+    const employee = this.resumenEmployee();
     const monto = Number(this.bonoAdicionalMonto() ?? 0);
     const comentario = this.bonoAdicionalComentario().trim();
     if (!employee || monto <= 0 || !comentario) {
@@ -556,12 +556,13 @@ export class BillingWorkspaceFacade {
     const { anio, mes } = this.parseMonth(this.selectedMonth());
     this.isSavingAdjustment.set(true);
     this.errorMessage.set(null);
+    this.successMessage.set(null);
     try {
       await firstValueFrom(this.billingService.registrarBonoAdicional({ idEmpleado: employee.idEmpleado, anio, mes, monto, comentario }));
       this.bonoAdicionalMonto.set(null);
       this.bonoAdicionalComentario.set('');
-      await this.loadAdjustments();
-      this.successMessage.set('Bono adicional guardado. Presiona Calcular planilla para regenerar el borrador.');
+      await this.recalcularYRefrescarResumen(employee.idEmpleado);
+      this.successMessage.set('Bono adicional guardado y recalculado.');
     } catch (error) {
       this.errorMessage.set(this.getErrorMessage(error, 'No se pudo registrar el bono adicional.'));
     } finally {

@@ -7,6 +7,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Predicate;
 import pe.albrugroup.recruitment_service.configuration.CurrentUser;
 import pe.albrugroup.recruitment_service.entity.Evento;
 import pe.albrugroup.recruitment_service.entity.GestionReclutamiento;
@@ -63,6 +66,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -704,33 +708,47 @@ public class PostulacionService {
         return PageResponse.from(postulaciones);
     }
 
+    private Page<Postulacion> obtenerPaginaSupervisor(
+            Specification<Postulacion> spec,
+            PageRequest pageRequest
+    ) {
+        if ("ultimaGestionAt".equals(pageRequest.getSortBy())) {
+            return postulacionRepository.findAllForSupervisor(spec, pageRequest);
+        }
+
+        return postulacionRepository.findAll(
+                spec,
+                paginationService.toPageable(pageRequest, POSTULACION_SORT_FIELDS)
+        );
+    }
+
     @Transactional(readOnly = true)
     public PageResponse<PostulacionResponse> listarBandejaSupervisor(
             Etapa etapa,
             EstadoPostulacion estado,
             EstadoBandejaPostulacion estadoBandeja,
+            String buscar,
             Negocio negocio,
             PageRequest pageRequest
     ) {
-        return listarPostulaciones(etapa, estado, estadoBandeja, negocio, pageRequest);
+        return listarPostulaciones(etapa, estado, estadoBandeja, buscar, negocio, pageRequest);
     }
 
     private PageResponse<PostulacionResponse> listarPostulaciones(
             Etapa etapa,
             EstadoPostulacion estado,
             EstadoBandejaPostulacion estadoBandeja,
+            String buscar,
             Negocio negocio,
             PageRequest pageRequest
     ) {
         Specification<Postulacion> spec = Specification.where(conEtapa(etapa))
                 .and(conEstado(estado))
                 .and(conEstadoBandeja(estadoBandeja))
+                .and(contieneTexto(buscar))
                 .and(conNegocio(negocio));
 
-        Page<PostulacionResponse> postulaciones = postulacionRepository.findAll(
-                        spec,
-                        paginationService.toPageable(pageRequest, POSTULACION_SORT_FIELDS)
-                )
+        Page<PostulacionResponse> postulaciones = obtenerPaginaSupervisor(spec, pageRequest)
                 .map(this::mapearPostulacionResponse);
         return PageResponse.from(postulaciones);
     }
@@ -1146,6 +1164,29 @@ public class PostulacionService {
 
     private Specification<Postulacion> conNegocio(Negocio negocio) {
         return (root, query, builder) -> negocio == null ? null : builder.equal(root.get("negocio"), negocio);
+    }
+
+    private Specification<Postulacion> contieneTexto(String buscar) {
+        if (buscar == null || buscar.isBlank()) {
+            return null;
+        }
+
+        String[] terminos = buscar.trim().toLowerCase().split("\\s+");
+        return (root, query, builder) -> {
+            Join<Postulacion, Postulante> postulante = root.join("postulante", JoinType.INNER);
+            List<Predicate> coincidenciasPorTermino = new ArrayList<>();
+            for (String termino : terminos) {
+                String patron = "%" + termino + "%";
+                coincidenciasPorTermino.add(builder.or(
+                        builder.like(builder.lower(postulante.<String>get("nombres")), patron),
+                        builder.like(builder.lower(postulante.<String>get("apellidos")), patron),
+                        builder.like(builder.lower(postulante.<String>get("documento")), patron),
+                        builder.like(builder.lower(postulante.<String>get("celular")), patron),
+                        builder.like(builder.lower(postulante.<String>get("usuarioMeta")), patron)
+                ));
+            }
+            return builder.and(coincidenciasPorTermino.toArray(Predicate[]::new));
+        };
     }
 
     private Specification<Postulacion> conTipificacion(Long idTipificacion) {

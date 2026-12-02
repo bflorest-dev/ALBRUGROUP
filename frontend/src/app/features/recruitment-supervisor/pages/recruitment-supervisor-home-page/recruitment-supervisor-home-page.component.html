@@ -46,7 +46,7 @@
     </section>
   </div>
 
-  <section class="board" aria-label="Bandeja de postulantes en proceso">
+  <section class="board" aria-label="Bandeja de postulantes">
     <div class="board__toolbar">
       <span class="board__count" aria-live="polite">{{ facade.totalElements() }} expedientes</span>
       <div class="board__filters" role="search" aria-label="Filtrar postulantes">
@@ -112,7 +112,7 @@
         </div>
       }
       <div class="table-viewport" role="region" tabindex="0" aria-labelledby="postulants-table-caption">
-        <div class="table-head-scroll" aria-hidden="true">
+        <div class="table-head-scroll">
           <table class="table-head">
             <colgroup>
               <col class="table-col table-col--person" /><col class="table-col table-col--register" /><col class="table-col table-col--contact" /><col class="table-col table-col--status" /><col class="table-col table-col--offer" /><col class="table-col table-col--recruiter" /><col class="table-col table-col--last" /><col class="table-col table-col--next" /><col class="table-col table-col--actions" />
@@ -120,12 +120,20 @@
             <thead>
               <tr>
                 <th scope="col">Postulante</th>
-                <th scope="col">Registro</th>
+                <th scope="col" [attr.aria-sort]="sortState('createdAt')">
+                  <button type="button" class="table-sort" [class.table-sort--active]="facade.sortField() === 'createdAt'" [attr.aria-label]="sortLabel('createdAt')" (click)="sortBy('createdAt')">
+                    <span>Registro</span><i [class]="sortIcon('createdAt')" aria-hidden="true"></i>
+                  </button>
+                </th>
                 <th scope="col">Contacto</th>
                 <th scope="col">Estado</th>
                 <th scope="col">Oferta</th>
                 <th scope="col">Reclutador</th>
-                <th scope="col">Última gestión</th>
+                <th scope="col" [attr.aria-sort]="sortState('ultimaGestionAt')">
+                  <button type="button" class="table-sort" [class.table-sort--active]="facade.sortField() === 'ultimaGestionAt'" [attr.aria-label]="sortLabel('ultimaGestionAt')" (click)="sortBy('ultimaGestionAt')">
+                    <span>Última gestión</span><i [class]="sortIcon('ultimaGestionAt')" aria-hidden="true"></i>
+                  </button>
+                </th>
                 <th scope="col">Próxima actividad</th>
                 <th scope="col"><span class="sr-only">Acciones</span></th>
               </tr>
@@ -134,17 +142,17 @@
         </div>
         <div class="table-body-scroll">
           <table class="table-body">
-            <caption id="postulants-table-caption" class="sr-only">Bandeja operativa de postulantes</caption>
+            <caption id="postulants-table-caption" class="sr-only">Bandeja de postulantes</caption>
             <colgroup>
               <col class="table-col table-col--person" /><col class="table-col table-col--register" /><col class="table-col table-col--contact" /><col class="table-col table-col--status" /><col class="table-col table-col--offer" /><col class="table-col table-col--recruiter" /><col class="table-col table-col--last" /><col class="table-col table-col--next" /><col class="table-col table-col--actions" />
             </colgroup>
             <thead class="sr-only">
               <tr>
-                <th scope="col">Postulante</th><th scope="col">Registro</th><th scope="col">Contacto</th><th scope="col">Estado</th><th scope="col">Oferta</th><th scope="col">Reclutador</th><th scope="col">Última gestión</th><th scope="col">Próxima actividad</th><th scope="col">Acciones</th>
+                <th scope="col">Postulante</th><th scope="col" [attr.aria-sort]="sortState('createdAt')">Registro</th><th scope="col">Contacto</th><th scope="col">Estado</th><th scope="col">Oferta</th><th scope="col">Reclutador</th><th scope="col" [attr.aria-sort]="sortState('ultimaGestionAt')">Última gestión</th><th scope="col">Próxima actividad</th><th scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody>
-            @for (row of facade.filteredRows(); track row.id) {
+            @for (row of facade.rows(); track row.id) {
               <tr class="data-row" [class.data-row--new]="facade.isNewPostulacion(row)" (dblclick)="openDetail(row)">
                 <td data-label="Postulante">
                   <button type="button" class="person-cell" (click)="openDetail(row)">

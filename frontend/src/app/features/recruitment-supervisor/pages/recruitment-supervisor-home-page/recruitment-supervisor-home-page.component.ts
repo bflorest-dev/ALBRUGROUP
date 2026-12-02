@@ -5,7 +5,7 @@ import { RecruitmentRealtimeService } from '../../../../core/services/recruitmen
 import { GrupoCapacitacionRealtimeEvent } from '../../../../shared/models/recruitment/grupo-capacitacion-realtime-event';
 import { OfertaLaboralRealtimeEvent } from '../../../../shared/models/recruitment/oferta-laboral-realtime-event';
 import { PostulantRegistrationDrawerComponent } from '../../../../shared/components/postulant-registration-drawer/postulant-registration-drawer.component';
-import { RecruitmentSupervisorFacade } from '../../facades/recruitment-supervisor.facade';
+import { RecruitmentSupervisorFacade, SupervisorSortField } from '../../facades/recruitment-supervisor.facade';
 
 @Component({
   selector: 'app-recruitment-supervisor-home-page',
@@ -32,7 +32,8 @@ export class RecruitmentSupervisorHomePageComponent implements OnInit {
     { value: 'POSTULANTE', label: 'Por revisar' },
     { value: 'SIN_CONTACTO', label: 'Sin contacto' },
     { value: 'EN_GESTION', label: 'En gestión' },
-    { value: 'CAPACITACION', label: 'Capacitación' }
+    { value: 'RECHAZADO', label: 'Rechazado' },
+    { value: 'NO_INTERESADO', label: 'Dado de baja' }
   ] as const;
   private readonly realtime = inject(RecruitmentRealtimeService);
   private readonly destroyRef = inject(DestroyRef);
@@ -123,6 +124,27 @@ export class RecruitmentSupervisorHomePageComponent implements OnInit {
   protected selectEstado(value: string, menu: HTMLDetailsElement): void {
     this.facade.setEstadoBandejaFilter(value);
     menu.open = false;
+  }
+
+  protected sortBy(field: SupervisorSortField): void {
+    this.facade.setSort(field);
+  }
+
+  protected sortIcon(field: SupervisorSortField): string {
+    if (this.facade.sortField() !== field) return 'ti ti-arrows-sort';
+    return this.facade.sortDirection() === 'asc' ? 'ti ti-chevron-up' : 'ti ti-chevron-down';
+  }
+
+  protected sortState(field: SupervisorSortField): 'ascending' | 'descending' | 'none' {
+    if (this.facade.sortField() !== field) return 'none';
+    return this.facade.sortDirection() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  protected sortLabel(field: SupervisorSortField): string {
+    const label = field === 'createdAt' ? 'registro' : 'última gestión';
+    if (this.facade.sortField() !== field) return `Ordenar por ${label}`;
+    const direction = this.facade.sortDirection() === 'asc' ? 'ascendente' : 'descendente';
+    return `Ordenar por ${label}, actualmente ${direction}`;
   }
 
   @HostListener('document:click', ['$event'])

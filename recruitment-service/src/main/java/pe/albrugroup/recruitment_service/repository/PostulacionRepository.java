@@ -18,7 +18,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.List;
 
-public interface PostulacionRepository extends JpaRepository<Postulacion, Long>, JpaSpecificationExecutor<Postulacion> {
+public interface PostulacionRepository extends JpaRepository<Postulacion, Long>, JpaSpecificationExecutor<Postulacion>, PostulacionRepositoryCustom {
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Postulacion p where p.id = :id")

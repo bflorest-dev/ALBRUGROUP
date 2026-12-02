@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
-import { of } from 'rxjs';
-import { catchError, finalize, timeout } from 'rxjs/operators';
+import { Subject, of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, finalize, timeout } from 'rxjs/operators';
 import { ApiErrorResponse } from '../../../shared/models/api/api-error-response';
 import { OfertaLaboralResponse } from '../../../shared/models/recruitment/oferta-laboral-response';
 import { PostulacionHistorialResponse } from '../../../shared/models/recruitment/postulacion-historial-response';
@@ -25,6 +26,8 @@ export type SupervisorActionState = 'idle' | 'loading' | 'success' | 'error';
 export type RegistrationMode = 'full' | 'meta';
 
 export type SupervisorSummary = ResumenSupervisorResponse;
+export type SupervisorSortField = 'createdAt' | 'ultimaGestionAt';
+export type SupervisorSortDirection = 'asc' | 'desc';
 
 const EMPTY_SUMMARY: SupervisorSummary = {
   ingresosEsteMes: 0,
@@ -43,7 +46,9 @@ export class RecruitmentSupervisorFacade {
   private readonly service = inject(RecruitmentSupervisorService);
   private readonly negocioScope = inject(CurrentUserRecruitmentNegocioScopeService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly requestTimeoutMs = 15000;
+  private readonly searchChanges$ = new Subject<string>();
   private summaryRequestId = 0;
   private initialized = false;
 
@@ -99,9 +104,19 @@ export class RecruitmentSupervisorFacade {
   readonly pageNumber = signal(0);
   readonly totalPages = signal(1);
   readonly totalElements = signal(0);
+  readonly sortField = signal<SupervisorSortField>('createdAt');
+  readonly sortDirection = signal<SupervisorSortDirection>('desc');
   readonly isEditing = computed(() => this.drawer() === 'edit');
 
   constructor() {
+    this.searchChanges$
+      .pipe(
+        debounceTime(250),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => this.load(0));
+
     effect(() => {
       const negocio = this.negocioScope.active();
       const changed = this.negocioFilter() !== negocio;
@@ -125,29 +140,6 @@ export class RecruitmentSupervisorFacade {
     });
   }
 
-  readonly filteredRows = computed(() => {
-    const search = this.normalize(this.searchTerm());
-    if (!search) return this.rows();
-
-    return this.rows().filter((row) => {
-      const haystack = this.normalize([
-        row.postulante.nombres,
-        row.postulante.apellidos,
-        row.postulante.documento,
-        row.postulante.celular,
-        row.postulante.usuarioMeta ?? '',
-        row.puestoObjetivo,
-        row.negocio ?? '',
-        row.estadoBandeja,
-        row.ultimaGestionModalidad ?? '',
-        row.ultimoResultado ?? '',
-        row.proximaActividadTipo ?? '',
-        row.ofertaLaboral?.codigo ?? ''
-      ].join(' '));
-      return haystack.includes(search);
-    });
-  });
-
   initialize(): void {
     this.initialized = true;
     this.negocioFilter.set(this.negocioScope.active());
@@ -163,8 +155,9 @@ export class RecruitmentSupervisorFacade {
     const filters: SupervisorListFilters = {
       pageNumber,
       pageSize: 12,
-      sortBy: 'updatedAt',
-      direction: 'desc',
+      sortBy: this.sortField(),
+      direction: this.sortDirection(),
+      buscar: this.searchTerm().trim(),
       negocio: this.negocioFilter()
     };
     if (this.etapaFilter()) filters.etapa = this.etapaFilter();
@@ -212,6 +205,7 @@ export class RecruitmentSupervisorFacade {
 
   setSearchTerm(value: string): void {
     this.searchTerm.set(value);
+    this.searchChanges$.next(value.trim());
   }
 
   setEtapaFilter(value: string): void {
@@ -221,6 +215,16 @@ export class RecruitmentSupervisorFacade {
 
   setEstadoBandejaFilter(value: string): void {
     this.estadoBandejaFilter.set(value);
+    this.load(0);
+  }
+
+  setSort(field: SupervisorSortField): void {
+    if (this.sortField() === field) {
+      this.sortDirection.set(this.sortDirection() === 'desc' ? 'asc' : 'desc');
+    } else {
+      this.sortField.set(field);
+      this.sortDirection.set('desc');
+    }
     this.load(0);
   }
 
@@ -426,6 +430,10 @@ export class RecruitmentSupervisorFacade {
 
   label(value: string | null | undefined): string {
     if (!value) return 'Pendiente';
+    const statusLabels: Record<string, string> = {
+      NO_INTERESADO: 'Dado de baja'
+    };
+    if (statusLabels[value]) return statusLabels[value];
     const horarioLabels: Record<string, string> = {
       MORNING: 'Mañana',
       AFTERNOON: 'Tarde',
@@ -699,10 +707,6 @@ export class RecruitmentSupervisorFacade {
     const month = String(now.getMonth() + 1).padStart(2, '0');
     const day = String(now.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
-  }
-
-  private normalize(value: string): string {
-    return value.toLocaleLowerCase('es-PE').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
 
   private errorMessage(error: HttpErrorResponse, fallback: string): string {

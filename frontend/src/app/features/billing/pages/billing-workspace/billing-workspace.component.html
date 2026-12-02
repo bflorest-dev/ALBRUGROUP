@@ -263,16 +263,6 @@
                 >
                   <i class="pi pi-list" aria-hidden="true"></i>
                 </button>
-                <button
-                  class="billing-icon-button"
-                  type="button"
-                  (click)="facade.openAdjustments(row)"
-                  pTooltip="Ajustes manuales"
-                  tooltipPosition="left"
-                  tooltipStyleClass="billing-action-tooltip"
-                >
-                  <i class="pi pi-wallet" aria-hidden="true"></i>
-                </button>
               </div>
             </td>
           </tr>
@@ -362,80 +352,6 @@
 </p-drawer>
 
 <p-drawer
-  [visible]="facade.adjustmentVisible()"
-  position="right"
-  [style]="{ width: 'min(48rem, 96vw)' }"
-  (visibleChange)="!$event && facade.closeAdjustments()"
->
-  <ng-template #header>
-    <div class="billing-drawer-header">
-      <strong>{{ facade.adjustmentEmployee() ? fullName(facade.adjustmentEmployee()!) : 'Ajustes' }}</strong>
-      <span>{{ facade.periodLabel() }}</span>
-    </div>
-  </ng-template>
-
-  @if (facade.adjustmentEmployee()) {
-    <section class="billing-detail-section">
-      <app-section-header title="Adelantos de sueldo" [count]="facade.employeeAdelantos().length" />
-      <div class="billing-form-row">
-        <label class="billing-field">
-          <span>Monto</span>
-          <input type="number" min="0" step="0.01" [ngModel]="facade.adelantoMonto()" (ngModelChange)="facade.adelantoMonto.set($event)" />
-        </label>
-        <label class="billing-field billing-field--wide">
-          <span>Comentario</span>
-          <input type="text" [ngModel]="facade.adelantoDescripcion()" (ngModelChange)="facade.adelantoDescripcion.set($event)" />
-        </label>
-        <button class="billing-primary-action" type="button" (click)="facade.saveAdelanto()" [disabled]="facade.isSavingAdjustment()">
-          <i class="pi pi-save" aria-hidden="true"></i>
-          Guardar adelanto
-        </button>
-      </div>
-      <div class="billing-adjustment-history">
-        @for (item of facade.employeeAdelantos(); track item.id) {
-          <div>
-            <strong>{{ facade.money(item.monto) }}</strong>
-            <span>{{ item.descripcion }}</span>
-            <small>{{ facade.ajusteDate(item.registradoAt) }}</small>
-          </div>
-        } @empty {
-          <p>No hay adelantos registrados para este colaborador.</p>
-        }
-      </div>
-    </section>
-
-    <section class="billing-detail-section">
-      <app-section-header title="Bono adicional" [count]="facade.employeeBonosAdicionales().length" />
-      <div class="billing-form-row">
-        <label class="billing-field">
-          <span>Monto</span>
-          <input type="number" min="0" step="0.01" [ngModel]="facade.bonoAdicionalMonto()" (ngModelChange)="facade.bonoAdicionalMonto.set($event)" />
-        </label>
-        <label class="billing-field billing-field--wide">
-          <span>Comentario</span>
-          <input type="text" [ngModel]="facade.bonoAdicionalComentario()" (ngModelChange)="facade.bonoAdicionalComentario.set($event)" />
-        </label>
-        <button class="billing-primary-action" type="button" (click)="facade.saveBonoAdicional()" [disabled]="facade.isSavingAdjustment()">
-          <i class="pi pi-save" aria-hidden="true"></i>
-          Guardar bono
-        </button>
-      </div>
-      <div class="billing-adjustment-history">
-        @for (item of facade.employeeBonosAdicionales(); track item.id) {
-          <div>
-            <strong>{{ facade.money(item.monto) }}</strong>
-            <span>{{ item.comentario }}</span>
-            <small>{{ facade.ajusteDate(item.registradoAt) }}</small>
-          </div>
-        } @empty {
-          <p>No hay bonos adicionales registrados para este colaborador.</p>
-        }
-      </div>
-    </section>
-  }
-</p-drawer>
-
-<p-drawer
   [visible]="facade.detailVisible()"
   position="right"
   [style]="{ width: 'min(78rem, 96vw)' }"
@@ -501,7 +417,7 @@
 <p-drawer
   [visible]="facade.resumenVisible()"
   position="right"
-  [style]="{ width: 'min(42rem, 96vw)' }"
+  [style]="{ width: 'min(72rem, 98vw)' }"
   [showCloseIcon]="false"
   [blockScroll]="true"
   (visibleChange)="!$event && facade.closeResumen()"
@@ -517,7 +433,12 @@
   @if (facade.isLoadingResumen()) {
     <div class="boleta-loading">Cargando resumen…</div>
   } @else if (resumen) {
+    @let pago = facade.pagoDe(resumen.idEmpleado);
     <div class="boleta">
+      <div class="boleta__paper" [class.boleta__paper--paid]="pago">
+        @if (pago) {
+          <div class="boleta__stamp" aria-hidden="true">Pagado</div>
+        }
       <section class="boleta__receipt" aria-label="Comprobante de remuneración">
         <div class="boleta__header">
           <div class="boleta__header-top">
@@ -559,7 +480,20 @@
               </header>
               @for (bonif of facade.bonificacionesResumen(); track bonif.descripcion) {
                 <div class="boleta__mv-row">
-                  <span class="boleta__mv-name">{{ bonif.descripcion }}</span>
+                  <span class="boleta__mv-name">
+                    {{ bonif.descripcion }}
+                    @if (bonif.comentario) {
+                      <button
+                        type="button"
+                        class="boleta__mv-info"
+                        [pTooltip]="bonif.comentario"
+                        tooltipPosition="right"
+                        aria-label="Ver comentario del bono"
+                      >
+                        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+                      </button>
+                    }
+                  </span>
                   <span class="boleta__mv-amt">+ {{ facade.money(bonif.monto) }}</span>
                 </div>
               } @empty {
@@ -622,16 +556,23 @@
           <div class="boleta__item boleta__item--empty">Sin datos bancarios registrados</div>
         }
       </div>
+      </div>
 
-      @let pago = facade.pagoDe(resumen.idEmpleado);
+      <div class="boleta__controls">
       <div class="boleta__pay" [class.boleta__pay--done]="pago">
         @if (pago) {
           <div class="boleta__paid-badge">
             <i class="pi pi-check-circle" aria-hidden="true"></i>
             Pagado · {{ facade.money(pago.montoReal) }}
           </div>
+          @if (facade.difiereDePagado(resumen.remuneracionNeta, pago.montoReal)) {
+            <div class="boleta__pay-recalc">
+              <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+              <span>El cálculo actual ({{ facade.money(resumen.remuneracionNeta) }}) cambió respecto a lo pagado ({{ facade.money(pago.montoReal) }}).</span>
+            </div>
+          }
           @if (pago.montoReal !== pago.montoCalculado) {
-            <div class="boleta__pay-note">Calculado: {{ facade.money(pago.montoCalculado) }}</div>
+            <div class="boleta__pay-note">Calculado al pagar: {{ facade.money(pago.montoCalculado) }}</div>
           }
           @if (pago.fechaPago) {
             <div class="boleta__pay-note">Registrado el {{ facade.ajusteDate(pago.fechaPago) }}</div>
@@ -708,6 +649,63 @@
             Guardar liderazgo
           </button>
         </div>
+
+        <div class="boleta__section-title">Bono adicional (bonificación)</div>
+        <p class="billing-hint">Suma al neto a depositar como una bonificación de este periodo.</p>
+        <div class="billing-form-row">
+          <label class="billing-field">
+            <span>Monto</span>
+            <input type="number" min="0" step="0.01" [ngModel]="facade.bonoAdicionalMonto()" (ngModelChange)="facade.bonoAdicionalMonto.set($event)" />
+          </label>
+          <label class="billing-field billing-field--wide">
+            <span>Comentario</span>
+            <input type="text" [ngModel]="facade.bonoAdicionalComentario()" (ngModelChange)="facade.bonoAdicionalComentario.set($event)" />
+          </label>
+          <button class="billing-primary-action" type="button" (click)="facade.saveBonoAdicional()" [disabled]="facade.isSavingAdjustment()">
+            <i class="pi pi-save" aria-hidden="true"></i>
+            Guardar bono
+          </button>
+        </div>
+        <div class="billing-adjustment-history">
+          @for (item of facade.employeeBonosAdicionales(); track item.id) {
+            <div>
+              <strong>{{ facade.money(item.monto) }}</strong>
+              <span>{{ item.comentario }}</span>
+              <small>{{ facade.ajusteDate(item.registradoAt) }}</small>
+            </div>
+          } @empty {
+            <p>No hay bonos adicionales registrados para este colaborador.</p>
+          }
+        </div>
+
+        <div class="boleta__section-title">Adelanto de sueldo (descuento)</div>
+        <p class="billing-hint">Se descuenta del neto a depositar como un adelanto entregado antes del pago.</p>
+        <div class="billing-form-row">
+          <label class="billing-field">
+            <span>Monto</span>
+            <input type="number" min="0" step="0.01" [ngModel]="facade.adelantoMonto()" (ngModelChange)="facade.adelantoMonto.set($event)" />
+          </label>
+          <label class="billing-field billing-field--wide">
+            <span>Comentario</span>
+            <input type="text" [ngModel]="facade.adelantoDescripcion()" (ngModelChange)="facade.adelantoDescripcion.set($event)" />
+          </label>
+          <button class="billing-primary-action" type="button" (click)="facade.saveAdelanto()" [disabled]="facade.isSavingAdjustment()">
+            <i class="pi pi-save" aria-hidden="true"></i>
+            Guardar adelanto
+          </button>
+        </div>
+        <div class="billing-adjustment-history">
+          @for (item of facade.employeeAdelantos(); track item.id) {
+            <div>
+              <strong>{{ facade.money(item.monto) }}</strong>
+              <span>{{ item.descripcion }}</span>
+              <small>{{ facade.ajusteDate(item.registradoAt) }}</small>
+            </div>
+          } @empty {
+            <p>No hay adelantos registrados para este colaborador.</p>
+          }
+        </div>
+      </div>
       </div>
     </div>
   }
