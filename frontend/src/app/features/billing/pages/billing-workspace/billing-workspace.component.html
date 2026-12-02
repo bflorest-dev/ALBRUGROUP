@@ -249,7 +249,7 @@
             </td>
             <td class="billing-band--bonus billing-data">{{ facade.money(row.totalBonificaciones) }}</td>
             <td class="billing-sticky-column billing-sticky-column--right billing-sticky-column--net billing-net billing-data">
-              {{ facade.money(row.remuneracionNeta) }}
+              {{ facade.money(facade.netoFinal(row.idEmpleado, row.remuneracionNeta)) }}
             </td>
             <td class="billing-sticky-column billing-sticky-column--right billing-sticky-column--actions billing-actions-cell">
               <div class="billing-actions-cell__inner">

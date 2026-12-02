@@ -113,8 +113,6 @@ export class AttendanceDayReportComponent {
   readonly reporte = input<ReporteDiaResponse | null>(null);
   readonly loading = input(false);
   readonly error = input<string | null>(null);
-  /** Los consumidores que ya muestran una excepción pueden ocultar el aviso redundante de jornada. */
-  readonly showNoScheduleMessage = input(true);
   /** PERSONAL oculta las cifras dentro de los bloques y deja el detalle en el tooltip/foco. */
   readonly variant = input<'legacy' | 'personal'>('legacy');
   protected readonly showSegmentLabels = computed(() => this.variant() !== 'personal');

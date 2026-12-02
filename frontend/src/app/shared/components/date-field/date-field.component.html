@@ -1,7 +1,8 @@
 <div
   class="date-field"
   [class.date-field--disabled]="isDisabled || readonly"
-  (pointerdown)="onCalendarNavigationPointerDown($event)"
+  (pointerdown)="onCalendarPointerDown($event)"
+  (click)="onCalendarClick($event)"
 >
   @if (label) {
     <label class="date-field__label" [attr.for]="inputId">{{ label }}</label>

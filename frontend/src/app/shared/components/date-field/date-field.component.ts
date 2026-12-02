@@ -94,7 +94,7 @@ export class DateFieldComponent implements ControlValueAccessor, AfterViewInit, 
 
     // PrimeNG puede emitir `null` antes de terminar de resolver una fecha escrita.
     // Conservamos el texto y sincronizamos el FormControl desde el input nativo.
-    const parsed = this.parseDisplayDate(manualValue);
+    const parsed = this.parseIsoDate(manualValue) ?? this.parseDisplayDate(manualValue);
     if (parsed) this.commitDate(parsed);
   }
 
@@ -177,7 +177,7 @@ export class DateFieldComponent implements ControlValueAccessor, AfterViewInit, 
     return true;
   }
 
-  protected onCalendarNavigationPointerDown(event: PointerEvent): void {
+  protected onCalendarPointerDown(event: PointerEvent): void {
     const target = event.target;
     if (!(target instanceof Element)) return;
 
@@ -195,7 +195,64 @@ export class DateFieldComponent implements ControlValueAccessor, AfterViewInit, 
       event.preventDefault();
       event.stopPropagation();
       this.datePicker?.navForward(event);
+      return;
     }
+
+    const day = target.closest<HTMLElement>('.p-datepicker-day');
+    if (!day || day.classList.contains('p-disabled')) return;
+
+    const date = this.parseCalendarDate(day.dataset['date']);
+    if (!date) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.commitDate(date)) {
+      this.onTouched();
+      this.closeCalendar();
+    }
+  }
+
+  protected onCalendarClick(event: MouseEvent): void {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const panel = target.closest<HTMLElement>('.p-datepicker-panel');
+    if (!panel || panel.closest('app-date-field') !== this.host.nativeElement) return;
+    if (!target.closest('.p-datepicker-day')) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  private closeCalendar(): void {
+    const datePicker = this.datePicker;
+    if (!datePicker) return;
+
+    const showOnFocus = datePicker.showOnFocus;
+    datePicker.showOnFocus = false;
+    datePicker.hideOverlay();
+    queueMicrotask(() => {
+      datePicker.showOnFocus = showOnFocus;
+    });
+  }
+
+  private parseCalendarDate(value: string | undefined): Date | null {
+    const match = value?.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (!match) return null;
+
+    const [, yearText, zeroBasedMonthText, dayText] = match;
+    const year = Number(yearText);
+    const month = Number(zeroBasedMonthText);
+    const day = Number(dayText);
+    const date = new Date(year, month, day);
+    if (
+      date.getFullYear() !== year ||
+      date.getMonth() !== month ||
+      date.getDate() !== day
+    ) {
+      return null;
+    }
+    return date;
   }
 
   private formatDisplayDate(date: Date): string {

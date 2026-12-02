@@ -112,12 +112,11 @@
                       (guardar)="saveEditor(day.fecha, $event)"
                       (crear)="createEditor(day.fecha, $event)"
                     />
-                  } @else {
+                  } @else if (!day.tipoDiaNoLaborable) {
                     <app-attendance-day-report
                       [reporte]="attendance.dayReport()"
                       [loading]="attendance.isLoadingDay()"
                       [error]="attendance.dayError()"
-                      [showNoScheduleMessage]="!day.tipoDiaNoLaborable"
                       variant="personal"
                     />
                   }

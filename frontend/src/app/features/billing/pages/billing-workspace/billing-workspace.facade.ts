@@ -61,10 +61,12 @@ export class BillingWorkspaceFacade {
     let pagados = 0;
     let montoPagado = 0;
     for (const r of rows) {
-      gasto += Number(r.remuneracionNeta ?? 0);
+      const pago = pagos.get(r.idEmpleado);
+      // Gasto total = lo que realmente se desembolsa: monto real pagado donde ya se pago, calculado donde no
+      // (consistente con la columna "Remuneracion neta").
+      gasto += pago ? Number(pago.montoReal ?? 0) : Number(r.remuneracionNeta ?? 0);
       descuentos += Number(r.totalDescuento ?? 0);
       bonificaciones += Number(r.totalBonificaciones ?? 0);
-      const pago = pagos.get(r.idEmpleado);
       if (pago) {
         pagados += 1;
         montoPagado += Number(pago.montoReal ?? 0);
@@ -425,6 +427,12 @@ export class BillingWorkspaceFacade {
 
   pagoDe(idEmpleado: number): PagoResponse | undefined {
     return this.pagosByEmpleado().get(idEmpleado);
+  }
+
+  /** Neto a mostrar: el monto real pagado si ya se registro el pago; si no, el calculado. */
+  netoFinal(idEmpleado: number, calculado: number): number {
+    const pago = this.pagosByEmpleado().get(idEmpleado);
+    return pago ? Number(pago.montoReal) : Number(calculado);
   }
 
   /** Monto calculado de un bono para el empleado del resumen (desde los detalles de la planilla).
