@@ -40,7 +40,7 @@ import {
   telefonoValidator
 } from '../utils/bitacora-input.rules';
 
-export type BitacoraTab = 'datos' | 'direccion' | 'oferta' | 'historial';
+export type BitacoraTab = 'datos' | 'direccion' | 'oferta' | 'historial' | 'instalacion';
 
 const IDENTIDAD_LABELS: Record<string, string> = {
   prefijo: 'Prefijo',
@@ -126,6 +126,10 @@ export class BitacoraFacade {
     const idActual = this.detalle()?.id;
     return (this.cluster()?.oportunidades ?? []).filter((o) => o.id !== idActual);
   });
+  readonly tieneInstalacion = computed(() => {
+    const etapa = (this.detalle()?.etapa ?? '').toUpperCase();
+    return etapa === 'VENTA' || etapa === 'POSTVENTA';
+  });
 
   // Reestructuración (intercambiar leads / mover lead) desde el drawer.
   readonly modoReestructurar = signal<'none' | 'swap' | 'move'>('none');
@@ -146,6 +150,12 @@ export class BitacoraFacade {
   // Recálculo de resúmenes de etapa desde eventos.
   readonly recalculandoResumenes = signal(false);
   readonly recalculoOk = signal(false);
+
+  // Corrección de instalación (SEC, SOT, fechaInstalación → recalcula calendario postventa).
+  readonly corrigiendoInstalacion = signal(false);
+  readonly correccionInstalacionOk = signal(false);
+  readonly errorInstalacion = signal<string | null>(null);
+  readonly fechaInstalacionActual = signal<string | null>(null);
 
   readonly identidadForm: FormGroup = this.fb.group({
     prefijo: [''],
@@ -464,6 +474,9 @@ export class BitacoraFacade {
     this.detalle.set(null);
     this.guardadoOk.set(false);
     this.recalculoOk.set(false);
+    this.correccionInstalacionOk.set(false);
+    this.errorInstalacion.set(null);
+    this.fechaInstalacionActual.set(null);
     this.error.set(null);
     this.modoReestructurar.set('none');
     this.reestructuraMsg.set(null);
@@ -486,6 +499,7 @@ export class BitacoraFacade {
       });
     this.recargarHistorial(idLead);
     this.cargarCluster(idLead);
+    this.cargarFechaInstalacion(idLead);
   }
 
   private cargarCluster(idLead: number): void {
@@ -678,6 +692,51 @@ export class BitacoraFacade {
         next: () => this.recalculoOk.set(true),
         error: () => this.error.set('No se pudieron recalcular los resúmenes. Verifica los permisos e inténtalo de nuevo.')
       });
+  }
+
+  corregirInstalacion(sec: string | null, sot: string | null, fechaInstalacion: string | null): void {
+    const detalle = this.detalle();
+    if (!detalle || this.corrigiendoInstalacion()) return;
+
+    const request: Record<string, unknown> = {};
+    if (sec !== null) request['sec'] = sec;
+    if (sot !== null) request['sot'] = sot;
+    if (fechaInstalacion !== null) request['fechaInstalacion'] = fechaInstalacion;
+
+    if (!Object.keys(request).length) {
+      this.errorInstalacion.set('Modifica al menos un campo para corregir.');
+      return;
+    }
+
+    this.corrigiendoInstalacion.set(true);
+    this.errorInstalacion.set(null);
+    this.correccionInstalacionOk.set(false);
+    this.service
+      .corregirInstalacion(detalle.id, request)
+      .pipe(finalize(() => this.corrigiendoInstalacion.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.correccionInstalacionOk.set(true);
+          if (res.fechaInstalacionNueva) this.fechaInstalacionActual.set(res.fechaInstalacionNueva);
+          this.recargar(detalle.id);
+        },
+        error: (error: unknown) => {
+          const apiError = this.extraerErrorApi(error);
+          this.errorInstalacion.set(apiError.message);
+        }
+      });
+  }
+
+  private cargarFechaInstalacion(idLead: number): void {
+    const query: PageQuery = { pageNumber: 0, pageSize: 50, sortBy: 'createdAt', direction: 'desc' };
+    this.service.listarHistorial(idLead, query, 'TIPIFICACION').subscribe({
+      next: (page) => {
+        const instalado = (page.content ?? []).find(
+          (e) => (e.tipificacion ?? '').toUpperCase() === 'INSTALADO'
+        );
+        this.fechaInstalacionActual.set(instalado?.fechaInstalacion ?? null);
+      }
+    });
   }
 
   // Recarga detalle + historial + cluster del lead abierto tras una reestructuración.

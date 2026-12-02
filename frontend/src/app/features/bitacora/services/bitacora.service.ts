@@ -5,6 +5,8 @@ import { API_CONSTANTS } from '../../../core/constants/api.constants';
 import {
   EventoResponse,
   LeadDetalleResponse,
+  LeadInstalacionCorreccionRequest,
+  LeadInstalacionCorreccionResponse,
   LeadPage,
   PlanResponse,
   PageQuery,
@@ -82,6 +84,13 @@ export class BitacoraService {
 
   eliminarLeadIntegral(idLead: number): Observable<void> {
     return this.http.delete<void>(`${this.leadUrl}/preventa/${idLead}`);
+  }
+
+  corregirInstalacion(idLead: number, request: LeadInstalacionCorreccionRequest): Observable<LeadInstalacionCorreccionResponse> {
+    return this.http.patch<LeadInstalacionCorreccionResponse>(
+      `${API_CONSTANTS.gatewayBaseUrl}/leads/venta/${idLead}/corregir-instalacion`,
+      request
+    );
   }
 
   recalcularResumenes(idLead: number): Observable<void> {

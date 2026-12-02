@@ -228,6 +228,9 @@
           Historial
           @if (f.evtCount() > 0) { <span class="badge">{{ f.evtCount() }}</span> }
         </button>
+        @if (f.tieneInstalacion()) {
+          <button type="button" class="tab" [class.active]="f.tab() === 'instalacion'" (click)="setTab('instalacion')">Instalación</button>
+        }
       </nav>
 
       <div class="dbody">
@@ -477,6 +480,56 @@
                 }
               </div>
             }
+          </section>
+        }
+
+        <!-- INSTALACIÓN -->
+        @if (f.tab() === 'instalacion') {
+          <section class="panel instalacion-panel">
+            <div class="grouptitle">Datos de instalación</div>
+            <p class="instalacion-note">
+              Corregir la fecha de instalación recalcula automáticamente el calendario de facturación postventa (día de corte, bloque, prorrateo) y el corte asignado al lead.
+            </p>
+            <div class="fgrid">
+              <div class="field">
+                <label>Fecha de instalación</label>
+                <input type="date" class="mono" [value]="instalacionFecha()" (input)="onInstalacionFechaChange($event)" />
+                @if (f.fechaInstalacionActual()) {
+                  <span class="was">actual: <b>{{ fechaLegible(f.fechaInstalacionActual()) }}</b></span>
+                }
+              </div>
+              <div class="field">
+                <label>Día de corte actual</label>
+                <span class="readonly mono">{{ f.detalle()?.diaCorteFacturacion ?? '—' }}</span>
+              </div>
+              <div class="field">
+                <label>SEC <span class="hint">(9 dígitos)</span></label>
+                <input class="mono" [value]="instalacionSec()" (input)="onInstalacionSecChange($event)" inputmode="numeric" maxlength="9" placeholder="{{ f.detalle()?.sec || 'Sin SEC' }}" />
+              </div>
+              <div class="field">
+                <label>SOT <span class="hint">(8 dígitos)</span></label>
+                <input class="mono" [value]="instalacionSot()" (input)="onInstalacionSotChange($event)" inputmode="numeric" maxlength="8" placeholder="{{ f.detalle()?.sot || 'Sin SOT' }}" />
+              </div>
+            </div>
+
+            <div class="instalacion-actions">
+              @if (f.correccionInstalacionOk()) {
+                <div class="instalacion-ok">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7"/></svg>
+                  Corrección aplicada — calendario recalculado
+                </div>
+              }
+              @if (f.errorInstalacion(); as errMsg) {
+                <div class="instalacion-error">{{ errMsg }}</div>
+              }
+              <button type="button" class="btn primary" [disabled]="f.corrigiendoInstalacion() || !instalacionTieneCambios()" (click)="guardarCorreccionInstalacion()">
+                @if (f.corrigiendoInstalacion()) { <span class="spin light"></span> Corrigiendo… }
+                @else {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7"/></svg>
+                  Corregir instalación
+                }
+              </button>
+            </div>
           </section>
         }
       </div>

@@ -63,6 +63,11 @@ export class BitacoraPageComponent implements OnInit {
   protected readonly cargandoActaSubsanacion = signal(false);
   protected readonly errorActaSubsanacion = signal<string | null>(null);
 
+  // Instalación — campos editables para la corrección integral.
+  protected readonly instalacionFecha = signal('');
+  protected readonly instalacionSec = signal('');
+  protected readonly instalacionSot = signal('');
+
   protected readonly filtros: FiltroChip[] = [
     { label: 'Tipificación', accion: 'TIPIFICACION' },
     { label: 'Registro', accion: 'REGISTRO' },
@@ -217,6 +222,40 @@ export class BitacoraPageComponent implements OnInit {
   protected confirmarCorreccion(): void {
     this.actaAbierta.set(false);
     this.f.guardar(this.motivoControl.value);
+  }
+
+  // ── Instalación ────────────────────────────────────────
+
+  protected onInstalacionFechaChange(event: Event): void {
+    this.instalacionFecha.set((event.target as HTMLInputElement).value);
+  }
+
+  protected onInstalacionSecChange(event: Event): void {
+    this.instalacionSec.set((event.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 9));
+  }
+
+  protected onInstalacionSotChange(event: Event): void {
+    this.instalacionSot.set((event.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 8));
+  }
+
+  protected instalacionTieneCambios(): boolean {
+    return this.instalacionFecha() !== '' || this.instalacionSec() !== '' || this.instalacionSot() !== '';
+  }
+
+  protected guardarCorreccionInstalacion(): void {
+    const fecha = this.instalacionFecha() || null;
+    const sec = this.instalacionSec() || null;
+    const sot = this.instalacionSot() || null;
+    this.f.corregirInstalacion(sec, sot, fecha);
+  }
+
+  protected fechaLegible(iso?: string | null): string {
+    if (!iso) return '—';
+    const parts = iso.split('T')[0].split('-');
+    if (parts.length < 3) return iso;
+    const day = Number(parts[2]);
+    const month = MESES[Number(parts[1]) - 1] ?? parts[1];
+    return `${day} ${month} ${parts[0]}`;
   }
 
   // ── Presentación ──────────────────────────────────────
