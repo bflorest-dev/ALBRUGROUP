@@ -207,6 +207,10 @@ export class EmployeeWorkspaceDrawerComponent {
   protected readonly contractorOptions = signal<EmpresaContratistaResponse[]>([]);
   protected readonly contract = signal<ContratoResponse | null>(null);
   protected readonly contractHistory = signal<ContratoResponse[]>([]);
+  protected readonly historicalContracts = computed(() => {
+    const currentId = this.contract()?.id;
+    return this.contractHistory().filter((item) => item.id !== currentId);
+  });
   protected readonly schedule = this.scheduleFacade.schedule;
   protected readonly isLoadingEmployment = signal(false);
   protected readonly isLoadingEmployee = signal(false);
@@ -215,6 +219,8 @@ export class EmployeeWorkspaceDrawerComponent {
   protected readonly isDismissing = signal(false);
   protected readonly isSavingContract = signal(false);
   protected readonly isEditingContract = signal(false);
+  protected readonly editingContractId = signal<number | null>(null);
+  protected readonly isEditingHistoricalContract = signal(false);
   protected readonly isSavingTeam = signal(false);
   protected readonly isSavingProviders = signal(false);
   protected readonly actionError = signal('');
@@ -410,6 +416,8 @@ export class EmployeeWorkspaceDrawerComponent {
       this.resetDayConfirming.set(false);
       this.schedulePendingDeletion.set(null);
       this.isEditingContract.set(false);
+      this.editingContractId.set(null);
+      this.isEditingHistoricalContract.set(false);
       this.editDataSection.set(null);
       this.employeeDetails.set(null);
       this.contractorOptions.set([]);
@@ -537,9 +545,9 @@ export class EmployeeWorkspaceDrawerComponent {
     return roles.includes('ADMINISTRADOR') || roles.includes('RRHH');
   }
 
-  protected canEditContract(): boolean {
+  protected canEditContract(target: ContratoResponse | null = this.contract()): boolean {
     return this.canViewContract()
-      && canEditVigenteContract(this.session.session()?.roles ?? [], !!this.contract());
+      && canEditVigenteContract(this.session.session()?.roles ?? [], !!target);
   }
 
   protected canViewContract(): boolean {
@@ -803,6 +811,8 @@ export class EmployeeWorkspaceDrawerComponent {
 
     const current = this.contract();
     this.isEditingContract.set(false);
+    this.editingContractId.set(null);
+    this.isEditingHistoricalContract.set(false);
     this.contractForm.reset({
       categoriaPersonal: current?.categoriaPersonal ?? 'ESTRUCTURAL',
       regimen: current?.regimen ?? 'PLANILLA',
@@ -824,21 +834,25 @@ export class EmployeeWorkspaceDrawerComponent {
     this.openContractForm();
   }
 
-  protected openEditContract(): void {
+  protected openEditContract(target: ContratoResponse): void {
+    if (!this.canEditContract(target)) return;
+
     const current = this.contract();
-    if (!current || !this.canEditContract()) return;
+    const isHistorical = !current || target.id !== current.id;
 
     this.isEditingContract.set(true);
+    this.editingContractId.set(target.id);
+    this.isEditingHistoricalContract.set(isHistorical);
     this.contractForm.reset({
-      categoriaPersonal: current.categoriaPersonal ?? 'ESTRUCTURAL',
-      regimen: current.regimen ?? 'PLANILLA',
-      modalidad: current.modalidad ?? 'FULL_TIME',
-      seguroSalud: current.seguroSalud ?? 'ESSALUD',
-      sistemaPensiones: current.sistemaPensiones ?? 'ONP',
-      sueldoBase: current.sueldoBase ?? 1130,
-      fechaInicio: current.fechaInicio,
-      fechaFinHabilitada: !!current.fechaFin,
-      fechaFin: current.fechaFin ?? ''
+      categoriaPersonal: target.categoriaPersonal ?? 'ESTRUCTURAL',
+      regimen: target.regimen ?? 'PLANILLA',
+      modalidad: target.modalidad ?? 'FULL_TIME',
+      seguroSalud: target.seguroSalud ?? 'ESSALUD',
+      sistemaPensiones: target.sistemaPensiones ?? 'ONP',
+      sueldoBase: target.sueldoBase ?? 1130,
+      fechaInicio: target.fechaInicio,
+      fechaFinHabilitada: isHistorical || !!target.fechaFin,
+      fechaFin: target.fechaFin ?? ''
     });
     this.clearActionFeedback();
     this.subview.set('contrato-form');
@@ -903,6 +917,7 @@ export class EmployeeWorkspaceDrawerComponent {
   }
 
   protected toggleContractEndDate(enabled: boolean): void {
+    if (this.isEditingHistoricalContract()) return;
     this.contractForm.controls.fechaFinHabilitada.setValue(enabled);
     if (!enabled) this.contractForm.controls.fechaFin.setValue('');
   }
@@ -917,8 +932,11 @@ export class EmployeeWorkspaceDrawerComponent {
     }
     const raw = this.contractForm.getRawValue();
     const editing = this.isEditingContract();
+    const editingId = this.editingContractId();
+    const editingHistorical = this.isEditingHistoricalContract();
+    if (editing && editingId === null) return;
     const request: ActualizarContratoVigenteRequest = {
-      categoriaPersonal: raw.categoriaPersonal as 'ESTRUCTURAL' | 'OPERATIVO',
+      categoriaPersonal: raw.categoriaPersonal as 'ESTRUCTURAL' | 'OPERATIVO' | 'MANTENIMIENTO',
       regimen: raw.regimen,
       modalidad: raw.modalidad,
       seguroSalud: raw.regimen === 'PLANILLA' ? raw.seguroSalud || null : null,
@@ -931,15 +949,17 @@ export class EmployeeWorkspaceDrawerComponent {
     this.clearActionFeedback();
     try {
       const saved = editing
-        ? await firstValueFrom(this.rrhh.actualizarContratoVigente(row.employee.idEmpleado, request))
+        ? await firstValueFrom(this.rrhh.actualizarContrato(editingId!, request))
         : await firstValueFrom(this.rrhh.registrarContrato(row.employee.idEmpleado, request));
-      this.contract.set(saved);
+      if (!editing || editingId === this.contract()?.id) this.contract.set(saved);
       await this.loadContractHistory(row.employee.idEmpleado);
       this.subview.set('none');
       this.isEditingContract.set(false);
+      this.editingContractId.set(null);
+      this.isEditingHistoricalContract.set(false);
       const rehire = !editing && this.isInactiveEmployee();
       this.actionSuccess.set(editing
-        ? 'Contrato vigente actualizado. El horario continúa siendo una gestión independiente.'
+        ? `${editingHistorical ? 'Contrato histórico' : 'Contrato vigente'} actualizado. El horario continúa siendo una gestión independiente.`
         : rehire
           ? 'Empleado recontratado y acceso activado. El horario continúa siendo una gestión independiente.'
           : 'Contrato registrado. El horario continúa siendo una gestión independiente.');
@@ -947,7 +967,7 @@ export class EmployeeWorkspaceDrawerComponent {
     } catch (error) {
       this.actionError.set(formatApiErrorMessage(
         error as HttpErrorResponse,
-        editing ? 'No se pudo actualizar el contrato vigente.' : 'No se pudo registrar el contrato.'
+        editing ? `No se pudo actualizar ${editingHistorical ? 'el contrato histórico.' : 'el contrato vigente.'}` : 'No se pudo registrar el contrato.'
       ));
     } finally {
       this.isSavingContract.set(false);
@@ -958,6 +978,8 @@ export class EmployeeWorkspaceDrawerComponent {
     this.subview.set('none');
     this.resetDayConfirming.set(false);
     this.isEditingContract.set(false);
+    this.editingContractId.set(null);
+    this.isEditingHistoricalContract.set(false);
     this.clearActionFeedback();
   }
 

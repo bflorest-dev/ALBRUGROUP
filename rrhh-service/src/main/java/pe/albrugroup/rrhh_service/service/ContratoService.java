@@ -92,17 +92,53 @@ public class ContratoService implements IContrato {
                 .findContratoVigenteByEmpleadoId(idEmpleado, hoy)
                 .orElseThrow(() -> new NotFoundException(Contrato.class, idEmpleado));
 
-        validarVigenciaContratoEditado(request.getFechaInicio(), request.getFechaFin(), hoy);
+        return actualizarContratoEncontrado(idEmpleado, contrato, request, hoy, true);
+    }
+
+    @Override
+    public ContratoResponse actualizarContrato(Long contratoId,
+                                               ActualizarContratoVigenteRequest request) {
+        normalizarCategoriaPersonal(request);
+        validarPuestoContratable(request.getPuestoTrabajo());
+
+        LocalDate hoy = LocalDate.now();
+        Contrato contrato = contratoRepository.findById(contratoId)
+                .orElseThrow(() -> new NotFoundException(Contrato.class, contratoId));
+        boolean contratoVigente = esContratoVigente(contrato, hoy);
+        return actualizarContratoEncontrado(contrato.getEmpleado().getId(), contrato, request, hoy, contratoVigente);
+    }
+
+    private ContratoResponse actualizarContratoEncontrado(Long idEmpleado,
+                                                          Contrato contrato,
+                                                          ActualizarContratoVigenteRequest request,
+                                                          LocalDate hoy,
+                                                          boolean contratoVigente) {
+        if (contratoVigente) {
+            validarVigenciaContratoEditado(request.getFechaInicio(), request.getFechaFin(), hoy);
+        } else {
+            validarVigenciaContratoHistorico(request.getFechaInicio(), request.getFechaFin(), hoy);
+        }
+
         List<Contrato> contratosSolapados = contratoRepository.findContratosSolapadosExceptoId(
                 idEmpleado,
                 contrato.getId(),
                 request.getFechaInicio(),
                 request.getFechaFin()
         );
-        ajustarContratosAnteriores(contratosSolapados, request.getFechaInicio(), request.getFechaFin());
+
+        if (contratoVigente) {
+            ajustarContratosAnteriores(contratosSolapados, request.getFechaInicio(), request.getFechaFin());
+        } else if (!contratosSolapados.isEmpty()) {
+            throw conflictoDeSolapamiento(request.getFechaInicio(), request.getFechaFin());
+        }
 
         mapper.updateContrato(request, contrato);
         return mapper.toResponse(contratoRepository.save(contrato));
+    }
+
+    private boolean esContratoVigente(Contrato contrato, LocalDate hoy) {
+        return !contrato.getFechaInicio().isAfter(hoy)
+                && (contrato.getFechaFin() == null || !contrato.getFechaFin().isBefore(hoy));
     }
 
     private void ajustarContratosAnteriores(List<Contrato> contratosSolapados,
@@ -208,6 +244,20 @@ public class ContratoService implements IContrato {
         }
         if (fechaFin != null && fechaFin.isBefore(hoy)) {
             throw new BadRequestException("La fecha de fin debe mantener vigente el contrato actual");
+        }
+    }
+
+    private void validarVigenciaContratoHistorico(LocalDate fechaInicio,
+                                                  LocalDate fechaFin,
+                                                  LocalDate hoy) {
+        if (fechaFin == null) {
+            throw new BadRequestException("Un contrato histórico debe tener fecha de finalización");
+        }
+        if (fechaFin.isBefore(fechaInicio)) {
+            throw new BadRequestException("La fecha de fin no puede ser anterior a la fecha de inicio");
+        }
+        if (!fechaFin.isBefore(hoy)) {
+            throw new BadRequestException("La fecha de fin de un contrato histórico debe ser anterior a la fecha actual");
         }
     }
 

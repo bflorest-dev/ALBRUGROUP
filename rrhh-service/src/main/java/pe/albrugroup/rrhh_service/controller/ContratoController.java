@@ -63,6 +63,16 @@ public class ContratoController {
         return ResponseEntity.ok(contratoService.actualizarContratoVigente(id, request));
     }
 
+    @Operation(summary = "Editar contrato",
+            description = "Actualiza un contrato existente, vigente o histórico, sin crear un nuevo registro.")
+    @PutMapping("/{id}") @PreAuthorize("hasAuthority('UPDATE_CONTRATOS')")
+    public ResponseEntity<ContratoResponse> actualizarContrato(
+            @Valid @RequestBody ActualizarContratoVigenteRequest request,
+            @Parameter(description = "ID del contrato", example = "25")
+            @PathVariable @Positive Long id) {
+        return ResponseEntity.ok(contratoService.actualizarContrato(id, request));
+    }
+
     @GetMapping("/internal/billing/banco/{idEmpleado}")
     @PreAuthorize("hasAuthority('SERVICE_INTERNAL')")
     public ResponseEntity<EmpleadoBancoResponse> obtenerDatosBancarios(

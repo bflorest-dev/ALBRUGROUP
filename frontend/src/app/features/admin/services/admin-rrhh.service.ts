@@ -92,6 +92,13 @@ export class AdminRrhhService {
     return this.http.put<ContratoResponse>(`${this.contratosUrl}/${empleadoId}/vigente`, request);
   }
 
+  actualizarContrato(
+    contratoId: number,
+    request: ActualizarContratoVigenteRequest
+  ): Observable<ContratoResponse> {
+    return this.http.put<ContratoResponse>(`${this.contratosUrl}/${contratoId}`, request);
+  }
+
   listarContratos(empleadoId: number, pageNumber = 0, pageSize = 20): Observable<PageResponse<ContratoResponse>> {
     const params = new HttpParams()
       .set('pageNumber', pageNumber)

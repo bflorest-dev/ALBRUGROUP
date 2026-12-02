@@ -177,6 +177,52 @@ class ContratoServiceTest {
         verify(contratoRepository, never()).findContratosSolapadosExceptoId(any(), any(), any(), any());
     }
 
+    @Test
+    void actualizaUnContratoHistoricoPorSuIdSinCambiarElEstadoDelEmpleado() {
+        Contrato contrato = Contrato.builder()
+                .id(18L)
+                .empleado(Empleado.builder().id(EMPLEADO_ID).build())
+                .fechaInicio(LocalDate.now().minusDays(90))
+                .fechaFin(LocalDate.now().minusDays(30))
+                .build();
+        ActualizarContratoVigenteRequest request = requestVigente();
+        request.setFechaInicio(LocalDate.now().minusDays(90));
+        request.setFechaFin(LocalDate.now().minusDays(20));
+        ContratoResponse response = new ContratoResponse();
+        when(contratoRepository.findById(contrato.getId())).thenReturn(Optional.of(contrato));
+        when(contratoRepository.findContratosSolapadosExceptoId(
+                eq(EMPLEADO_ID), eq(contrato.getId()), eq(request.getFechaInicio()), eq(request.getFechaFin())))
+                .thenReturn(List.of());
+        when(contratoRepository.save(same(contrato))).thenReturn(contrato);
+        when(mapper.toResponse(same(contrato))).thenReturn(response);
+
+        ContratoResponse resultado = contratoService.actualizarContrato(contrato.getId(), request);
+
+        assertThat(resultado).isSameAs(response);
+        verify(mapper).updateContrato(same(request), same(contrato));
+        verify(contratoRepository).save(same(contrato));
+        verify(contratoRepository, never()).findContratoVigenteByEmpleadoId(any(), any());
+    }
+
+    @Test
+    void rechazaEditarUnContratoHistoricoSinFechaDeFin() {
+        Contrato contrato = Contrato.builder()
+                .id(18L)
+                .empleado(Empleado.builder().id(EMPLEADO_ID).build())
+                .fechaInicio(LocalDate.now().minusDays(90))
+                .fechaFin(LocalDate.now().minusDays(30))
+                .build();
+        ActualizarContratoVigenteRequest request = requestVigente();
+        when(contratoRepository.findById(contrato.getId())).thenReturn(Optional.of(contrato));
+
+        assertThatThrownBy(() -> contratoService.actualizarContrato(contrato.getId(), request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("histórico");
+
+        verify(contratoRepository, never()).findContratosSolapadosExceptoId(any(), any(), any(), any());
+        verify(contratoRepository, never()).save(any());
+    }
+
     private Contrato contratoVigente() {
         return Contrato.builder()
                 .id(20L)
