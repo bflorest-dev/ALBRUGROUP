@@ -800,13 +800,15 @@
 .boleta__paper {
   position: relative;
   background: #fff;
-  border-radius: 0 0 14px 14px;
   --perf: 10px;
   -webkit-mask:
-    radial-gradient(var(--perf) at 50% 0, #0000 97%, #000) 50% 0 / calc(var(--perf) * 2.4) 100% repeat-x;
+    radial-gradient(var(--perf) at 50% 0, #0000 97%, #000) 50% 0 / calc(var(--perf) * 2.4) 100% repeat-x,
+    radial-gradient(var(--perf) at 50% 100%, #0000 97%, #000) 50% 100% / calc(var(--perf) * 2.4) 100% repeat-x;
+  -webkit-mask-composite: source-in;
   mask:
-    radial-gradient(var(--perf) at 50% 0, #0000 97%, #000) 50% 0 / calc(var(--perf) * 2.4) 100% repeat-x;
-  filter: drop-shadow(0 12px 26px rgba(15, 23, 42, 0.18));
+    radial-gradient(var(--perf) at 50% 0, #0000 97%, #000) 50% 0 / calc(var(--perf) * 2.4) 100% repeat-x,
+    radial-gradient(var(--perf) at 50% 100%, #0000 97%, #000) 50% 100% / calc(var(--perf) * 2.4) 100% repeat-x;
+  mask-composite: intersect;
 }
 
 .boleta__paper--paid {
