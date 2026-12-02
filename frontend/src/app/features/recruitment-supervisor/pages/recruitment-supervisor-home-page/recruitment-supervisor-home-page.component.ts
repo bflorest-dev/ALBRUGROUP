@@ -130,9 +130,8 @@ export class RecruitmentSupervisorHomePageComponent implements OnInit {
     this.facade.setSort(field);
   }
 
-  protected sortIcon(field: SupervisorSortField): string {
-    if (this.facade.sortField() !== field) return 'ti ti-arrows-sort';
-    return this.facade.sortDirection() === 'asc' ? 'ti ti-chevron-up' : 'ti ti-chevron-down';
+  protected sortIcon(): string {
+    return 'ti ti-arrows-sort';
   }
 
   protected sortState(field: SupervisorSortField): 'ascending' | 'descending' | 'none' {

@@ -19,6 +19,8 @@ export type RecruiterOperationalDrawer = 'none' | 'detail';
 export type RecruiterOperationalActionState = 'idle' | 'loading' | 'success' | 'error';
 export type ContactChannel = 'LLAMADA' | 'WHATSAPP';
 export type RecruiterOperationalPeriod = 'RECIENTES' | 'MES_ACTUAL' | 'MES_ANTERIOR' | 'HISTORICO' | 'PERSONALIZADO';
+export type RecruiterOperationalSortField = 'createdAt' | 'ultimaGestionAt';
+export type RecruiterOperationalSortDirection = 'asc' | 'desc';
 
 const EMPTY_SUMMARY: ResumenReclutadorResponse = {
   negocio: 'WIN',
@@ -82,6 +84,8 @@ export class RecruiterOperationalInboxFacade {
   readonly periodoFilter = signal<RecruiterOperationalPeriod>('RECIENTES');
   readonly customFechaDesde = signal('');
   readonly customFechaHasta = signal('');
+  readonly sortField = signal<RecruiterOperationalSortField>('createdAt');
+  readonly sortDirection = signal<RecruiterOperationalSortDirection>('desc');
 
   readonly tipificaciones = computed(() => this.catalogo().tipificaciones);
   readonly filteredRows = computed(() => {
@@ -135,7 +139,12 @@ export class RecruiterOperationalInboxFacade {
 
     const negocio = this.negocioScope.active();
     const periodQuery = periodQueryOverride ?? this.periodQuery();
-    forkJoin(statuses.map((status) => this.loadAllPages(status, negocio, idTipificacion, periodQuery)))
+    const effectivePeriodQuery = selectedStatus === 'NO_INTERESADO'
+      && !periodQueryOverride
+      && this.periodoFilter() === 'RECIENTES'
+      ? { ...periodQuery, incluirHistoricos: true }
+      : periodQuery;
+    forkJoin(statuses.map((status) => this.loadAllPages(status, negocio, idTipificacion, effectivePeriodQuery)))
       .pipe(
         timeout(this.requestTimeoutMs),
         finalize(() => {
@@ -150,9 +159,7 @@ export class RecruiterOperationalInboxFacade {
             rows.forEach((row) => rowsById.set(row.id, row));
           });
 
-          const rows = [...rowsById.values()].sort((left, right) =>
-            new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime()
-          );
+          const rows = [...rowsById.values()].sort((left, right) => this.compareRows(left, right));
           this.rows.set(rows);
           this.loadResponsibleEmployees(rows);
         },
@@ -178,7 +185,9 @@ export class RecruiterOperationalInboxFacade {
       idTipificacion,
       periodQuery.fechaDesde,
       periodQuery.fechaHasta,
-      periodQuery.incluirHistoricos
+      periodQuery.incluirHistoricos,
+      this.sortField(),
+      this.sortDirection()
     ).pipe(
       switchMap((firstPage) => {
         const totalPages = Math.max(firstPage.totalPages || 0, firstPage.content.length ? 1 : 0);
@@ -191,7 +200,9 @@ export class RecruiterOperationalInboxFacade {
             idTipificacion,
             periodQuery.fechaDesde,
             periodQuery.fechaHasta,
-            periodQuery.incluirHistoricos
+            periodQuery.incluirHistoricos,
+            this.sortField(),
+            this.sortDirection()
           )
         );
 
@@ -228,6 +239,16 @@ export class RecruiterOperationalInboxFacade {
 
   setTipificacionFilter(value: string): void {
     this.tipificacionFilter.set(Number(value) || 0);
+    this.load();
+  }
+
+  setSort(field: RecruiterOperationalSortField): void {
+    if (this.sortField() === field) {
+      this.sortDirection.set(this.sortDirection() === 'desc' ? 'asc' : 'desc');
+    } else {
+      this.sortField.set(field);
+      this.sortDirection.set('desc');
+    }
     this.load();
   }
 
@@ -297,6 +318,21 @@ export class RecruiterOperationalInboxFacade {
     const month = `${date.getMonth() + 1}`.padStart(2, '0');
     const day = `${date.getDate()}`.padStart(2, '0');
     return `${date.getFullYear()}-${month}-${day}`;
+  }
+
+  private compareRows(left: PostulacionResponse, right: PostulacionResponse): number {
+    const leftValue = this.sortField() === 'createdAt' ? left.createdAt : left.ultimaGestionAt;
+    const rightValue = this.sortField() === 'createdAt' ? right.createdAt : right.ultimaGestionAt;
+
+    if (!leftValue && rightValue) return 1;
+    if (leftValue && !rightValue) return -1;
+    if (!leftValue && !rightValue) return right.id - left.id;
+
+    const comparison = new Date(leftValue as string).getTime() - new Date(rightValue as string).getTime();
+    if (comparison !== 0) {
+      return this.sortDirection() === 'asc' ? comparison : -comparison;
+    }
+    return right.id - left.id;
   }
 
   private matchesPeriod(row: PostulacionResponse): boolean {
@@ -428,7 +464,7 @@ export class RecruiterOperationalInboxFacade {
       POSTULANTE: 'Por revisar',
       SIN_CONTACTO: 'Sin contacto',
       EN_GESTION: 'En gestión',
-      NO_INTERESADO: 'No interesado',
+      NO_INTERESADO: 'Dado de baja',
       RECHAZADO: 'Rechazado',
       RECLUTAMIENTO: 'Postulación',
       CAPACITACION: 'Capacitación',

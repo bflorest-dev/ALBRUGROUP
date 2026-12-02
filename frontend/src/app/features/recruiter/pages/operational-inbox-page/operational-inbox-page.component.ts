@@ -5,7 +5,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { DatePickerModule } from 'primeng/datepicker';
 import { Popover, PopoverModule } from 'primeng/popover';
 import { RecruitmentRealtimeService } from '../../../../core/services/recruitment-realtime.service';
-import { RecruiterOperationalInboxFacade, RecruiterOperationalPeriod } from '../../facades/recruiter-operational-inbox.facade';
+import { RecruiterOperationalInboxFacade, RecruiterOperationalPeriod, RecruiterOperationalSortField } from '../../facades/recruiter-operational-inbox.facade';
 import { GestionDrawerComponent } from '../../components/gestion-drawer/gestion-drawer.component';
 import { RecruiterPostulantesService } from '../../services/recruiter-postulantes.service';
 import { SesionMeetParticipanteResponse, SesionMeetResponse } from '../../../../shared/models/recruitment/sesion-meet-response';
@@ -36,7 +36,8 @@ export class OperationalInboxPageComponent implements OnInit {
     { value: 'POSTULANTE', label: 'Por revisar' },
     { value: 'SIN_CONTACTO', label: 'Sin contacto' },
     { value: 'EN_GESTION', label: 'En gestión' },
-    { value: 'RECHAZADO', label: 'Rechazado' }
+    { value: 'RECHAZADO', label: 'Rechazado' },
+    { value: 'NO_INTERESADO', label: 'Dado de baja' }
   ] as const;
   protected readonly periodoFilterOptions = [
     { value: 'RECIENTES', label: 'Bandeja operativa' },
@@ -158,6 +159,26 @@ export class OperationalInboxPageComponent implements OnInit {
 
   protected rowStatusClass(value: string | null | undefined): string {
     return (value ?? 'pendiente').toLowerCase().replace(/_/g, '-');
+  }
+
+  protected sortBy(field: RecruiterOperationalSortField): void {
+    this.facade.setSort(field);
+  }
+
+  protected sortIcon(): string {
+    return 'ti ti-arrows-sort';
+  }
+
+  protected sortState(field: RecruiterOperationalSortField): 'ascending' | 'descending' | 'none' {
+    if (this.facade.sortField() !== field) return 'none';
+    return this.facade.sortDirection() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  protected sortLabel(field: RecruiterOperationalSortField): string {
+    const label = field === 'createdAt' ? 'registro' : 'última gestión';
+    if (this.facade.sortField() !== field) return `Ordenar por ${label}`;
+    const direction = this.facade.sortDirection() === 'asc' ? 'ascendente' : 'descendente';
+    return `Ordenar por ${label}, actualmente ${direction}`;
   }
 
   protected filterLabel(options: ReadonlyArray<{ value: string; label: string }>, value: string): string {

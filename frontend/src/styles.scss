@@ -18,6 +18,37 @@ app-employee-access-panel .team-section {
   container-type: inline-size;
 }
 
+/* Drawer de resumen de pago (planilla): se adjunta al body, por eso va global.
+   La mascara difuminada se pasa por [maskStyle] en el template (el div de mascara
+   es suelto, sin hijos, asi que no es alcanzable por selector desde el panel).
+   Aqui: panel flotante sin fondo blanco + sin scrollbar visible. */
+.resumen-drawer.p-drawer {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.resumen-drawer .p-drawer-header {
+  display: none;
+}
+
+.resumen-drawer .p-drawer-content,
+.resumen-drawer .p-drawer-footer {
+  background: transparent;
+}
+
+.resumen-drawer .p-drawer-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  scrollbar-width: none;
+  overflow-y: auto;
+}
+
+.resumen-drawer .p-drawer-content::-webkit-scrollbar {
+  display: none;
+}
+
 /* Drawer Venta V2: estos paneles viven fuera del stacking-context del drawer. */
 body.venta-drawer-v2-open {
   :where(.p-select-overlay, .p-datepicker-panel, .p-popover) { z-index: 1405 !important; }

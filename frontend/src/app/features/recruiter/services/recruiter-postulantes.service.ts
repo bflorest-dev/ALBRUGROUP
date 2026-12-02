@@ -130,15 +130,17 @@ export class RecruiterPostulantesService {
     idTipificacion?: number,
     fechaDesde?: string | null,
     fechaHasta?: string | null,
-    incluirHistoricos = false
+    incluirHistoricos = false,
+    sortBy = 'createdAt',
+    direction = 'desc'
   ): Observable<PageResponse<PostulacionResponse>> {
     let params = new HttpParams()
       .set('estadoBandeja', estadoBandeja)
       .set('negocio', negocio)
       .set('pageNumber', pageNumber)
       .set('pageSize', pageSize)
-      .set('sortBy', 'updatedAt')
-      .set('direction', 'desc');
+      .set('sortBy', sortBy)
+      .set('direction', direction);
     if (idTipificacion) params = params.set('idTipificacion', idTipificacion);
     if (fechaDesde) params = params.set('fechaDesde', fechaDesde);
     if (fechaHasta) params = params.set('fechaHasta', fechaHasta);

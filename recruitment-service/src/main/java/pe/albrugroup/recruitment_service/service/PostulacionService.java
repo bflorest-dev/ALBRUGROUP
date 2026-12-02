@@ -764,11 +764,16 @@ public class PostulacionService {
             PageRequest pageRequest
     ) {
         validarRangoFechaBandeja(fechaDesde, fechaHasta);
-        Specification<Postulacion> spec = Specification.where(conEtapa(Etapa.RECLUTAMIENTO))
+        Specification<Postulacion> spec = Specification.where(
+                        estadoBandeja == EstadoBandejaPostulacion.NO_INTERESADO
+                                ? null
+                                : conEtapa(Etapa.RECLUTAMIENTO))
                 .and(conEstadoBandeja(estadoBandeja))
                 .and(conTipificacion(idTipificacion))
                 .and(conNegocio(negocio))
-                .and(excluyeEstadoBandeja(EstadoBandejaPostulacion.NO_INTERESADO));
+                .and(estadoBandeja == EstadoBandejaPostulacion.NO_INTERESADO
+                        ? null
+                        : excluyeEstadoBandeja(EstadoBandejaPostulacion.NO_INTERESADO));
 
         if (fechaDesde != null || fechaHasta != null) {
             spec = spec.and(creadaEnRango(fechaDesde, fechaHasta));
@@ -777,10 +782,7 @@ public class PostulacionService {
             spec = spec.and(enProcesoOReciente(limiteReciente));
         }
 
-        Page<PostulacionResponse> postulaciones = postulacionRepository.findAll(
-                        spec,
-                        paginationService.toPageable(pageRequest, POSTULACION_SORT_FIELDS)
-                )
+        Page<PostulacionResponse> postulaciones = obtenerPaginaSupervisor(spec, pageRequest)
                 .map(this::mapearPostulacionResponse);
         return PageResponse.from(postulaciones);
     }

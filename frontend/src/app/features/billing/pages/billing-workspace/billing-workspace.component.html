@@ -417,24 +417,25 @@
 <p-drawer
   [visible]="facade.resumenVisible()"
   position="right"
+  styleClass="resumen-drawer"
+  [modal]="true"
+  [maskStyle]="{ 'background-color': 'rgba(15, 23, 42, 0.22)', 'backdrop-filter': 'blur(6px) saturate(0.85)', '-webkit-backdrop-filter': 'blur(6px) saturate(0.85)' }"
   [style]="{ width: 'min(72rem, 98vw)' }"
   [showCloseIcon]="false"
   [blockScroll]="true"
   (visibleChange)="!$event && facade.closeResumen()"
 >
-  <ng-template #header>
-    <div class="billing-drawer-header">
-      <strong>Resumen de pago</strong>
-      <span>{{ facade.periodLabel() }}</span>
-    </div>
-  </ng-template>
-
   @let resumen = facade.resumenData();
   @if (facade.isLoadingResumen()) {
     <div class="boleta-loading">Cargando resumen…</div>
   } @else if (resumen) {
     @let pago = facade.pagoDe(resumen.idEmpleado);
     <div class="boleta">
+      <div class="boleta__left">
+        <div class="boleta__title">
+          <strong>Resumen de pago</strong>
+          <span>{{ facade.periodLabel() }}</span>
+        </div>
       <div class="boleta__paper" [class.boleta__paper--paid]="pago">
         @if (pago) {
           <div class="boleta__stamp" aria-hidden="true">Pagado</div>
@@ -555,6 +556,7 @@
         @if (!resumen.banco && !resumen.cuentaBancaria) {
           <div class="boleta__item boleta__item--empty">Sin datos bancarios registrados</div>
         }
+      </div>
       </div>
       </div>
 
