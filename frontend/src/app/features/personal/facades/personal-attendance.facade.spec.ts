@@ -30,6 +30,8 @@ function day(overrides: Partial<CumplimientoDetalleDiaResponse>): CumplimientoDe
     minutosServiciosAcumulados: 0,
     excedioServicios: false,
     tardanza: true,
+    minutosRetrasoDia: 10,
+    minutosTardanzaDia: 6,
     inicioAlmuerzoProgramado: '13:00:00',
     finAlmuerzoProgramado: '14:00:00',
     almuerzoRealInicio: null,
@@ -63,7 +65,7 @@ describe('PersonalAttendanceFacade', () => {
         empleados: [{ idEmpleado: 42, dias: [
           day({ fecha: '2026-09-01' }),
           day({ fecha: '2026-09-02', horaEntradaAsistencia: null, horaSalidaAsistencia: null, tardanza: false, minutosBalance: 0, minutosTrabajados: 0, minutosTrabajadosMarcacion: 0 }),
-          day({ fecha: '2026-09-03', laborable: false, horaEntradaAsistencia: null, horaSalidaAsistencia: null, minutosBalance: 0, minutosTrabajados: 0, minutosTrabajadosMarcacion: 0 })
+          day({ fecha: '2026-09-03', laborable: false, horaEntradaAsistencia: null, horaSalidaAsistencia: null, minutosBalance: 0, minutosObjetivoDia: 0, minutosTrabajados: 0, minutosTrabajadosMarcacion: 0 })
         ] }]
       }))
     };
@@ -75,6 +77,8 @@ describe('PersonalAttendanceFacade', () => {
     // Schedule-service entrega ambos enfoques; el facade suma los dos y sus dos balances, sin decidir contrato.
     expect(facade.metrics()).toEqual({
       presentes: 1, faltas: 1, tardanzas: 1,
+      feriados: 0, descansosMedicos: 0, permisos: 0, vacaciones: 0, descansoBase: 1,
+      faltasCompletas: 1, faltasSinSalida: 0, minutosRetraso: 10, minutosTardanza: 6,
       objetivo: 1080, programadas: 1080,
       marcacionales: 480, operativas: 450,
       balanceMarcacional: -600, balanceOperacional: -630

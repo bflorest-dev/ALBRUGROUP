@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
+import { TooltipModule } from 'primeng/tooltip';
 import { CumplimientoDetalleDiaResponse } from '../../../../shared/models/schedule/cumplimiento-response';
 import { AttendanceDayReportComponent } from '../../../rrhh/asistencia/components/attendance-day-report/attendance-day-report.component';
 import { AttendanceMarksEditorComponent } from '../attendance-marks-editor/attendance-marks-editor.component';
@@ -59,10 +60,18 @@ export function personalAttendanceDurationLabel(minutes: number): string {
   return `${hours} h ${rest} min`;
 }
 
+/** Arma el HTML del tooltip de desglose (tarjeta oscura estilo Métricas). Valores internos, sin input de usuario. */
+function tipCard(title: string, rows: ReadonlyArray<readonly [string, string | number]>): string {
+  const items = rows
+    .map(([label, value]) => `<span class="att-tip__row">${label}<b>${value}</b></span>`)
+    .join('');
+  return `<div class="att-tip__title">${title}</div><div class="att-tip__grid">${items}</div>`;
+}
+
 @Component({
   selector: 'app-personal-attendance-panel',
   standalone: true,
-  imports: [AttendanceDayReportComponent, AttendanceMarksEditorComponent],
+  imports: [TooltipModule, AttendanceDayReportComponent, AttendanceMarksEditorComponent],
   templateUrl: './personal-attendance-panel.component.html',
   styleUrl: './personal-attendance-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -71,6 +80,35 @@ export class PersonalAttendancePanelComponent {
   readonly employeeId = input(0);
   readonly employeeNames = input<Record<number, string>>({});
   protected readonly attendance = inject(PersonalAttendanceFacade);
+
+  // Desgloses para los tooltips de las celdas (computed = ref estable, cumple PITFALLS #5).
+  protected readonly presentesTip = computed(() => {
+    const m = this.attendance.metrics();
+    return tipCard('Días libres (no cuentan como presente)', [
+      ['Feriados', m.feriados],
+      ['Descansos médicos', m.descansosMedicos],
+      ['Permisos', m.permisos],
+      ['Vacaciones', m.vacaciones],
+      ['Descanso base', m.descansoBase]
+    ]);
+  });
+
+  protected readonly faltasTip = computed(() => {
+    const m = this.attendance.metrics();
+    return tipCard('Faltas', [
+      ['Completas (no asistió)', m.faltasCompletas],
+      ['Sin marcar salida', m.faltasSinSalida]
+    ]);
+  });
+
+  protected readonly tardanzasTip = computed(() => {
+    const m = this.attendance.metrics();
+    return tipCard('Tardanzas (tolerancia 5 min)', [
+      ['Días con tardanza', m.tardanzas],
+      ['Minutos de retraso', `${m.minutosRetraso} min`],
+      ['Minutos de tardanza', `${m.minutosTardanza} min`]
+    ]);
+  });
 
   constructor() {
     effect(() => {

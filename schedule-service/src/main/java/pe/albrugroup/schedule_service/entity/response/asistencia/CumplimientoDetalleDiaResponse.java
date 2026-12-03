@@ -48,6 +48,12 @@ public class CumplimientoDetalleDiaResponse {
     private Integer minutosServiciosAcumulados;
     private Boolean excedioServicios;
     private Boolean tardanza;
+    /** Minutos de retraso CRUDOS del dia: max(0, ingreso - entrada establecida), sin tolerancia. */
+    private Integer minutosRetrasoDia;
+    /** Minutos de tardanza del dia: retraso penalizado por la tolerancia. 0 si retraso < tolerancia (5);
+     *  en caso contrario retraso - (tolerancia - 1), de modo que el minuto 5 es el 1.o penalizado
+     *  (ingreso 5 min tarde => 1 min de tardanza). Ver reworks/57.EnriquecerMetricasAsistencia.md (Punto 3). */
+    private Integer minutosTardanzaDia;
 
     // Almuerzo del dia (programado + real) para la fila de resumen: base + almuerzo, lo mas consultado.
     private LocalTime inicioAlmuerzoProgramado;

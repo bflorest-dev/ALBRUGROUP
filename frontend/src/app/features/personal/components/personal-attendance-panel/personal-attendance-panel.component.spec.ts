@@ -29,6 +29,8 @@ const baseDay: CumplimientoDetalleDiaResponse = {
   minutosServiciosAcumulados: 0,
   excedioServicios: false,
   tardanza: false,
+  minutosRetrasoDia: 0,
+  minutosTardanzaDia: 0,
   inicioAlmuerzoProgramado: null,
   finAlmuerzoProgramado: null,
   almuerzoRealInicio: null,

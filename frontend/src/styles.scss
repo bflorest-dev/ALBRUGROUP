@@ -750,6 +750,39 @@ select {
   writing-mode: horizontal-tb;
 }
 
+/* Tooltip de desglose del grid 3x3 de Asistencia (/app/personal). Tarjeta oscura estilo Métricas.
+   Se monta en body → va aqui, no en los estilos del componente. Doble clase para ganarle a PrimeNG. */
+.p-tooltip.att-tip { max-width: min(22rem, calc(100vw - 2rem)); }
+.p-tooltip.att-tip .p-tooltip-arrow { display: none; }
+.p-tooltip.att-tip .p-tooltip-text {
+  max-width: min(22rem, calc(100vw - 2rem));
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--panel);
+  box-shadow: 0 10px 26px rgba(23, 27, 34, .22);
+  white-space: normal;
+  text-align: left;
+}
+.att-tip .att-tip__title {
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 7px;
+  color: var(--panel);
+}
+.att-tip .att-tip__grid { display: grid; gap: 5px; }
+.att-tip .att-tip__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, .86);
+  white-space: nowrap;
+}
+.att-tip .att-tip__row b { font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+
 .advisor-autocomplete-panel {
   border: 1px solid #d9e3ef;
   border-radius: 0.55rem;

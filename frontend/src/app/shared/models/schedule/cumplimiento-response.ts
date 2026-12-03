@@ -44,6 +44,10 @@ export interface CumplimientoDetalleDiaResponse {
   minutosServiciosAcumulados: number;
   excedioServicios: boolean;
   tardanza: boolean;
+  /** Minutos de retraso crudos del día: max(0, ingreso − entrada establecida), sin tolerancia. */
+  minutosRetrasoDia: number;
+  /** Minutos de tardanza del día: retraso penalizado por la tolerancia (0 si retraso < 5; si no, retraso − 4). */
+  minutosTardanzaDia: number;
   inicioAlmuerzoProgramado: string | null;
   finAlmuerzoProgramado: string | null;
   almuerzoRealInicio: string | null;

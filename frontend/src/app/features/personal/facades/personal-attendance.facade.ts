@@ -19,6 +19,18 @@ export interface PersonalAttendanceMetrics {
   presentes: number;
   faltas: number;
   tardanzas: number;
+  /** Desglose de días libres (no laborables) por tipo, para el tooltip de Presentes. */
+  feriados: number;
+  descansosMedicos: number;
+  permisos: number;
+  vacaciones: number;
+  descansoBase: number;
+  /** Desglose de faltas, para el tooltip de Faltas. */
+  faltasCompletas: number;
+  faltasSinSalida: number;
+  /** Desglose de tardanzas, para el tooltip de Tardanzas. */
+  minutosRetraso: number;
+  minutosTardanza: number;
   objetivo: number;
   programadas: number;
   /** Concepto 3: (salida - entrada) - almuerzo. Enfoque laxo. */
@@ -63,8 +75,16 @@ export class PersonalAttendanceFacade {
   readonly metrics = computed<PersonalAttendanceMetrics>(() => {
     const today = this.todayValue();
     let presentes = 0;
-    let faltas = 0;
     let tardanzas = 0;
+    let feriados = 0;
+    let descansosMedicos = 0;
+    let permisos = 0;
+    let vacaciones = 0;
+    let descansoBase = 0;
+    let faltasCompletas = 0;
+    let faltasSinSalida = 0;
+    let minutosRetraso = 0;
+    let minutosTardanza = 0;
     let objetivo = 0;
     let programadas = 0;
     let marcacionales = 0;
@@ -87,21 +107,46 @@ export class PersonalAttendanceFacade {
       // si no, un permiso (laborable=false) bajaria el objetivo, que es justo lo que NO debe pasar.
       objetivo += Math.max(day.minutosObjetivoDia ?? 0, 0);
 
-      if (day.laborable) {
-        if (day.horaEntradaAsistencia) presentes += 1;
-        else if (day.fecha < today) faltas += 1;
-        if (day.tardanza) tardanzas += 1;
-        programadas += programadoDia;
-        // Balance del empleado = cumplido vs PROGRAMADO (su responsabilidad), solo dias ya transcurridos.
-        if (day.fecha <= today) {
-          balanceMarcacional += Math.min(marcacionalDia - programadoDia, 0);
-          balanceOperacional += Math.min(operativaDia - programadoDia, 0);
+      if (!day.laborable) {
+        // Desglose de dias libres por tipo (tooltip de Presentes).
+        switch (day.tipoDiaNoLaborable) {
+          case 'FERIADO': feriados += 1; break;
+          case 'DESCANSO_MEDICO': descansosMedicos += 1; break;
+          case 'PERMISO': permisos += 1; break;
+          case 'VACACIONES': vacaciones += 1; break;
+          default: descansoBase += 1; break; // descanso base / excepcion generica / tipo historico
         }
+        continue;
+      }
+
+      programadas += programadoDia;
+
+      if (day.salidaForzada) {
+        // Entro pero no marco salida (cierre forzado) = falta "sin salida", no presente.
+        faltasSinSalida += 1;
+      } else if (day.horaEntradaAsistencia) {
+        presentes += 1;
+        if (day.tardanza) tardanzas += 1;
+        minutosRetraso += Math.max(day.minutosRetrasoDia ?? 0, 0);
+        minutosTardanza += Math.max(day.minutosTardanzaDia ?? 0, 0);
+      } else if (day.fecha < today) {
+        faltasCompletas += 1;
+      }
+
+      // Balance del empleado = cumplido vs PROGRAMADO (su responsabilidad), solo dias ya transcurridos.
+      if (day.fecha <= today) {
+        balanceMarcacional += Math.min(marcacionalDia - programadoDia, 0);
+        balanceOperacional += Math.min(operativaDia - programadoDia, 0);
       }
     }
 
+    const faltas = faltasCompletas + faltasSinSalida;
+
     return {
-      presentes, faltas, tardanzas, objetivo, programadas,
+      presentes, faltas, tardanzas,
+      feriados, descansosMedicos, permisos, vacaciones, descansoBase,
+      faltasCompletas, faltasSinSalida, minutosRetraso, minutosTardanza,
+      objetivo, programadas,
       marcacionales, operativas, balanceMarcacional, balanceOperacional
     };
   });

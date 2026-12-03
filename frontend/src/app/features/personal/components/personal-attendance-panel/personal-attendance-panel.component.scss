@@ -81,6 +81,12 @@
 .attendance-metric strong.is-danger { color: var(--danger); }
 .attendance-metric strong.is-warning { color: var(--signal); }
 
+/* Celdas con tooltip de desglose (Presentes / Faltas / Tardanzas). */
+.attendance-metric--tip { cursor: help; }
+.attendance-metric__info { font-size: 11px; color: var(--ink-3); opacity: .65; vertical-align: middle; }
+.attendance-metric--tip:hover .attendance-metric__info,
+.attendance-metric--tip:focus-within .attendance-metric__info { opacity: 1; color: var(--focus); }
+
 /* Alerta: las horas programadas no llegan al objetivo → triángulo que "respira" en el hueco derecho. */
 .attendance-metric__value { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .attendance-metric__alert {

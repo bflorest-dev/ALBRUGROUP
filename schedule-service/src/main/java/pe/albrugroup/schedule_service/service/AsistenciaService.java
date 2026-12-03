@@ -995,6 +995,7 @@ public class AsistenciaService implements IAsistencia {
         // limpia salidaForzada y entonces el dia vuelve a contar).
         // Ver reworks/38.ConceptosMetricasAsistencia.md (§8.3).
         boolean cierreForzado = asistencia != null && Boolean.TRUE.equals(asistencia.getSalidaForzada());
+        int minutosRetrasoDia = minutosRetraso(fechaHoraIngreso, horaEntradaEstablecida);
         return CumplimientoDetalleDiaResponse.builder()
                 .fecha(fecha)
                 .laborable(programacion.laborable())
@@ -1028,6 +1029,8 @@ public class AsistenciaService implements IAsistencia {
                 .minutosServiciosAcumulados(asistencia != null ? asistencia.getMinutosServiciosAcumulados() : 0)
                 .excedioServicios(asistencia != null && Boolean.TRUE.equals(asistencia.getExcedioServicios()))
                 .tardanza(esTardanza(fechaHoraIngreso, horaEntradaEstablecida))
+                .minutosRetrasoDia(minutosRetrasoDia)
+                .minutosTardanzaDia(minutosTardanza(minutosRetrasoDia))
                 .inicioAlmuerzoProgramado(programacion.inicioAlmuerzo())
                 .finAlmuerzoProgramado(programacion.finAlmuerzo())
                 .almuerzoRealInicio(asistencia != null && asistencia.getAlmuerzoRealInicio() != null ? asistencia.getAlmuerzoRealInicio().toLocalTime() : null)
@@ -1212,6 +1215,29 @@ public class AsistenciaService implements IAsistencia {
                 && horaEntradaEstablecida != null
                 && !fechaHoraIngreso.toLocalTime().truncatedTo(ChronoUnit.MINUTES)
                 .isBefore(horaEntradaEstablecida.plusMinutes(MINUTOS_TOLERANCIA_TARDANZA_REPORTE));
+    }
+
+    /** Minutos de retraso crudos: max(0, ingreso - entrada establecida), truncado a minutos (igual que esTardanza). */
+    private int minutosRetraso(LocalDateTime fechaHoraIngreso, LocalTime horaEntradaEstablecida) {
+        if (fechaHoraIngreso == null || horaEntradaEstablecida == null) {
+            return 0;
+        }
+        LocalTime ingreso = fechaHoraIngreso.toLocalTime().truncatedTo(ChronoUnit.MINUTES);
+        if (!ingreso.isAfter(horaEntradaEstablecida)) {
+            return 0;
+        }
+        return (int) Duration.between(horaEntradaEstablecida, ingreso).toMinutes();
+    }
+
+    /**
+     * Minutos de tardanza a partir del retraso crudo: 0 si retraso &lt; tolerancia; en caso contrario
+     * retraso - (tolerancia - 1), de modo que el minuto {@code tolerancia} es el 1.o penalizado
+     * (con tolerancia 5: ingreso 5 min tarde =&gt; 1 min de tardanza).
+     */
+    private int minutosTardanza(int minutosRetraso) {
+        return minutosRetraso >= MINUTOS_TOLERANCIA_TARDANZA_REPORTE
+                ? minutosRetraso - (MINUTOS_TOLERANCIA_TARDANZA_REPORTE - 1)
+                : 0;
     }
 
     private DetalleAsistenciaResponse toDetalleOperativoResponse(Asistencia asistencia) {
