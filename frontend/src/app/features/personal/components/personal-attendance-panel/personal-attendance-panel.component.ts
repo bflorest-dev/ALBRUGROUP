@@ -11,7 +11,7 @@ import {
 
 export type PersonalAttendanceDayState =
   | 'libre' | 'feriado' | 'vacaciones' | 'medico' | 'permiso'
-  | 'pendiente' | 'futuro' | 'falta' | 'tardanza' | 'presente' | 'extra';
+  | 'pendiente' | 'en-curso' | 'futuro' | 'falta' | 'falta-sin-salida' | 'tardanza' | 'presente' | 'extra';
 
 function diaLibreState(tipo: string | null): PersonalAttendanceDayState {
   switch (tipo) {
@@ -28,6 +28,12 @@ export function personalAttendanceDayState(day: CumplimientoDetalleDiaResponse, 
   if (day.fecha > today) return 'futuro';
   if (!day.horaEntradaAsistencia && day.fecha === today && day.horaEntradaEstablecida) return 'pendiente';
   if (!day.horaEntradaAsistencia) return 'falta';
+  // Dia actual con entrada marcada y jornada aun abierta (sin salida real ni cierre forzado):
+  // esta EN CURSO, no es falta. El cierre forzado solo aplica a dias ya terminados.
+  if (day.fecha === today && !day.horaSalidaAsistencia && !day.salidaForzada) return 'en-curso';
+  // Entro pero no marco salida (cierre forzado = "salida automatica"): la nueva logica lo cuenta
+  // como falta sin salida, no como presente. Coincide con faltasSinSalida de la facade.
+  if (day.salidaForzada) return 'falta-sin-salida';
   if (day.minutosExtra > 0 && !day.horaEntradaEstablecida) return 'extra';
   if (day.tardanza) return 'tardanza';
   return 'presente';
@@ -170,8 +176,10 @@ export class PersonalAttendancePanelComponent {
       medico: 'D. Médico',
       permiso: 'Permiso',
       pendiente: 'Pendiente',
+      'en-curso': 'En curso',
       futuro: 'Futuro',
       falta: 'Falta',
+      'falta-sin-salida': 'Falta',
       tardanza: 'Tardanza',
       presente: 'Presente',
       extra: 'Jornada extra'

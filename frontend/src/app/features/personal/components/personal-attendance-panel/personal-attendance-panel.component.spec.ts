@@ -48,6 +48,12 @@ describe('presentación de asistencia en PERSONAL', () => {
     expect(personalAttendanceDayState({ ...baseDay, fecha: '2026-09-24', horaEntradaAsistencia: null }, '2026-09-23')).toBe('futuro');
     expect(personalAttendanceDayState({ ...baseDay, fecha: '2026-09-23', horaEntradaAsistencia: null }, '2026-09-23')).toBe('pendiente');
     expect(personalAttendanceDayState({ ...baseDay, horaEntradaAsistencia: null }, '2026-09-23')).toBe('falta');
+    expect(personalAttendanceDayState({ ...baseDay, salidaForzada: true }, '2026-09-23')).toBe('falta-sin-salida');
+    expect(personalAttendanceDayState({ ...baseDay, salidaForzada: true, tardanza: true }, '2026-09-23')).toBe('falta-sin-salida');
+    // Dia actual con entrada y jornada abierta (sin salida) = EN CURSO, nunca falta.
+    expect(personalAttendanceDayState({ ...baseDay, fecha: '2026-09-23', horaSalidaAsistencia: null }, '2026-09-23')).toBe('en-curso');
+    // Dia actual ya completado (con salida real) = presente, no en curso.
+    expect(personalAttendanceDayState({ ...baseDay, fecha: '2026-09-23' }, '2026-09-23')).toBe('presente');
     expect(personalAttendanceDayState({ ...baseDay, tardanza: true }, '2026-09-23')).toBe('tardanza');
   });
 

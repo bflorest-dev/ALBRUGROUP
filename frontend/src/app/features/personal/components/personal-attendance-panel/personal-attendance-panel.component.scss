@@ -176,7 +176,11 @@
 .attendance-status--presente { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); color: var(--ok); background: var(--ok-wash); }
 .attendance-status--tardanza,
 .attendance-status--pendiente { border-color: var(--signal-line); color: var(--signal); background: var(--signal-wash); }
+/* Jornada en curso (dia actual, entrada marcada, aun sin salida): tono activo (focus), no de alarma. */
+.attendance-status--en-curso { border-color: color-mix(in srgb, var(--focus) 42%, var(--line)); color: var(--focus); background: color-mix(in srgb, var(--focus) 12%, var(--panel)); }
 .attendance-status--falta { border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); color: var(--danger); background: var(--danger-wash); }
+/* Cierre forzado (salida automatica) = falta sin salida. Rojo mas tenue para diferenciarlo de la falta real. */
+.attendance-status--falta-sin-salida { border-color: color-mix(in srgb, var(--danger) 20%, var(--line)); color: color-mix(in srgb, var(--danger) 60%, var(--ink-2)); background: color-mix(in srgb, var(--danger-wash) 55%, var(--panel)); }
 .attendance-status--libre,
 .attendance-status--futuro { color: var(--ink-2); background: var(--panel-2); }
 .attendance-status--feriado,
