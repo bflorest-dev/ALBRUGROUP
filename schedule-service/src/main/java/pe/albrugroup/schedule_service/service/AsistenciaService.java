@@ -990,6 +990,11 @@ public class AsistenciaService implements IAsistencia {
         List<TramoAsistenciaResponse> tramos = construirTramos(asistencia, tramosArchivados);
 
         MarcacionService.TotalesDia totales = totalesDia(idEmpleado, fecha, asistencia);
+        // Dia con cierre forzado (sin salida real: expiracion/reconciliacion) = falta: no aporta
+        // marcacionales ni operativas hasta que el admin lo corrija (la correccion administrativa
+        // limpia salidaForzada y entonces el dia vuelve a contar).
+        // Ver reworks/38.ConceptosMetricasAsistencia.md (§8.3).
+        boolean cierreForzado = asistencia != null && Boolean.TRUE.equals(asistencia.getSalidaForzada());
         return CumplimientoDetalleDiaResponse.builder()
                 .fecha(fecha)
                 .laborable(programacion.laborable())
@@ -1010,11 +1015,15 @@ public class AsistenciaService implements IAsistencia {
                 .marcacionEditadaPor(asistencia != null ? asistencia.getMarcacionEditadaPor() : null)
                 .marcacionEditadaAt(asistencia != null ? asistencia.getMarcacionEditadaAt() : null)
                 .minutosObjetivoDia(jornadaEfectivaResolver.minutosObjetivoModalidad(idEmpleado, fecha))
-                .minutosProgramadoDia(asistencia != null && asistencia.getMinutosObjetivoDia() != null
-                        ? asistencia.getMinutosObjetivoDia()
-                        : programacion.minutosObjetivo())
-                .minutosTrabajados(totales.minutosTrabajados())
-                .minutosTrabajadosMarcacion(PresenciaMarcacion.neta(asistencia, tramosArchivados))
+                // Concepto 2 (programadas): ventana programada del dia NETA de almuerzo, calculada
+                // desde las horas ESTABLECIDAS (que ya resuelven tramo/corrimiento), no desde el
+                // objetivo contractual/modalidad. Antes se tomaba asistencia.minutosObjetivoDia (concepto 1,
+                // topado a la modalidad y a veces 0), que subcontaba las programadas.
+                // Ver reworks/38.ConceptosMetricasAsistencia.md (§3).
+                .minutosProgramadoDia(calcularMinutosObjetivo(horaEntradaEstablecida, horaSalidaEstablecida,
+                        programacion.inicioAlmuerzo(), programacion.finAlmuerzo()))
+                .minutosTrabajados(cierreForzado ? 0 : totales.minutosTrabajados())
+                .minutosTrabajadosMarcacion(cierreForzado ? 0 : PresenciaMarcacion.neta(asistencia, tramosArchivados))
                 .minutosBalance(totales.minutosBalance())
                 .minutosServiciosAcumulados(asistencia != null ? asistencia.getMinutosServiciosAcumulados() : 0)
                 .excedioServicios(asistencia != null && Boolean.TRUE.equals(asistencia.getExcedioServicios()))
