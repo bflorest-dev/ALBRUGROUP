@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ChangeListManager">
+    <list default="true" id="e3f53acc-e56a-483a-9bd8-4a08f240b0f7" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/frontend/src/app/features/billing/pages/billing-workspace/billing-workspace.component.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/app/features/billing/pages/billing-workspace/billing-workspace.component.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/repository/ContratoRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/repository/ContratoRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/service/ContratoService.java" beforeDir="false" afterPath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/service/ContratoService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/rrhh-service/src/test/java/pe/albrugroup/rrhh_service/service/ContratoServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/rrhh-service/src/test/java/pe/albrugroup/rrhh_service/service/ContratoServiceTest.java" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="ProjectColorInfo"><![CDATA[{
+  "associatedIndex": 3,
+  "fromUser": false
+}]]></component>
+  <component name="ProjectId" id="3MwWMLz5yN8CtODOaY5XeLA8hsl" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "codeWithMe.voiceChat.enabledByDefault": "false",
+    "git-widget-placeholder": "backend"
+  }
+}]]></component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-30f59d01ecdd-a203e0a19954-intellij.indexing.shared.core-IU-262.10968.63" />
+        <option value="bundled-js-predefined-d6986cc7102b-4abd2a77f808-JavaScript-IU-262.10968.63" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="e3f53acc-e56a-483a-9bd8-4a08f240b0f7" name="Changes" comment="" />
+      <created>1796262064730</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1796262064730</updated>
+    </task>
+    <servers />
+  </component>
+</project>

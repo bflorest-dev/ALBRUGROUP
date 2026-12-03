@@ -64,7 +64,7 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
             FROM Contrato c
             WHERE c.empleado.id = :empleadoId
               AND c.id <> :contratoId
-              AND (:hasta IS NULL OR c.fechaInicio <= :hasta)
+              AND c.fechaInicio <= :hasta
               AND (c.fechaFin IS NULL OR c.fechaFin >= :desde)
             ORDER BY c.fechaInicio DESC
             """)
@@ -72,6 +72,18 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
                                                    @Param("contratoId") Long contratoId,
                                                    @Param("desde") LocalDate desde,
                                                    @Param("hasta") LocalDate hasta);
+
+    @Query("""
+            SELECT c
+            FROM Contrato c
+            WHERE c.empleado.id = :empleadoId
+              AND c.id <> :contratoId
+              AND (c.fechaFin IS NULL OR c.fechaFin >= :desde)
+            ORDER BY c.fechaInicio DESC
+            """)
+    List<Contrato> findContratosSolapadosExceptoIdSinFechaFin(@Param("empleadoId") Long empleadoId,
+                                                              @Param("contratoId") Long contratoId,
+                                                              @Param("desde") LocalDate desde);
 
     @Query("""
             SELECT

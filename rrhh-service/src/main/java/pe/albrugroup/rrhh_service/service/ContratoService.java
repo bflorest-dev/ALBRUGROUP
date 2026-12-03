@@ -119,12 +119,18 @@ public class ContratoService implements IContrato {
             validarVigenciaContratoHistorico(request.getFechaInicio(), request.getFechaFin(), hoy);
         }
 
-        List<Contrato> contratosSolapados = contratoRepository.findContratosSolapadosExceptoId(
-                idEmpleado,
-                contrato.getId(),
-                request.getFechaInicio(),
-                request.getFechaFin()
-        );
+        List<Contrato> contratosSolapados = request.getFechaFin() == null
+                ? contratoRepository.findContratosSolapadosExceptoIdSinFechaFin(
+                        idEmpleado,
+                        contrato.getId(),
+                        request.getFechaInicio()
+                )
+                : contratoRepository.findContratosSolapadosExceptoId(
+                        idEmpleado,
+                        contrato.getId(),
+                        request.getFechaInicio(),
+                        request.getFechaFin()
+                );
 
         if (contratoVigente) {
             ajustarContratosAnteriores(contratosSolapados, request.getFechaInicio(), request.getFechaFin());

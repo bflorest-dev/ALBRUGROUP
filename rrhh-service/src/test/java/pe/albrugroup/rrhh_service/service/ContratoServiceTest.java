@@ -33,7 +33,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.same;
 import static org.mockito.Mockito.verify;
@@ -81,8 +80,8 @@ class ContratoServiceTest {
         ContratoResponse response = new ContratoResponse();
         when(contratoRepository.findContratoVigenteByEmpleadoId(eq(EMPLEADO_ID), any(LocalDate.class)))
                 .thenReturn(Optional.of(contrato));
-        when(contratoRepository.findContratosSolapadosExceptoId(
-                eq(EMPLEADO_ID), eq(contrato.getId()), any(LocalDate.class), isNull()))
+        when(contratoRepository.findContratosSolapadosExceptoIdSinFechaFin(
+                eq(EMPLEADO_ID), eq(contrato.getId()), any(LocalDate.class)))
                 .thenReturn(List.of());
         when(contratoRepository.save(same(contrato))).thenReturn(contrato);
         when(mapper.toResponse(same(contrato))).thenReturn(response);
@@ -125,8 +124,8 @@ class ContratoServiceTest {
                 .build();
         when(contratoRepository.findContratoVigenteByEmpleadoId(eq(EMPLEADO_ID), any(LocalDate.class)))
                 .thenReturn(Optional.of(contrato));
-        when(contratoRepository.findContratosSolapadosExceptoId(
-                eq(EMPLEADO_ID), eq(contrato.getId()), any(LocalDate.class), isNull()))
+        when(contratoRepository.findContratosSolapadosExceptoIdSinFechaFin(
+                eq(EMPLEADO_ID), eq(contrato.getId()), any(LocalDate.class)))
                 .thenReturn(List.of(contratoPosterior));
 
         assertThatThrownBy(() -> contratoService.actualizarContratoVigente(EMPLEADO_ID, requestVigente()))
@@ -148,8 +147,8 @@ class ContratoServiceTest {
         ActualizarContratoVigenteRequest request = requestVigente();
         when(contratoRepository.findContratoVigenteByEmpleadoId(eq(EMPLEADO_ID), any(LocalDate.class)))
                 .thenReturn(Optional.of(contrato));
-        when(contratoRepository.findContratosSolapadosExceptoId(
-                eq(EMPLEADO_ID), eq(contrato.getId()), eq(request.getFechaInicio()), isNull()))
+        when(contratoRepository.findContratosSolapadosExceptoIdSinFechaFin(
+                eq(EMPLEADO_ID), eq(contrato.getId()), eq(request.getFechaInicio())))
                 .thenReturn(List.of(contratoAnterior));
         when(contratoRepository.save(same(contrato))).thenReturn(contrato);
         when(mapper.toResponse(same(contrato))).thenReturn(new ContratoResponse());
@@ -175,6 +174,7 @@ class ContratoServiceTest {
                 .hasMessageContaining("fecha de fin");
 
         verify(contratoRepository, never()).findContratosSolapadosExceptoId(any(), any(), any(), any());
+        verify(contratoRepository, never()).findContratosSolapadosExceptoIdSinFechaFin(any(), any(), any());
     }
 
     @Test
@@ -220,6 +220,7 @@ class ContratoServiceTest {
                 .hasMessageContaining("histórico");
 
         verify(contratoRepository, never()).findContratosSolapadosExceptoId(any(), any(), any(), any());
+        verify(contratoRepository, never()).findContratosSolapadosExceptoIdSinFechaFin(any(), any(), any());
         verify(contratoRepository, never()).save(any());
     }
 
