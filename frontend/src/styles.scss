@@ -751,16 +751,22 @@ select {
 }
 
 /* Tooltip de desglose del grid 3x3 de Asistencia (/app/personal). Tarjeta oscura estilo Métricas.
-   Se monta en body → va aqui, no en los estilos del componente. Doble clase para ganarle a PrimeNG. */
-.p-tooltip.att-tip { max-width: min(22rem, calc(100vw - 2rem)); }
+   Se monta en body (fuera del scope de .personal-workspace) → va aqui, no en los estilos del
+   componente. Por eso NO se usan var(--ink)/var(--panel): quedarian vacias. Doble clase: gana a PrimeNG. */
+/* z-index !important: el tooltip se monta en body con z-index 1102 (inline de PrimeNG), pero el
+   drawer .employee-drawer es position:fixed con z-index 1210 y forma un stacking context por encima,
+   asi que tapaba el tooltip. Hay que ganarle al drawer; !important vence al z-index inline de PrimeNG. */
+.p-tooltip.att-tip { max-width: min(22rem, calc(100vw - 2rem)); z-index: 100000 !important; }
 .p-tooltip.att-tip .p-tooltip-arrow { display: none; }
 .p-tooltip.att-tip .p-tooltip-text {
   max-width: min(22rem, calc(100vw - 2rem));
   padding: 10px 12px;
   border: 1px solid rgba(255, 255, 255, .14);
   border-radius: 8px;
-  background: var(--ink);
-  color: var(--panel);
+  /* El tooltip se monta en body: fuera del scope de .personal-workspace, por eso NO se usan
+     var(--ink)/var(--panel) (quedarian vacias -> tarjeta invisible). Valores fijos = tarjeta oscura. */
+  background: #171b22;
+  color: #f6f7f9;
   box-shadow: 0 10px 26px rgba(23, 27, 34, .22);
   white-space: normal;
   text-align: left;
@@ -769,7 +775,7 @@ select {
   font-size: 11px;
   font-weight: 700;
   margin-bottom: 7px;
-  color: var(--panel);
+  color: #ffffff;
 }
 .att-tip .att-tip__grid { display: grid; gap: 5px; }
 .att-tip .att-tip__row {

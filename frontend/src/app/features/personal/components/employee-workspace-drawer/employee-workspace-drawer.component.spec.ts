@@ -7,7 +7,8 @@ import {
   canEditVigenteContract,
   canViewContractSection,
   dayEditorViewFor,
-  scopeCapabilitiesForRoles
+  scopeCapabilitiesForRoles,
+  resolveEmployeeContractAction
 } from './employee-workspace-drawer.component';
 
 describe('capacidades de ámbito del drawer de PERSONAL', () => {
@@ -34,6 +35,12 @@ describe('capacidades de ámbito del drawer de PERSONAL', () => {
     expect(canViewContractSection('ADMINISTRADOR')).toBe(true);
     expect(canViewContractSection('RRHH')).toBe(false);
     expect(canViewContractSection(null)).toBe(false);
+  });
+
+  it('distingue el primer contrato de una recontratación por el historial contractual', () => {
+    expect(resolveEmployeeContractAction('INACTIVO', false)).toBe('REGISTRAR_CONTRATO');
+    expect(resolveEmployeeContractAction('INACTIVO', true)).toBe('RECONTRATAR');
+    expect(resolveEmployeeContractAction('ACTIVO', false)).toBe('DAR_DE_BAJA');
   });
 
   it('permite al administrador editar un horario vigente aunque el contrato ya no esté vigente', () => {

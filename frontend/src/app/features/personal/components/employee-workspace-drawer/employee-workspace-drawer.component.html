@@ -897,9 +897,20 @@
         <button type="button" class="ghost-button" (click)="closeSubview()"><i class="ti ti-arrow-left"></i>Volver a roles</button>
       } @else if (section() === 'resumen') {
         <button type="button" class="ghost-button" [disabled]="isLoadingEmployee()" (click)="openEmployeeDetails()">Mostrar datos</button>
-        @if (canManageRoles()) {
-          @if (current.employee.estadoOperativo === 'INACTIVO') { <button type="button" class="primary-button push-right" (click)="openRehireFlow()">Recontratar</button> }
-          @else { <button type="button" class="danger-button push-right" (click)="openDismissConfirmation()">Dar de baja</button> }
+        @if (canManageRoles() && canViewContract()) {
+          @if (current.employee.estadoOperativo === 'INACTIVO') {
+            @if (contractHistoryStatus() === 'loading') {
+              <span class="muted push-right" role="status" aria-live="polite">Validando historial contractual…</span>
+            } @else if (contractHistoryStatus() === 'error') {
+              <span class="muted push-right" role="status">No se pudo validar el historial contractual.</span>
+            } @else if (employeeContractAction() === 'RECONTRATAR') {
+              <button type="button" class="primary-button push-right" (click)="openRehireFlow()">Recontratar</button>
+            } @else {
+              <button type="button" class="primary-button push-right" (click)="openInitialContractFlow()">Registrar contrato</button>
+            }
+          } @else {
+            <button type="button" class="danger-button push-right" (click)="openDismissConfirmation()">Dar de baja</button>
+          }
         }
       } @else if (section() === 'contrato' && canViewContract()) {
         @if (!isInactiveEmployee()) {

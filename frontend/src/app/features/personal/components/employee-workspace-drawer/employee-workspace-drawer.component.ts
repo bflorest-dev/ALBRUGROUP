@@ -48,6 +48,19 @@ type DrawerSection = 'resumen' | 'contrato' | 'roles' | 'horario' | 'asistencia'
 type DrawerSubview = 'none' | 'mostrar-datos' | 'editar-datos' | 'confirmar-baja' | 'contrato-form' | 'gestionar-equipo' | 'gestionar-proveedores' | 'gestionar-empresas' | 'historial-roles' | 'editar-horario' | 'seleccionar-dia' | 'editar-dia' | 'editar-dia-opciones' | 'ajuste-extra' | 'ajuste-compensacion' | 'ajuste-corrimiento' | 'ajuste-jornada-extra' | 'ajuste-compensar-falta' | 'ajuste-almuerzo' | 'ajuste-dia-libre';
 type DayAdjustmentSubview = Exclude<DrawerSubview, 'none' | 'mostrar-datos' | 'editar-datos' | 'confirmar-baja' | 'contrato-form' | 'gestionar-equipo' | 'gestionar-proveedores' | 'gestionar-empresas' | 'historial-roles' | 'editar-horario' | 'seleccionar-dia' | 'editar-dia' | 'editar-dia-opciones'>;
 type EditDataSection = 'personal' | 'contacto-ubicacion' | 'corporativo' | 'financiero';
+type ContractHistoryStatus = 'idle' | 'loading' | 'ready' | 'error';
+
+export type EmployeeContractAction = 'REGISTRAR_CONTRATO' | 'RECONTRATAR' | 'DAR_DE_BAJA';
+
+export function resolveEmployeeContractAction(
+  estadoOperativo: string | null | undefined,
+  hasContractHistory: boolean
+): EmployeeContractAction {
+  if (estadoOperativo === 'INACTIVO') {
+    return hasContractHistory ? 'RECONTRATAR' : 'REGISTRAR_CONTRATO';
+  }
+  return 'DAR_DE_BAJA';
+}
 
 export interface DayOffTypeOption {
   label: string;
@@ -207,10 +220,15 @@ export class EmployeeWorkspaceDrawerComponent {
   protected readonly contractorOptions = signal<EmpresaContratistaResponse[]>([]);
   protected readonly contract = signal<ContratoResponse | null>(null);
   protected readonly contractHistory = signal<ContratoResponse[]>([]);
+  protected readonly contractHistoryStatus = signal<ContractHistoryStatus>('idle');
   protected readonly historicalContracts = computed(() => {
     const currentId = this.contract()?.id;
     return this.contractHistory().filter((item) => item.id !== currentId);
   });
+  protected readonly employeeContractAction = computed(() => resolveEmployeeContractAction(
+    this.row()?.employee.estadoOperativo,
+    this.contractHistory().length > 0
+  ));
   protected readonly schedule = this.scheduleFacade.schedule;
   protected readonly isLoadingEmployment = signal(false);
   protected readonly isLoadingEmployee = signal(false);
@@ -403,6 +421,8 @@ export class EmployeeWorkspaceDrawerComponent {
       const row = this.row();
       if (!row) {
         this.activeEmployeeId = null;
+        this.contractHistory.set([]);
+        this.contractHistoryStatus.set('idle');
         return;
       }
       if (this.activeEmployeeId === row.employee.idEmpleado) return;
@@ -421,6 +441,9 @@ export class EmployeeWorkspaceDrawerComponent {
       this.editDataSection.set(null);
       this.employeeDetails.set(null);
       this.contractorOptions.set([]);
+      this.contractHistory.set([]);
+      const canViewContract = this.canViewContract();
+      this.contractHistoryStatus.set(canViewContract ? 'loading' : 'idle');
       this.scheduleFacade.reset();
       this.rolePrincipal.set(row.access?.rolPrincipal ?? '');
       this.secondaryRoles.set([...(row.access?.rolesSecundarios ?? [])].sort());
@@ -436,7 +459,7 @@ export class EmployeeWorkspaceDrawerComponent {
         this.loadEmployeeDetails(row),
         this.loadContractors(),
         this.loadEmployment(row.employee.idEmpleado),
-        ...(this.canViewContract() ? [this.loadContractHistory(row.employee.idEmpleado)] : [])
+        ...(canViewContract ? [this.loadContractHistory(row.employee.idEmpleado)] : [])
       ]);
     });
   }
@@ -829,7 +852,13 @@ export class EmployeeWorkspaceDrawerComponent {
   }
 
   protected openRehireFlow(): void {
-    if (!this.canManageRoles() || !this.isInactiveEmployee() || !this.canViewContract()) return;
+    if (!this.canManageRoles() || !this.isInactiveEmployee() || this.employeeContractAction() !== 'RECONTRATAR' || !this.canViewContract()) return;
+    this.section.set('contrato');
+    this.openContractForm();
+  }
+
+  protected openInitialContractFlow(): void {
+    if (!this.canManageRoles() || !this.isInactiveEmployee() || this.employeeContractAction() !== 'REGISTRAR_CONTRATO' || !this.canViewContract()) return;
     this.section.set('contrato');
     this.openContractForm();
   }
@@ -934,6 +963,7 @@ export class EmployeeWorkspaceDrawerComponent {
     const editing = this.isEditingContract();
     const editingId = this.editingContractId();
     const editingHistorical = this.isEditingHistoricalContract();
+    const rehire = !editing && this.employeeContractAction() === 'RECONTRATAR';
     if (editing && editingId === null) return;
     const request: ActualizarContratoVigenteRequest = {
       categoriaPersonal: raw.categoriaPersonal as 'ESTRUCTURAL' | 'OPERATIVO' | 'MANTENIMIENTO',
@@ -957,7 +987,6 @@ export class EmployeeWorkspaceDrawerComponent {
       this.isEditingContract.set(false);
       this.editingContractId.set(null);
       this.isEditingHistoricalContract.set(false);
-      const rehire = !editing && this.isInactiveEmployee();
       this.actionSuccess.set(editing
         ? `${editingHistorical ? 'Contrato histórico' : 'Contrato vigente'} actualizado. El horario continúa siendo una gestión independiente.`
         : rehire
@@ -1547,11 +1576,14 @@ export class EmployeeWorkspaceDrawerComponent {
   }
 
   private async loadContractHistory(employeeId: number): Promise<void> {
+    this.contractHistoryStatus.set('loading');
     try {
       const page = await firstValueFrom(this.rrhh.listarContratos(employeeId));
       this.contractHistory.set(page.content);
+      this.contractHistoryStatus.set('ready');
     } catch {
       this.contractHistory.set([]);
+      this.contractHistoryStatus.set('error');
     }
   }
 
