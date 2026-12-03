@@ -13,11 +13,13 @@
   padding-bottom: 0.9rem;
   border-bottom: 1px solid var(--app-border-soft);
 
-  h3 { margin: 0.18rem 0 0.3rem; font-size: 1.05rem; text-transform: capitalize; }
-  p { margin: 0; color: var(--role-muted); font-size: 0.78rem; line-height: 1.45; }
+  > div { width: 100%; }
+  h3 { margin: 0.18rem 0 0.3rem; font-size: 1.2rem; text-align: center; text-transform: capitalize; }
+  p { margin: 0; color: var(--role-muted); font-size: 0.78rem; line-height: 1.45; text-align: center; }
 }
 
 .eyebrow {
+  display: block;
   color: var(--role-muted);
   font-size: 0.68rem;
   font-weight: 800;

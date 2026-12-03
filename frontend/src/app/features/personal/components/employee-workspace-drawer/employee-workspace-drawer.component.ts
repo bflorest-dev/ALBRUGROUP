@@ -1102,6 +1102,27 @@ export class EmployeeWorkspaceDrawerComponent {
     await this.attendanceFacade.refresh();
   }
 
+  protected canReprogramAttendance(): boolean {
+    return !!this.schedule() && this.scheduleFacade.canMutateOperationalData();
+  }
+
+  protected async openAttendanceReprogram(date: string): Promise<void> {
+    if (!this.canReprogramAttendance()) return;
+    if (date < this.today() && !this.scheduleFacade.canApplyRetroactiveCorrection()) {
+      this.actionError.set('Solo ADMINISTRADOR puede modificar fechas pasadas.');
+      return;
+    }
+
+    this.clearActionFeedback();
+    this.resetDayConfirming.set(false);
+    const day = await this.scheduleFacade.loadSpecificScheduleDay(date, this.row()?.employee.idEmpleado);
+    if (!day) {
+      this.actionError.set(this.scheduleFacade.specificScheduleDayError() || 'No fue posible cargar la jornada seleccionada.');
+      return;
+    }
+    this.openLoadedSpecificScheduleDay(day);
+  }
+
   protected canCorrimientoCompensable(): boolean {
     return (this.session.session()?.roles ?? []).includes('ADMINISTRADOR');
   }
@@ -1128,15 +1149,7 @@ export class EmployeeWorkspaceDrawerComponent {
       this.actionError.set('Solo ADMINISTRADOR puede modificar fechas pasadas.');
       return;
     }
-    this.clearActionFeedback();
-    this.resetDayConfirming.set(false);
-    this.scheduleFacade.adjustmentDate.set(day.fecha);
-    const view = dayEditorViewFor(day);
-    if (view === 'ajuste-jornada-extra') {
-      this.openDayAdjustment('ajuste-jornada-extra', day.fecha);
-      return;
-    }
-    this.subview.set(view);
+    this.openLoadedSpecificScheduleDay(day);
   }
 
   protected openSpecificDayPicker(): void {
@@ -1167,6 +1180,10 @@ export class EmployeeWorkspaceDrawerComponent {
     }
     const day = await this.scheduleFacade.loadSpecificScheduleDay(date, this.row()?.employee.idEmpleado);
     if (!day) return;
+    this.openLoadedSpecificScheduleDay(day);
+  }
+
+  private openLoadedSpecificScheduleDay(day: JornadaEfectivaPeriodoDiaResponse): void {
     this.selectedScheduleDayDate.set(day.fecha);
     this.resetDayConfirming.set(false);
     this.clearActionFeedback();

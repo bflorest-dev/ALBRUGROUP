@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, untracked } from '@angular/core';
 import { TooltipModule } from 'primeng/tooltip';
 import { CumplimientoDetalleDiaResponse } from '../../../../shared/models/schedule/cumplimiento-response';
 import { AttendanceDayReportComponent } from '../../../rrhh/asistencia/components/attendance-day-report/attendance-day-report.component';
@@ -56,6 +56,15 @@ export function personalAttendanceCanEditDay(
   return canEdit && (!!day.horaEntradaEstablecida || (day.tramos?.length ?? 0) > 0);
 }
 
+export function personalAttendanceCanReprogramDay(
+  day: Pick<CumplimientoDetalleDiaResponse, 'fecha'>,
+  canReprogram: boolean,
+  canApplyRetroactive: boolean,
+  today = currentDateValue()
+): boolean {
+  return canReprogram && (day.fecha >= today || canApplyRetroactive);
+}
+
 export function personalAttendanceDurationLabel(minutes: number): string {
   const value = Math.max(0, minutes);
   if (!value) return '0';
@@ -85,6 +94,9 @@ function tipCard(title: string, rows: ReadonlyArray<readonly [string, string | n
 export class PersonalAttendancePanelComponent {
   readonly employeeId = input(0);
   readonly employeeNames = input<Record<number, string>>({});
+  readonly canReprogram = input(false);
+  readonly canApplyRetroactive = input(false);
+  readonly reprogramRequested = output<string>();
   protected readonly attendance = inject(PersonalAttendanceFacade);
 
   // Desgloses para los tooltips de las celdas (computed = ref estable, cumple PITFALLS #5).
@@ -144,6 +156,12 @@ export class PersonalAttendancePanelComponent {
     void this.attendance.openEditDay(date);
   }
 
+  protected openReprogram(event: Event, date: string): void {
+    event.stopPropagation();
+    if (!this.canReprogramDay({ fecha: date })) return;
+    this.reprogramRequested.emit(date);
+  }
+
   protected cancelEditor(): void {
     this.attendance.cancelEditDay();
   }
@@ -158,6 +176,10 @@ export class PersonalAttendancePanelComponent {
 
   protected canEditDay(day: CumplimientoDetalleDiaResponse): boolean {
     return personalAttendanceCanEditDay(day, this.attendance.canEditMarcaciones());
+  }
+
+  protected canReprogramDay(day: Pick<CumplimientoDetalleDiaResponse, 'fecha'>): boolean {
+    return personalAttendanceCanReprogramDay(day, this.canReprogram(), this.canApplyRetroactive());
   }
 
   protected retryDay(): void {

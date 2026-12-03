@@ -569,12 +569,20 @@
         </section>
       } @else if (subview() === 'editar-dia-opciones') {
         <section class="drawer-subview schedule-day-view">
-          <div class="subview-heading">
+          <div class="subview-heading schedule-day-heading">
             <div class="subview-heading__actions">
               <button class="back-button" type="button" (click)="closeSubview()"><i class="ti ti-arrow-left" aria-hidden="true"></i>Volver</button>
               <button class="back-button" type="button" (click)="openSpecificDayPicker()"><i class="ti ti-calendar-search" aria-hidden="true"></i>Elegir otra fecha</button>
             </div>
-            <div><h3>Reprogramar día</h3><p>Gestiona los cambios de una sola fecha sin alterar el horario semanal.</p></div>
+            <div class="schedule-day-heading__title">
+              <div class="schedule-day-heading__title-line">
+                <h3>Reprogramar día</h3>
+                <span class="schedule-day-heading__help">
+                  <button type="button" aria-label="Más información sobre reprogramar día" aria-describedby="schedule-day-help-options"><i class="ti ti-alert-circle" aria-hidden="true"></i></button>
+                  <span id="schedule-day-help-options" role="tooltip">Gestiona los cambios de una sola fecha sin alterar el horario semanal.</span>
+                </span>
+              </div>
+            </div>
           </div>
           @if (resetDayConfirming()) {
             <section class="schedule-conflict schedule-day-confirm" aria-labelledby="reset-day-title">
@@ -605,12 +613,20 @@
         </section>
       } @else if (subview() === 'editar-dia') {
         <section class="drawer-subview schedule-day-view">
-          <div class="subview-heading">
+          <div class="subview-heading schedule-day-heading">
             <div class="subview-heading__actions">
               <button class="back-button" type="button" (click)="closeSubview()"><i class="ti ti-arrow-left" aria-hidden="true"></i>Volver</button>
               <button class="back-button" type="button" (click)="openSpecificDayPicker()"><i class="ti ti-calendar-search" aria-hidden="true"></i>Elegir otra fecha</button>
             </div>
-            <div><h3>Reprogramar día</h3><p>Modifica solo la jornada de la fecha seleccionada. El horario de los demás días permanecerá igual.</p></div>
+            <div class="schedule-day-heading__title">
+              <div class="schedule-day-heading__title-line">
+                <h3>Reprogramar día</h3>
+                <span class="schedule-day-heading__help">
+                  <button type="button" aria-label="Más información sobre reprogramar día" aria-describedby="schedule-day-help-edit"><i class="ti ti-alert-circle" aria-hidden="true"></i></button>
+                  <span id="schedule-day-help-edit" role="tooltip">Modifica solo la jornada de la fecha seleccionada. El horario de los demás días permanecerá igual.</span>
+                </span>
+              </div>
+            </div>
           </div>
           <app-schedule-day-editor
             #singleDayEditor
@@ -837,6 +853,9 @@
         <app-personal-attendance-panel
           [employeeId]="current.employee.idEmpleado"
           [employeeNames]="employeeNames()"
+          [canReprogram]="canReprogramAttendance()"
+          [canApplyRetroactive]="scheduleFacade.canApplyRetroactiveCorrection()"
+          (reprogramRequested)="openAttendanceReprogram($event)"
         />
       } @else if (section() === 'metricas') {
         <app-personal-metricas-panel [employeeId]="current.employee.idEmpleado" />

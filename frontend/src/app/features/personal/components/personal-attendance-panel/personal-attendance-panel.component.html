@@ -82,13 +82,32 @@
                   <span class="attendance-day__balance"><small>Balance</small><strong [class.is-danger]="day.minutosBalance < 0">{{ balanceLabel(day.minutosBalance) }}</strong></span>
                   <i class="ti" [class.ti-chevron-down]="attendance.expandedDay() === day.fecha" [class.ti-chevron-right]="attendance.expandedDay() !== day.fecha" aria-hidden="true"></i>
                 </button>
-                @if (canEditDay(day)) {
-                  <button
-                    class="attendance-day__edit"
-                    type="button"
-                    [attr.aria-label]="'Corregir marcaciones de ' + dayDate(day.fecha)"
-                    (click)="openEditor($event, day.fecha)"
-                  ><i class="ti ti-pencil" aria-hidden="true"></i></button>
+                @if (canEditDay(day) || canReprogramDay(day)) {
+                  <div
+                    class="attendance-day__actions"
+                    [class.attendance-day__actions--single]="canEditDay(day) !== canReprogramDay(day)"
+                    role="group"
+                    [attr.aria-label]="'Acciones de ' + dayDate(day.fecha)"
+                  >
+                    @if (canEditDay(day)) {
+                      <button
+                        class="attendance-day__action"
+                        type="button"
+                        [attr.aria-label]="'Corregir marcaciones de ' + dayDate(day.fecha)"
+                        [attr.title]="'Corregir marcaciones de ' + dayDate(day.fecha)"
+                        (click)="openEditor($event, day.fecha)"
+                      ><i class="ti ti-pencil" aria-hidden="true"></i></button>
+                    }
+                    @if (canReprogramDay(day)) {
+                      <button
+                        class="attendance-day__action"
+                        type="button"
+                        [attr.aria-label]="'Reprogramar día ' + dayDate(day.fecha)"
+                        [attr.title]="'Reprogramar día ' + dayDate(day.fecha)"
+                        (click)="openReprogram($event, day.fecha)"
+                      ><i class="ti ti-calendar-event" aria-hidden="true"></i></button>
+                    }
+                  </div>
                 }
               </div>
 

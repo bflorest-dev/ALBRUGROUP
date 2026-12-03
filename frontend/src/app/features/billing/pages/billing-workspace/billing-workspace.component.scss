@@ -916,39 +916,6 @@
   background: rgba(200, 60, 40, 0.45);
 }
 
-.boleta__card {
-  padding: 0.35rem 1.25rem 0.35rem 0;
-}
-
-.boleta__card--primary {
-  border-inline-end: 1px solid var(--billing-line);
-  align-items: center;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  text-align: center;
-}
-
-.boleta__card-label {
-  color: var(--billing-contract);
-  font: 700 0.68rem/1.2 Archivo, 'Segoe UI', sans-serif;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.boleta__card-amount {
-  color: var(--billing-contract);
-  font: 800 1.65rem/1.1 'Spline Sans Mono', ui-monospace, monospace;
-  letter-spacing: -0.01em;
-  margin-top: 0.3rem;
-}
-
-.boleta__card-note {
-  color: var(--billing-muted);
-  font-size: 0.78rem;
-  margin-top: 0.3rem;
-}
-
 .boleta__section-title {
   border-bottom: 1px solid var(--billing-line);
   color: var(--billing-muted);
@@ -998,37 +965,66 @@
 }
 
 .boleta__total {
-  align-items: safe center;
+  align-items: center;
   background: #102f45;
   color: #fff;
-  display: flex;
-  gap: 1.25rem;
-  justify-content: space-between;
-  padding: 1.15rem 1.5rem 1.2rem;
+  display: grid;
+  gap: 0.55rem;
+  justify-items: center;
+  padding: 1.25rem 1.5rem 1.35rem;
+  text-align: center;
 }
 
 .boleta__total-copy {
-  display: grid;
-  gap: 0.28rem;
+  display: flex;
+  justify-content: center;
 }
 
-.boleta__total-copy span {
+.boleta__total-label {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.38rem;
   font: 700 0.72rem/1 Archivo, 'Segoe UI', sans-serif;
   letter-spacing: 0.09em;
   opacity: 0.86;
   text-transform: uppercase;
 }
 
-.boleta__total-copy small {
+.boleta__total-info {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
   color: rgba(255, 255, 255, 0.72);
-  font-size: 0.76rem;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.82rem;
+  justify-content: center;
+  min-block-size: 1.5rem;
+  min-inline-size: 1.5rem;
+  padding: 0;
+}
+
+.boleta__total-info:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.boleta__total-info:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+:host ::ng-deep .boleta__total-tooltip {
+  max-width: min(18rem, 70vw);
+  white-space: normal;
 }
 
 .boleta__total strong {
   font: 800 clamp(1.65rem, 7cqi, 2.2rem)/1 'Spline Sans Mono', ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.025em;
-  text-align: end;
+  text-align: center;
   white-space: nowrap;
 }
 
@@ -1350,14 +1346,8 @@
 
 .boleta__summary {
   display: grid;
-  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
-  gap: 1.25rem;
-  align-items: start;
+  grid-template-columns: 1fr;
   padding: 1.2rem 1.5rem 1.35rem;
-}
-
-.boleta__summary .boleta__card--primary {
-  height: 100%;
 }
 
 .boleta__movements {
@@ -1392,6 +1382,11 @@
 
 .boleta__mv--out .boleta__mv-head {
   color: var(--billing-discount);
+}
+
+.boleta__mv--salary .boleta__mv-head,
+.boleta__mv--salary .boleta__mv-amt {
+  color: var(--billing-contract);
 }
 
 .boleta__mv-title {
@@ -1481,23 +1476,7 @@
     text-align: start;
   }
 
-  .boleta__summary {
-    grid-template-columns: 1fr;
-  }
-
-  .boleta__card--primary {
-    border-bottom: 1px solid var(--billing-line);
-    border-inline-end: 0;
-    padding: 0 0 1rem;
-  }
-
   .boleta__total {
-    align-items: start;
-    flex-direction: column;
-    gap: 0.7rem;
-  }
-
-  .boleta__total strong {
-    text-align: start;
+    padding-inline: 1.25rem;
   }
 }

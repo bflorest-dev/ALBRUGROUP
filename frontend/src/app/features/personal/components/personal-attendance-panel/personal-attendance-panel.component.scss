@@ -55,7 +55,8 @@
 
 .attendance-month input:focus,
 .attendance-day__summary:focus-visible,
-.attendance-retry:focus-visible {
+.attendance-retry:focus-visible,
+.attendance-day__action:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -199,21 +200,29 @@
 .attendance-tags em,
 .attendance-note { color: var(--signal); font-size: 10px; font-style: normal; font-weight: 700; }
 .attendance-day__summary > .ti { color: var(--ink-3); font-size: 15px; }
-.attendance-day__edit {
+.attendance-day__actions {
   align-self: stretch;
   width: 100%;
   min-height: 68px;
   display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  border-left: 1px solid var(--line);
+}
+.attendance-day__actions--single { grid-template-rows: 1fr; }
+.attendance-day__action {
+  width: 100%;
+  min-height: 34px;
+  display: grid;
   place-items: center;
   border: 0;
-  border-left: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
   color: var(--ink-3);
   cursor: pointer;
 }
-.attendance-day__edit:hover { color: var(--signal); background: var(--panel-2); }
-.attendance-day__edit:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.attendance-day__action + .attendance-day__action { border-top: 1px solid var(--line); }
+.attendance-day__action:hover { color: var(--signal); background: var(--panel-2); }
+.attendance-day__action:focus-visible { outline-offset: -2px; }
 
 .attendance-day__detail {
   grid-column: 1 / -1;
@@ -342,7 +351,7 @@
   .attendance-metric:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .attendance-day { grid-template-columns: minmax(0, 1fr) 44px; }
   .attendance-day__row { grid-template-columns: minmax(0, 1fr) 44px; gap: 0; }
-  .attendance-day__edit { min-height: 68px; }
+  .attendance-day__actions { min-height: 68px; }
   .attendance-day__summary { grid-template-columns: 1fr auto 18px; gap: 8px; padding: 12px; }
   .attendance-day__audit-slot { left: -10px; width: 28px; height: 32px; }
   .attendance-day__audit { width: 22px; height: 22px; border-radius: 6px; }
@@ -354,6 +363,11 @@
   .attendance-day__summary > .ti { grid-column: 3; grid-row: 1; }
   .attendance-day__cell--scheduled { grid-row: 2; }
   .attendance-day__balance { grid-row: 4; }
+}
+
+@media (pointer: coarse) {
+  .attendance-day__actions { min-height: 96px; }
+  .attendance-day__action { min-height: 48px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

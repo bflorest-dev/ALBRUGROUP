@@ -4,6 +4,7 @@ import { CumplimientoDetalleDiaResponse } from '../../../../shared/models/schedu
 import {
   personalAttendanceBalanceLabel,
   personalAttendanceCanEditDay,
+  personalAttendanceCanReprogramDay,
   personalAttendanceDayState
 } from './personal-attendance-panel.component';
 
@@ -66,5 +67,12 @@ describe('presentación de asistencia en PERSONAL', () => {
     expect(personalAttendanceCanEditDay(baseDay, true)).toBe(true);
     expect(personalAttendanceCanEditDay({ ...baseDay, horaEntradaEstablecida: null, tramos: [] }, true)).toBe(false);
     expect(personalAttendanceCanEditDay(baseDay, false)).toBe(false);
+  });
+
+  it('habilita reprogramar desde hoy y reserva fechas pasadas para administradores', () => {
+    expect(personalAttendanceCanReprogramDay({ fecha: '2026-09-23' }, true, false, '2026-09-23')).toBe(true);
+    expect(personalAttendanceCanReprogramDay({ fecha: '2026-09-22' }, true, false, '2026-09-23')).toBe(false);
+    expect(personalAttendanceCanReprogramDay({ fecha: '2026-09-22' }, true, true, '2026-09-23')).toBe(true);
+    expect(personalAttendanceCanReprogramDay({ fecha: '2026-09-23' }, false, true, '2026-09-23')).toBe(false);
   });
 });

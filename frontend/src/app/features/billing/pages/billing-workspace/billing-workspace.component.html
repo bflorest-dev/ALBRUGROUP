@@ -460,20 +460,40 @@
 
         <div class="boleta__total">
           <div class="boleta__total-copy">
-            <span>Total neto a depositar</span>
-            <small>Importe calculado para este periodo</small>
+            <span class="boleta__total-label">
+              Total neto a depositar
+              <button
+                type="button"
+                class="boleta__total-info"
+                pTooltip="Importe calculado para este periodo"
+                tooltipPosition="right"
+                tooltipEvent="both"
+                tooltipStyleClass="boleta__total-tooltip"
+                aria-label="Ver explicación del total neto a depositar"
+              >
+                <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+              </button>
+            </span>
           </div>
           <strong>{{ facade.money(resumen.remuneracionNeta) }}</strong>
         </div>
 
         <div class="boleta__summary">
-          <div class="boleta__card boleta__card--primary">
-            <div class="boleta__card-label">Sueldo del mes</div>
-            <div class="boleta__card-amount">{{ facade.money(resumen.sueldoAfecto) }}</div>
-            <div class="boleta__card-note">Sueldo base {{ facade.money(resumen.sueldoBasico) }}</div>
-          </div>
-
           <div class="boleta__movements">
+            <section class="boleta__mv boleta__mv--salary">
+              <header class="boleta__mv-head">
+                <span class="boleta__mv-title">Sueldo</span>
+              </header>
+              <div class="boleta__mv-row">
+                <span class="boleta__mv-name">Sueldo neto del mes</span>
+                <span class="boleta__mv-amt">{{ facade.money(resumen.sueldoAfecto) }}</span>
+              </div>
+              <div class="boleta__mv-row">
+                <span class="boleta__mv-name">Sueldo base</span>
+                <span class="boleta__mv-amt">{{ facade.money(resumen.sueldoBasico) }}</span>
+              </div>
+            </section>
+
             <section class="boleta__mv boleta__mv--in">
               <header class="boleta__mv-head">
                 <span class="boleta__mv-title">Bonificaciones</span>

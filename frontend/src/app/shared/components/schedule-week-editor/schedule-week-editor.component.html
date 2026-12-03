@@ -21,7 +21,7 @@
 
   @if (readOnly) {
     <div class="week-editor__read-only-label">Jornada semanal configurada</div>
-  } @else {
+  } @else if (!singleDayMode) {
     <div class="week-editor__scope">{{ scopeLabel() }}</div>
   }
 
