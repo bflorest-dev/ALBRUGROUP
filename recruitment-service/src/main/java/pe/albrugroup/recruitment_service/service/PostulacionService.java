@@ -264,14 +264,15 @@ public class PostulacionService {
     ) {
         Postulacion postulacion = postulacionRepository.findById(idPostulacion)
                 .orElseThrow(() -> new NotFoundException(Postulacion.class, idPostulacion));
-        if (currentUser.tieneRol("RECLUTADOR")
-                && !currentUser.tieneRol("SUPERVISOR_RECLUTAMIENTO")
+        boolean reclutadorRestringido = currentUser.tieneRol("RECLUTADOR")
+                && !currentUser.tieneRol("SUPERVISOR_RECLUTAMIENTO");
+        if (reclutadorRestringido
                 && (postulacion.getEtapa() != Etapa.RECLUTAMIENTO
-                || !esAltaMetaIncompleta(postulacion.getPostulante()))) {
-            throw new ForbiddenException("El Reclutador solo puede completar altas por usuario Meta incompletas durante el reclutamiento");
+                || !esPostulanteIncompleto(postulacion.getPostulante()))) {
+            throw new ForbiddenException("El Reclutador solo puede completar datos faltantes durante el reclutamiento");
         }
 
-        postulanteService.actualizarDatos(postulacion.getPostulante(), request);
+        postulanteService.actualizarDatos(postulacion.getPostulante(), request, reclutadorRestringido);
         Postulacion guardada = postulacionRepository.save(postulacion);
         eventoService.registrarEvento(
                 guardada,
@@ -296,13 +297,12 @@ public class PostulacionService {
         return mapearPostulacionResponse(guardada);
     }
 
-    private boolean esAltaMetaIncompleta(Postulante postulante) {
-        return PostulanteService.normalizarUsuarioMeta(postulante.getUsuarioMeta()) != null
-                && (estaVacio(postulante.getNombres())
+    private boolean esPostulanteIncompleto(Postulante postulante) {
+        return estaVacio(postulante.getNombres())
                 || estaVacio(postulante.getApellidos())
                 || postulante.getTipoDocumento() == null
                 || estaVacio(postulante.getDocumento())
-                || estaVacio(postulante.getCelular()));
+                || estaVacio(postulante.getCelular());
     }
 
     private boolean estaVacio(String valor) {

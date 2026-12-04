@@ -9,8 +9,11 @@ import pe.albrugroup.recruitment_service.entity.request.ActualizarDatosPostulant
 import pe.albrugroup.recruitment_service.entity.request.PostulanteRequest;
 import pe.albrugroup.recruitment_service.exception.BadRequestException;
 import pe.albrugroup.recruitment_service.exception.ConflictException;
+import pe.albrugroup.recruitment_service.exception.ForbiddenException;
 import pe.albrugroup.recruitment_service.repository.PostulanteRepository;
 import pe.albrugroup.recruitment_service.service.mapper.PostulacionMapper;
+
+import java.util.Objects;
 
 @Service
 @Transactional
@@ -74,6 +77,14 @@ public class PostulanteService {
     }
 
     public Postulante actualizarDatos(Postulante postulante, ActualizarDatosPostulanteRequest request) {
+        return actualizarDatos(postulante, request, false);
+    }
+
+    public Postulante actualizarDatos(
+            Postulante postulante,
+            ActualizarDatosPostulanteRequest request,
+            boolean soloCompletarCamposVacios
+    ) {
         String usuarioMeta = normalizarUsuarioMeta(request.getUsuarioMeta());
         String documento = normalizarTexto(request.getDocumento());
         Documento tipoDocumento = request.getTipoDocumento();
@@ -93,19 +104,60 @@ public class PostulanteService {
             throw new ConflictException("Ya existe un postulante con el tipo y número de documento indicado");
         }
 
-        postulante.setNombres(normalizarTexto(request.getNombres()));
-        postulante.setApellidos(normalizarTexto(request.getApellidos()));
-        postulante.setTipoDocumento(tipoDocumento);
-        postulante.setDocumento(documento);
-        postulante.setCelular(normalizarTexto(request.getCelular()));
-        postulante.setNumeroExclusivoLlamadas(normalizarTexto(request.getNumeroExclusivoLlamadas()));
-        postulante.setUsuarioMeta(usuarioMeta);
-        postulante.setFechaNacimiento(request.getFechaNacimiento());
+        if (soloCompletarCamposVacios) {
+            validarCampoNoEditable("nombres", postulante.getNombres(), request.getNombres());
+            validarCampoNoEditable("apellidos", postulante.getApellidos(), request.getApellidos());
+            validarCampoNoEditable("documento", postulante.getDocumento(), documento);
+            validarCampoNoEditable("celular", postulante.getCelular(), request.getCelular());
+            validarCampoNoEditable("número exclusivo de llamadas", postulante.getNumeroExclusivoLlamadas(), request.getNumeroExclusivoLlamadas());
+            validarCampoNoEditable("usuario Meta", postulante.getUsuarioMeta(), usuarioMeta);
+            if (postulante.getTipoDocumento() != null && !Objects.equals(postulante.getTipoDocumento(), tipoDocumento)) {
+                throw new ForbiddenException("El campo tipo de documento ya está registrado y no se puede modificar");
+            }
+            if (postulante.getFechaNacimiento() != null && !Objects.equals(postulante.getFechaNacimiento(), request.getFechaNacimiento())) {
+                throw new ForbiddenException("El campo fecha de nacimiento ya está registrado y no se puede modificar");
+            }
+
+            postulante.setNombres(completarSiVacio(postulante.getNombres(), request.getNombres()));
+            postulante.setApellidos(completarSiVacio(postulante.getApellidos(), request.getApellidos()));
+            postulante.setTipoDocumento(postulante.getTipoDocumento() == null ? tipoDocumento : postulante.getTipoDocumento());
+            postulante.setDocumento(completarSiVacio(postulante.getDocumento(), documento));
+            postulante.setCelular(completarSiVacio(postulante.getCelular(), request.getCelular()));
+            postulante.setNumeroExclusivoLlamadas(postulante.getNumeroExclusivoLlamadas() == null
+                    ? normalizarTexto(request.getNumeroExclusivoLlamadas())
+                    : postulante.getNumeroExclusivoLlamadas());
+            postulante.setUsuarioMeta(postulante.getUsuarioMeta() == null ? usuarioMeta : postulante.getUsuarioMeta());
+            postulante.setFechaNacimiento(postulante.getFechaNacimiento() == null
+                    ? request.getFechaNacimiento()
+                    : postulante.getFechaNacimiento());
+        } else {
+            postulante.setNombres(normalizarTexto(request.getNombres()));
+            postulante.setApellidos(normalizarTexto(request.getApellidos()));
+            postulante.setTipoDocumento(tipoDocumento);
+            postulante.setDocumento(documento);
+            postulante.setCelular(normalizarTexto(request.getCelular()));
+            postulante.setNumeroExclusivoLlamadas(normalizarTexto(request.getNumeroExclusivoLlamadas()));
+            postulante.setUsuarioMeta(usuarioMeta);
+            postulante.setFechaNacimiento(request.getFechaNacimiento());
+        }
         if (postulante.getEsListaNegra() == null) {
             postulante.setEsListaNegra(Boolean.FALSE);
         }
 
         return postulanteRepository.save(postulante);
+    }
+
+    private void validarCampoNoEditable(String nombre, String actual, String solicitado) {
+        String valorActual = normalizarTexto(actual);
+        String valorSolicitado = normalizarTexto(solicitado);
+        if (valorActual != null && !Objects.equals(valorActual, valorSolicitado)) {
+            throw new ForbiddenException("El campo " + nombre + " ya está registrado y no se puede modificar");
+        }
+    }
+
+    private String completarSiVacio(String actual, String solicitado) {
+        String valorActual = normalizarTexto(actual);
+        return valorActual == null ? normalizarTexto(solicitado) : valorActual;
     }
 
     public Postulante actualizarNumeroExclusivoLlamadas(Postulante postulante, String numero) {

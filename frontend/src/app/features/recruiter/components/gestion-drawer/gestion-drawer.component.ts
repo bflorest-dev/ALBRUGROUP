@@ -79,13 +79,16 @@ export class GestionDrawerComponent implements OnInit, OnDestroy {
  readonly blacklisted=computed(()=>!!this.p().postulante.esListaNegra);
  readonly active=computed(()=>!this.blacklisted()&&!!this.state()?.accionesDisponibles.length);
  readonly canContact=computed(()=>!this.blacklisted()&&(this.active()||this.contactOnly()));
- readonly canEditDatos=computed(()=>!this.blacklisted()&&this.p().etapa==='RECLUTAMIENTO'&&this.p().estado==='EN_PROCESO');
+ readonly canEditDatos=computed(()=>!this.blacklisted()&&this.p().etapa==='RECLUTAMIENTO');
  readonly canRequestBaja=computed(()=>this.p().estado!=='CERRADA' && !!this.state());
  readonly hasPhone=computed(()=>this.hasContactValue(this.candidate().numeroExclusivoLlamadas)||this.hasContactValue(this.candidate().celular));
  readonly hasWhatsApp=computed(()=>this.hasContactValue(this.candidate().celular)||!!normalizeUsermeta(this.candidate().usuarioMeta));
- readonly datosIncomplete=computed(()=>!this.candidate().nombres||!this.candidate().apellidos||!this.candidate().tipoDocumento||!this.candidate().documento||!this.candidate().celular);
- readonly metaOnly=computed(()=>!!normalizeUsermeta(this.candidate().usuarioMeta)&&this.datosIncomplete());
- readonly canEditPersonalData=computed(()=>this.canEditDatos()&&this.metaOnly());
+ readonly datosIncomplete=computed(()=>{
+  const candidate=this.candidate();
+  return [candidate.nombres,candidate.apellidos,candidate.tipoDocumento,candidate.documento,candidate.celular]
+   .some(value=>!value||!value.trim());
+ });
+ readonly canEditPersonalData=computed(()=>this.canEditDatos()&&this.datosIncomplete());
  readonly canEditPostulationData=computed(()=>this.canEditDatos());
  readonly form=this.fb.nonNullable.group({
   fechaHoraGestion:[this.now(),Validators.required], modalidadContacto:['LLAMADA',Validators.required],
@@ -94,7 +97,7 @@ export class GestionDrawerComponent implements OnInit, OnDestroy {
   fechaMeet:[''], fechaMeetText:[''], idHorarioMeet:[0], idSesionMeet:[0]
  });
  readonly datosForm=this.fb.nonNullable.group({
-  nombres:[''],apellidos:[''],tipoDocumento:this.fb.nonNullable.control({value:'',disabled:true}),documento:[''],celular:[''],usuarioMeta:[''],fechaNacimiento:['']
+  nombres:[''],apellidos:[''],tipoDocumento:[''],documento:[''],celular:[''],usuarioMeta:[''],fechaNacimiento:['']
  });
  readonly postulationForm=this.fb.nonNullable.group({
   horario:[''],modalidad:[''],numeroExclusivoLlamadas:['']
@@ -238,11 +241,15 @@ export class GestionDrawerComponent implements OnInit, OnDestroy {
    nombres:candidate.nombres||'',apellidos:candidate.apellidos||'',tipoDocumento:candidate.tipoDocumento||'',documento:candidate.documento||'',
    celular:candidate.celular||'',usuarioMeta:normalizeUsermeta(candidate.usuarioMeta),fechaNacimiento:candidate.fechaNacimiento||''
   });
-  this.datosForm.controls.tipoDocumento.disable({emitEvent:false});
   this.postulationForm.reset({
    horario:postulacion.horario||'',modalidad:postulacion.modalidad||'',numeroExclusivoLlamadas:candidate.numeroExclusivoLlamadas||''
   });
   this.dataMessage.set('');this.dataError.set('');
+ }
+ canEditPersonalField(field:'nombres'|'apellidos'|'tipoDocumento'|'documento'|'celular'|'usuarioMeta'|'fechaNacimiento'):boolean {
+  if(!this.canEditPersonalData())return false;
+  const value=this.candidate()[field];
+  return typeof value!=='string'||!value.trim();
  }
  saveDatos():void {
   if(this.dataSaving()||!this.canEditPersonalData())return;
@@ -482,6 +489,9 @@ export class GestionDrawerComponent implements OnInit, OnDestroy {
  }
  selectHorario(value:string,menu:HTMLDetailsElement):void {
   this.postulationForm.controls.horario.setValue(value);this.postulationForm.controls.horario.markAsDirty();this.postulationForm.markAsDirty();this.dataError.set('');menu.open=false;
+ }
+ selectTipoDocumento(value:string,menu:HTMLDetailsElement):void {
+  this.datosForm.controls.tipoDocumento.setValue(value);this.datosForm.controls.tipoDocumento.markAsDirty();this.datosForm.markAsDirty();this.dataError.set('');menu.open=false;
  }
  selectModalidad(value:string,menu:HTMLDetailsElement):void {
   this.postulationForm.controls.modalidad.setValue(value);this.postulationForm.controls.modalidad.markAsDirty();this.postulationForm.markAsDirty();this.dataError.set('');menu.open=false;
