@@ -20,6 +20,9 @@ services:
   schedule:
     base-url: ${SCHEDULE_SERVICE_URL:http://schedule-service:8085}
 
+internal:
+  shared-secret: ${INTERNAL_SHARED_SECRET:}
+
 billing:
   planilla:
     empleados-excluidos: ${BILLING_PLANILLA_EMPLEADOS_EXCLUIDOS:}

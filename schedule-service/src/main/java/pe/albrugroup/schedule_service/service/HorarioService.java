@@ -8,6 +8,7 @@ import pe.albrugroup.schedule_service.configuration.CurrentUser;
 import pe.albrugroup.schedule_service.configuration.OperationalDateTime;
 import pe.albrugroup.schedule_service.entity.ExcepcionHorario;
 import pe.albrugroup.schedule_service.entity.Horario;
+import pe.albrugroup.schedule_service.entity.HorarioDetalle;
 import pe.albrugroup.schedule_service.entity.PoliticaModalidad;
 import pe.albrugroup.schedule_service.entity.request.PageRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.BloqueHorarioRequest;
@@ -17,6 +18,7 @@ import pe.albrugroup.schedule_service.entity.request.horario.RegistrarHorarioReq
 import pe.albrugroup.schedule_service.entity.request.horario.ReemplazarHorarioRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.CorregirHorarioRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.CerrarHorarioEmpleadoRequest;
+import pe.albrugroup.schedule_service.entity.request.horario.SincronizarContratoHorarioRequest;
 import pe.albrugroup.schedule_service.entity.enums.ModalidadContrato;
 import pe.albrugroup.schedule_service.entity.enums.TipoExcepcionHorario;
 import pe.albrugroup.schedule_service.entity.response.PageResponse;
@@ -644,6 +646,137 @@ public class HorarioService implements IHorario {
         return PageResponse.from(horarioRepository.findByIdEmpleado(idEmpleado, pageable).map(mapper::toResponse));
     }
 
+    /**
+     * Actualiza la politica contractual de los tramos de horario que coinciden con un contrato.
+     * Si el contrato empieza dentro de una vigencia existente, conserva el tramo anterior y lo
+     * separa en la fecha efectiva; no cambia los bloques de trabajo definidos por RRHH.
+     */
+    @Override
+    @Transactional
+    public void sincronizarContrato(Long idEmpleado, SincronizarContratoHorarioRequest request) {
+        if (request.getFechaFin() != null && request.getFechaFin().isBefore(request.getFechaInicio())) {
+            throw new BadRequestException("La fechaFin no puede ser anterior a fechaInicio");
+        }
+
+        PoliticaModalidad nuevaPolitica = politicaModalidadService.getPolitica(request.getModalidad());
+        List<Horario> horarios = horarioRepository.findHorariosDesde(idEmpleado, request.getFechaInicio());
+        Set<LocalDate> iniciosExistentes = horarios.stream()
+                .map(Horario::getFechaInicio)
+                .collect(java.util.stream.Collectors.toSet());
+
+        for (Horario horario : horarios) {
+            if (request.getFechaFin() != null && horario.getFechaInicio().isAfter(request.getFechaFin())) {
+                break;
+            }
+
+            LocalDate fechaFinHorario = horario.getFechaFin();
+            LocalDate fechaFinTramoNuevo = minNullable(fechaFinHorario, request.getFechaFin());
+            boolean requiereTramoPosterior = request.getFechaFin() != null
+                    && (fechaFinHorario == null || fechaFinHorario.isAfter(request.getFechaFin()));
+
+            if (horario.getFechaInicio().isBefore(request.getFechaInicio())) {
+                Horario tramoNuevo = copiarHorario(
+                        horario,
+                        request.getFechaInicio(),
+                        fechaFinTramoNuevo,
+                        request.getIdContrato()
+                );
+                politicaModalidadService.aplicarPolitica(tramoNuevo, nuevaPolitica);
+
+                Horario tramoPosterior = requiereTramoPosterior
+                        && !iniciosExistentes.contains(request.getFechaFin().plusDays(1))
+                        ? copiarHorario(horario, request.getFechaFin().plusDays(1), fechaFinHorario, horario.getIdContrato())
+                        : null;
+
+                horario.setFechaFin(request.getFechaInicio().minusDays(1));
+                horarioRepository.save(horario);
+                horarioRepository.save(tramoNuevo);
+                if (tramoPosterior != null) {
+                    horarioRepository.save(tramoPosterior);
+                    iniciosExistentes.add(tramoPosterior.getFechaInicio());
+                }
+                iniciosExistentes.add(tramoNuevo.getFechaInicio());
+                continue;
+            }
+
+            Horario tramoPosterior = requiereTramoPosterior
+                    && !iniciosExistentes.contains(request.getFechaFin().plusDays(1))
+                    ? copiarHorario(horario, request.getFechaFin().plusDays(1), fechaFinHorario, horario.getIdContrato())
+                    : null;
+
+            if (requiereTramoPosterior) {
+                horario.setFechaFin(request.getFechaFin());
+            }
+            horario.setIdContrato(request.getIdContrato());
+            politicaModalidadService.aplicarPolitica(horario, nuevaPolitica);
+            horarioRepository.save(horario);
+            if (tramoPosterior != null) {
+                horarioRepository.save(tramoPosterior);
+                iniciosExistentes.add(tramoPosterior.getFechaInicio());
+            }
+        }
+
+        horarioRepository.flush();
+        LocalDate hoy = OperationalDateTime.today();
+        LocalDate hastaReconciliacion = request.getFechaFin() == null
+                ? hoy
+                : minDate(request.getFechaFin(), hoy);
+        if (!request.getFechaInicio().isAfter(hastaReconciliacion)) {
+            reconciliarAsistenciasAfectadas(idEmpleado, request.getFechaInicio(), hastaReconciliacion);
+        }
+        attendanceRealtimeNotifier.publishAfterCommit(
+                "HORARIO_AFECTADO",
+                "CONTRATO",
+                idEmpleado,
+                request.getFechaInicio(),
+                null
+        );
+    }
+
+    private Horario copiarHorario(Horario origen, LocalDate fechaInicio, LocalDate fechaFin, Long idContrato) {
+        Horario copia = Horario.builder()
+                .idEmpleado(origen.getIdEmpleado())
+                .idContrato(idContrato)
+                .modalidadContrato(origen.getModalidadContrato())
+                .politicaModalidad(origen.getPoliticaModalidad())
+                .horasObjetivoSemanal(origen.getHorasObjetivoSemanal())
+                .horasObjetivoMensual(origen.getHorasObjetivoMensual())
+                .minutosAlmuerzo(origen.getMinutosAlmuerzo())
+                .minutosServicios(origen.getMinutosServicios())
+                .fechaInicio(fechaInicio)
+                .fechaFin(fechaFin)
+                .compensable(origen.getCompensable())
+                .build();
+
+        origen.getDetalles().forEach(detalle -> copia.getDetalles().add(HorarioDetalle.builder()
+                .horario(copia)
+                .dia(detalle.getDia())
+                .horaEntrada(detalle.getHoraEntrada())
+                .horaSalida(detalle.getHoraSalida())
+                .inicioAlmuerzo(detalle.getInicioAlmuerzo())
+                .finAlmuerzo(detalle.getFinAlmuerzo())
+                .laborable(detalle.getLaborable())
+                .descansoPrincipal(detalle.getDescansoPrincipal())
+                .build()));
+
+        origen.getExcepciones().stream()
+                .filter(excepcion -> !excepcion.getFecha().isBefore(fechaInicio))
+                .filter(excepcion -> fechaFin == null || !excepcion.getFecha().isAfter(fechaFin))
+                .forEach(excepcion -> copia.getExcepciones().add(ExcepcionHorario.builder()
+                        .horario(copia)
+                        .fecha(excepcion.getFecha())
+                        .tipo(excepcion.getTipo())
+                        .horaEntrada(excepcion.getHoraEntrada())
+                        .horaSalida(excepcion.getHoraSalida())
+                        .inicioAlmuerzo(excepcion.getInicioAlmuerzo())
+                        .finAlmuerzo(excepcion.getFinAlmuerzo())
+                        .laborable(excepcion.getLaborable())
+                        .motivo(excepcion.getMotivo())
+                        .creadoPor(excepcion.getCreadoPor())
+                        .build()));
+        return copia;
+    }
+
     @Transactional(readOnly = true)
     public Horario getHorarioById(Long idHorario) {
         return horarioRepository.findById(idHorario)
@@ -757,5 +890,12 @@ public class HorarioService implements IHorario {
             return left;
         }
         return left.isBefore(right) ? left : right;
+    }
+
+    private LocalDate minNullable(LocalDate left, LocalDate right) {
+        if (left == null) {
+            return right;
+        }
+        return minDate(left, right);
     }
 }

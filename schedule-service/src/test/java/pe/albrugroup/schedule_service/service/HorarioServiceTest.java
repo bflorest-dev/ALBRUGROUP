@@ -18,6 +18,7 @@ import pe.albrugroup.schedule_service.entity.enums.TipoExcepcionHorario;
 import pe.albrugroup.schedule_service.entity.request.horario.BloqueHorarioRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.CorregirHorarioRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.ReemplazarHorarioRequest;
+import pe.albrugroup.schedule_service.entity.request.horario.SincronizarContratoHorarioRequest;
 import pe.albrugroup.schedule_service.entity.response.horario.HorarioResponse;
 import pe.albrugroup.schedule_service.exception.BadRequestException;
 import pe.albrugroup.schedule_service.exception.ConflictException;
@@ -37,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -322,6 +324,58 @@ class HorarioServiceTest {
                 .hasMessageContaining("asistencias");
 
         verify(horarioRepository, never()).delete(any(Horario.class));
+    }
+
+    @Test
+    void sincronizaModalidadDesdeLaFechaEfectivaSinPerderElTramoAnterior() {
+        LocalDate fechaInicioContrato = OperationalDateTime.today().minusDays(5);
+        Horario horarioAnterior = Horario.builder()
+                .id(7L)
+                .idEmpleado(10L)
+                .idContrato(20L)
+                .modalidadContrato(ModalidadContrato.PART_TIME)
+                .fechaInicio(fechaInicioContrato.minusDays(10))
+                .fechaFin(null)
+                .build();
+        PoliticaModalidad politicaFullTime = PoliticaModalidad.builder()
+                .modalidad(ModalidadContrato.FULL_TIME)
+                .horasObjetivoSemanal(48)
+                .horasObjetivoMensual(192)
+                .minutosAlmuerzo(60)
+                .minutosServicios(60)
+                .minutosOperativosDia(480)
+                .build();
+
+        when(horarioRepository.findHorariosDesde(10L, fechaInicioContrato)).thenReturn(List.of(horarioAnterior));
+        when(politicaModalidadService.getPolitica(ModalidadContrato.FULL_TIME)).thenReturn(politicaFullTime);
+        when(horarioRepository.save(any(Horario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        doAnswer(invocation -> {
+            Horario horario = invocation.getArgument(0);
+            PoliticaModalidad politica = invocation.getArgument(1);
+            horario.setPoliticaModalidad(politica);
+            horario.setModalidadContrato(politica.getModalidad());
+            horario.setHorasObjetivoSemanal(politica.getHorasObjetivoSemanal());
+            horario.setHorasObjetivoMensual(politica.getHorasObjetivoMensual());
+            horario.setMinutosAlmuerzo(politica.getMinutosAlmuerzo());
+            horario.setMinutosServicios(politica.getMinutosServicios());
+            return null;
+        }).when(politicaModalidadService).aplicarPolitica(any(Horario.class), any(PoliticaModalidad.class));
+
+        service.sincronizarContrato(10L, SincronizarContratoHorarioRequest.builder()
+                .idContrato(30L)
+                .modalidad(ModalidadContrato.FULL_TIME)
+                .fechaInicio(fechaInicioContrato)
+                .build());
+
+        ArgumentCaptor<Horario> saved = ArgumentCaptor.forClass(Horario.class);
+        verify(horarioRepository, org.mockito.Mockito.times(2)).save(saved.capture());
+        Horario horarioNuevo = saved.getAllValues().get(1);
+        assertThat(horarioAnterior.getFechaFin()).isEqualTo(fechaInicioContrato.minusDays(1));
+        assertThat(horarioNuevo.getFechaInicio()).isEqualTo(fechaInicioContrato);
+        assertThat(horarioNuevo.getIdContrato()).isEqualTo(30L);
+        assertThat(horarioNuevo.getModalidadContrato()).isEqualTo(ModalidadContrato.FULL_TIME);
+        verify(marcacionService).sincronizarAsistenciasConJornadaEfectiva(
+                10L, fechaInicioContrato, OperationalDateTime.today());
     }
 
     private Horario horarioActual() {

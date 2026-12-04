@@ -7,6 +7,7 @@ import pe.albrugroup.schedule_service.entity.request.horario.RegistrarHorarioReq
 import pe.albrugroup.schedule_service.entity.request.horario.ReemplazarHorarioRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.CorregirHorarioRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.CerrarHorarioEmpleadoRequest;
+import pe.albrugroup.schedule_service.entity.request.horario.SincronizarContratoHorarioRequest;
 import pe.albrugroup.schedule_service.entity.response.PageResponse;
 import pe.albrugroup.schedule_service.entity.response.horario.ExcepcionHorarioResponse;
 import pe.albrugroup.schedule_service.entity.response.horario.HorarioMesResponse;
@@ -28,4 +29,5 @@ public interface IHorario {
 
     HorarioResponse cerrarHorarioEmpleado(Long idEmpleado, CerrarHorarioEmpleadoRequest request);
     PageResponse<HorarioResponse> listarHistorico(Long idEmpleado, PageRequest pageRequest);
+    void sincronizarContrato(Long idEmpleado, SincronizarContratoHorarioRequest request);
 }

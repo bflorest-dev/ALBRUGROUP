@@ -25,6 +25,7 @@ import pe.albrugroup.rrhh_service.integration.auth.AuthServiceClient;
 import pe.albrugroup.rrhh_service.integration.auth.dto.RegistrarUsuarioRequest;
 import pe.albrugroup.rrhh_service.integration.recruitment.RecruitmentServiceClient;
 import pe.albrugroup.rrhh_service.integration.recruitment.dto.ConfirmarContratacionRequest;
+import pe.albrugroup.rrhh_service.integration.schedule.ScheduleServiceClient;
 import pe.albrugroup.rrhh_service.service.mapper.ContratoMapper;
 import pe.albrugroup.rrhh_service.repository.ContratoRepository;
 import pe.albrugroup.rrhh_service.repository.EmpleadoRepository;
@@ -51,6 +52,7 @@ public class ContratoService implements IContrato {
     private final ContratoMapper mapper;
     private final AuthServiceClient authServiceClient;
     private final RecruitmentServiceClient recruitmentServiceClient;
+    private final ScheduleServiceClient scheduleServiceClient;
     private final EventoService eventoService;
     private final PaginationService paginationService;
 
@@ -139,7 +141,15 @@ public class ContratoService implements IContrato {
         }
 
         mapper.updateContrato(request, contrato);
-        return mapper.toResponse(contratoRepository.save(contrato));
+        Contrato contratoGuardado = contratoRepository.save(contrato);
+        scheduleServiceClient.sincronizarContrato(
+                idEmpleado,
+                contrato.getId(),
+                request.getModalidad(),
+                request.getFechaInicio(),
+                request.getFechaFin()
+        );
+        return mapper.toResponse(contratoGuardado);
     }
 
     private boolean esContratoVigente(Contrato contrato, LocalDate hoy) {
@@ -193,7 +203,15 @@ public class ContratoService implements IContrato {
         Contrato contrato = mapper.toEntity(nuevoContrato);
         contrato.setEmpleado(empleado);
 
-        ContratoResponse contratoResponse = mapper.toResponse(contratoRepository.save(contrato));
+        Contrato contratoGuardado = contratoRepository.save(contrato);
+        ContratoResponse contratoResponse = mapper.toResponse(contratoGuardado);
+        scheduleServiceClient.sincronizarContrato(
+                idEmpleado,
+                contrato.getId(),
+                nuevoContrato.getModalidad(),
+                nuevoContrato.getFechaInicio(),
+                nuevoContrato.getFechaFin()
+        );
         LocalDate fechaIngresoEmpleado = resolverFechaIngresoEmpleado(idEmpleado, fechaInicioNuevo);
         eventoService.registrarEventoContratacion(empleado, responsableId);
         programarSincronizacionExternaPostCommit(empleado, nuevoContrato, authHeader, fechaIngresoEmpleado);

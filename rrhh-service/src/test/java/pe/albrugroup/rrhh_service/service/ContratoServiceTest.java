@@ -22,6 +22,7 @@ import pe.albrugroup.rrhh_service.repository.EmpleadoRepository;
 import pe.albrugroup.rrhh_service.service.mapper.ContratoMapper;
 import pe.albrugroup.rrhh_service.integration.auth.AuthServiceClient;
 import pe.albrugroup.rrhh_service.integration.recruitment.RecruitmentServiceClient;
+import pe.albrugroup.rrhh_service.integration.schedule.ScheduleServiceClient;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
@@ -53,6 +54,8 @@ class ContratoServiceTest {
     private AuthServiceClient authServiceClient;
     @Mock
     private RecruitmentServiceClient recruitmentServiceClient;
+    @Mock
+    private ScheduleServiceClient scheduleServiceClient;
     @Mock
     private EventoService eventoService;
     @Mock

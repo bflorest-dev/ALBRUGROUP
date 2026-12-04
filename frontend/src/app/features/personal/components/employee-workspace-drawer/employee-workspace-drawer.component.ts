@@ -983,15 +983,17 @@ export class EmployeeWorkspaceDrawerComponent {
         : await firstValueFrom(this.rrhh.registrarContrato(row.employee.idEmpleado, request));
       if (!editing || editingId === this.contract()?.id) this.contract.set(saved);
       await this.loadContractHistory(row.employee.idEmpleado);
+      await this.loadEmployment(row.employee.idEmpleado);
+      await this.attendanceFacade.refresh();
       this.subview.set('none');
       this.isEditingContract.set(false);
       this.editingContractId.set(null);
       this.isEditingHistoricalContract.set(false);
       this.actionSuccess.set(editing
-        ? `${editingHistorical ? 'Contrato histórico' : 'Contrato vigente'} actualizado. El horario continúa siendo una gestión independiente.`
+        ? `${editingHistorical ? 'Contrato histórico' : 'Contrato vigente'} actualizado y horario sincronizado.`
         : rehire
-          ? 'Empleado recontratado y acceso activado. El horario continúa siendo una gestión independiente.'
-          : 'Contrato registrado. El horario continúa siendo una gestión independiente.');
+          ? 'Empleado recontratado, acceso activado y horario sincronizado.'
+          : 'Contrato registrado y horario sincronizado.');
       this.employeeChanged.emit();
     } catch (error) {
       this.actionError.set(formatApiErrorMessage(

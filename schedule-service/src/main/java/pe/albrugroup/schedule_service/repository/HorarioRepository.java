@@ -63,6 +63,15 @@ public interface HorarioRepository extends JpaRepository<Horario, Long> {
                                       @Param("desde") LocalDate desde,
                                       @Param("hasta") LocalDate hasta);
 
+    @Query("""
+            SELECT h FROM Horario h
+            WHERE h.idEmpleado = :idEmpleado
+              AND (h.fechaFin IS NULL OR h.fechaFin >= :desde)
+            ORDER BY h.fechaInicio ASC
+            """)
+    List<Horario> findHorariosDesde(@Param("idEmpleado") Long idEmpleado,
+                                    @Param("desde") LocalDate desde);
+
     Page<Horario> findByIdEmpleado(Long idEmpleado, Pageable pageable);
 
     long countByIdEmpleado(Long idEmpleado);

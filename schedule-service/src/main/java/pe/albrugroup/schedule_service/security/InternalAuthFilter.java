@@ -16,7 +16,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Autenticacion service-to-service para los endpoints internos (/asistencia/internal/**).
+ * Autenticacion service-to-service para los endpoints internos.
  * Si la peticion trae el header X-Internal-Secret y coincide con el secreto compartido configurado,
  * se le concede la autoridad SERVICE_INTERNAL. No reemplaza al JWT del usuario: solo aplica a las
  * rutas internas consumidas por otros servicios (ej. el job de reconciliacion del gateway).
@@ -24,7 +24,8 @@ import java.util.List;
 @Component
 public class InternalAuthFilter extends OncePerRequestFilter {
 
-    private static final String INTERNAL_PATH_PREFIX = "/asistencia/internal/";
+    private static final String ASISTENCIA_INTERNAL_PATH_PREFIX = "/asistencia/internal/";
+    private static final String CONTRATO_HORARIO_INTERNAL_PATH_PREFIX = "/horarios/internal/empleados/";
     private static final String SECRET_HEADER = "X-Internal-Secret";
 
     private final String sharedSecret;
@@ -40,7 +41,7 @@ public class InternalAuthFilter extends OncePerRequestFilter {
             @NonNull FilterChain filterChain
     ) throws ServletException, IOException {
         String path = request.getRequestURI();
-        if (path != null && path.startsWith(INTERNAL_PATH_PREFIX)
+        if (esSolicitudServicioInterna(path)
                 && sharedSecret != null && !sharedSecret.isBlank()
                 && sharedSecret.equals(request.getHeader(SECRET_HEADER))) {
             UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
@@ -52,5 +53,13 @@ public class InternalAuthFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean esSolicitudServicioInterna(String path) {
+        return path != null && (
+                path.startsWith(ASISTENCIA_INTERNAL_PATH_PREFIX)
+                        || (path.startsWith(CONTRATO_HORARIO_INTERNAL_PATH_PREFIX)
+                        && path.endsWith("/contrato"))
+        );
     }
 }
