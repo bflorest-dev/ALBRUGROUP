@@ -229,6 +229,7 @@ export class GestionDrawerComponent implements OnInit, OnDestroy {
   this.action.set(null);this.contactResult.set(null);this.contactAttempt.set(null);this.contacted.set(null);this.error.set('');this.confirmation.set(null);
  }
  close():void {if(this.busy())return;if(this.form.dirty||this.action()||this.contactResult())this.confirmation.set('close');else this.closed.emit();}
+ closeFromScrim(event:MouseEvent):void {if(event.target!==event.currentTarget)return;this.close();}
  confirmClose():void {this.closed.emit();}
  @HostListener('document:keydown.escape',['$event'])
  escape(event:Event):void {event.preventDefault();if(this.confirmation())this.confirmation.set(null);else this.close();}

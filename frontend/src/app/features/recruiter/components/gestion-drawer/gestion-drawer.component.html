@@ -1,5 +1,5 @@
-<div class="scrim" (click)="close()" aria-hidden="true"></div>
-<aside class="workspace" role="dialog" aria-modal="true" aria-labelledby="candidate-name" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+<div class="scrim" (click)="closeFromScrim($event)" aria-hidden="true"></div>
+<aside class="workspace" role="dialog" aria-modal="true" aria-labelledby="candidate-name" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (click)="$event.stopPropagation()">
  <header>
   <div class="identity">
    <div class="identity__copy"><h2 id="candidate-name">{{ displayName() }}</h2>
