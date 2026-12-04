@@ -106,6 +106,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleDataIntegrityViolation(DataIntegrityViolationException e) {
+        log.error("Conflicto de integridad de datos en recruitment-service", e);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
                 "status", HttpStatus.CONFLICT.value(),
                 "error", HttpStatus.CONFLICT.getReasonPhrase(),

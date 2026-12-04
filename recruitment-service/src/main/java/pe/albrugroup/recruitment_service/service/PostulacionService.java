@@ -659,13 +659,15 @@ public class PostulacionService {
         }
         Postulacion guardada = postulacionRepository.save(postulacion);
 
-        String tipoBaja = esListaNegra ? "LISTA NEGRA" : "BAJA NORMAL";
-        String observacion = tipoBaja + " · Motivo: " + request.getMotivo().trim();
-        if (request.getObservacion() != null && !request.getObservacion().isBlank()) {
-            observacion += " · Observación: " + request.getObservacion().trim();
-        }
-        observacion += " · Estado anterior: " + estadoBandejaAnterior + " · Etapa: " + etapaAnterior;
-        eventoService.registrarEvento(guardada, Accion.BAJA_POSTULACION, null, null, null, null, null, observacion);
+        String observacion = request.getObservacion() == null || request.getObservacion().isBlank()
+                ? null
+                : request.getObservacion().trim();
+        eventoService.registrarBajaPostulacion(
+                guardada,
+                request.getMotivo().trim(),
+                estadoBandejaAnterior,
+                observacion
+        );
 
         postulacionRealtimeNotifier.publishAfterCommit(
                 "BAJA_POSTULACION",
@@ -769,12 +771,13 @@ public class PostulacionService {
             Negocio negocio,
             PageRequest pageRequest
     ) {
-        Specification<Postulacion> spec = Specification.where(conEtapa(etapa))
-                .and(conEstado(estado))
-                .and(conEstadoBandeja(estadoBandeja))
+        boolean busquedaDirecta = buscar != null && !buscar.isBlank();
+        Specification<Postulacion> spec = Specification.where(busquedaDirecta ? null : conEtapa(etapa))
+                .and(busquedaDirecta ? null : conEstado(estado))
+                .and(busquedaDirecta ? null : conEstadoBandeja(estadoBandeja))
                 .and(contieneTexto(buscar))
                 .and(conNegocio(negocio))
-                .and(conListaNegra(soloListaNegra));
+                .and(busquedaDirecta ? null : conListaNegra(soloListaNegra));
 
         Page<PostulacionResponse> postulaciones = obtenerPaginaSupervisor(spec, pageRequest)
                 .map(this::mapearPostulacionResponse);
@@ -790,23 +793,26 @@ public class PostulacionService {
             LocalDate fechaHasta,
             boolean incluirHistoricos,
             boolean soloListaNegra,
+            String buscar,
             PageRequest pageRequest
     ) {
         validarRangoFechaBandeja(fechaDesde, fechaHasta);
-        Specification<Postulacion> spec = Specification.where(conListaNegra(soloListaNegra))
-                .and(soloListaNegra || estadoBandeja == EstadoBandejaPostulacion.NO_INTERESADO
+        boolean busquedaDirecta = buscar != null && !buscar.isBlank();
+        Specification<Postulacion> spec = Specification.where(busquedaDirecta ? null : conListaNegra(soloListaNegra))
+                .and(busquedaDirecta || soloListaNegra || estadoBandeja == EstadoBandejaPostulacion.NO_INTERESADO
                         ? null
                         : conEtapa(Etapa.RECLUTAMIENTO))
-                .and(conEstadoBandeja(estadoBandeja))
-                .and(conTipificacion(idTipificacion))
+                .and(busquedaDirecta ? null : conEstadoBandeja(estadoBandeja))
+                .and(busquedaDirecta ? null : conTipificacion(idTipificacion))
+                .and(contieneTexto(buscar))
                 .and(conNegocio(negocio))
-                .and(soloListaNegra || estadoBandeja == EstadoBandejaPostulacion.NO_INTERESADO
+                .and(busquedaDirecta || soloListaNegra || estadoBandeja == EstadoBandejaPostulacion.NO_INTERESADO
                         ? null
                         : excluyeEstadoBandeja(EstadoBandejaPostulacion.NO_INTERESADO));
 
-        if (fechaDesde != null || fechaHasta != null) {
+        if (!busquedaDirecta && (fechaDesde != null || fechaHasta != null)) {
             spec = spec.and(creadaEnRango(fechaDesde, fechaHasta));
-        } else if (!incluirHistoricos && !soloListaNegra) {
+        } else if (!busquedaDirecta && !incluirHistoricos && !soloListaNegra) {
             Instant limiteReciente = Instant.now().minus(1, ChronoUnit.DAYS);
             spec = spec.and(enProcesoOReciente(limiteReciente));
         }
@@ -1229,6 +1235,7 @@ public class PostulacionService {
                         builder.like(builder.lower(postulante.<String>get("apellidos")), patron),
                         builder.like(builder.lower(postulante.<String>get("documento")), patron),
                         builder.like(builder.lower(postulante.<String>get("celular")), patron),
+                        builder.like(builder.lower(postulante.<String>get("numeroExclusivoLlamadas")), patron),
                         builder.like(builder.lower(postulante.<String>get("usuarioMeta")), patron)
                 ));
             }

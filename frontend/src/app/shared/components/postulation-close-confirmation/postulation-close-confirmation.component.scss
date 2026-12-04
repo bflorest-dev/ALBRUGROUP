@@ -1,11 +1,15 @@
 :host { display: contents; }
 
 .postulation-close-dialog {
+  box-sizing: border-box;
   border: 0;
   border-radius: .7rem;
   color: #102a2a;
+  max-height: calc(100dvh - 2rem);
   max-width: min(34rem, calc(100vw - 2rem));
+  overflow: hidden;
   padding: 0;
+  overscroll-behavior: contain;
   width: min(34rem, calc(100vw - 2rem));
 }
 
@@ -21,13 +25,38 @@
 .postulation-close-dialog__data div { border-top: 1px solid #e4eeeb; display: grid; gap: .8rem; grid-template-columns: 7rem minmax(0, 1fr); padding: .52rem 0; }
 .postulation-close-dialog__data dt { color: #607575; font-size: .7rem; }
 .postulation-close-dialog__data dd { font-size: .76rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+.postulation-close-dialog__data-row--stage dd { align-items: center; display: flex; }
+.postulation-close-dialog__stage { align-items: center; background: #e4f2ee; border: 1px solid #b9ded7; border-radius: 999px; color: #075e59; display: inline-flex; font-size: .72rem; font-weight: 800; min-height: 1.8rem; padding: .25rem .6rem; }
+.postulation-close-dialog__related { align-items: center; background: #f5faf8; border: 1px solid #d6e7e2; border-radius: .45rem; color: #526866; display: flex; font-size: .72rem; gap: .45rem; line-height: 1.4; padding: .55rem .65rem; }
+.postulation-close-dialog__related i { color: #0f766e; font-size: .95rem; }
+.postulation-close-dialog__related strong { color: #17332b; font-weight: 750; }
 .postulation-close-dialog__warning { align-items: flex-start; background: #fff8ed; border: 1px solid #ebc98f; border-radius: .45rem; color: #805217; display: flex; font-size: .72rem; gap: .5rem; line-height: 1.4; padding: .65rem .7rem; }
 .postulation-close-dialog__field { display: grid; gap: .32rem; }
 .postulation-close-dialog__field > span { font-size: .72rem; font-weight: 750; }
 .postulation-close-dialog__field b { color: #a2413d; }
 .postulation-close-dialog__field small { color: #607575; font-weight: 500; }
-.postulation-close-dialog select, .postulation-close-dialog input { background: #fbfdfd; border: 1px solid #c9dad6; border-radius: .45rem; color: #102a2a; font: inherit; font-size: .76rem; min-height: 2.35rem; padding: .45rem .6rem; width: 100%; }
-.postulation-close-dialog select:focus, .postulation-close-dialog input:focus { border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, .13); outline: 0; }
+.postulation-close-dialog input { background: #fbfdfd; border: 1px solid #c9dad6; border-radius: .45rem; color: #102a2a; font: inherit; font-size: .76rem; padding: .45rem .6rem; width: 100%; }
+.postulation-close-dialog input { min-height: 2.35rem; }
+.postulation-close-dialog input:focus { border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, .13); outline: 0; }
+.postulation-close-dialog__field-select { min-width: 0; position: relative; }
+.postulation-close-dialog__field-select-summary { cursor: pointer; display: block; list-style: none; }
+.postulation-close-dialog__field-select-summary::-webkit-details-marker, .postulation-close-dialog__field-select-summary::marker { content: ''; display: none; }
+.postulation-close-dialog__field-select-summary:focus-visible { border-radius: .45rem; outline: 2px solid #0f766e; outline-offset: 3px; }
+.postulation-close-dialog__field-select-trigger { align-items: center; background: #fbfdfd; border: 1px solid #b9cbc5; border-radius: 7px; color: #102a2a; display: grid; font: inherit; gap: 8px; grid-template-columns: minmax(0, 1fr) auto; min-height: 42px; padding: 10px; transition: border-color .16s ease, box-shadow .16s ease, background .16s ease; }
+.postulation-close-dialog__field-select-summary:hover .postulation-close-dialog__field-select-trigger, .postulation-close-dialog__field-select[open] .postulation-close-dialog__field-select-trigger { background: #fff; border-color: #0f766e; }
+.postulation-close-dialog__field-select[open] .postulation-close-dialog__field-select-trigger { box-shadow: 0 0 0 3px #e6f3ed; }
+.postulation-close-dialog__field-select-trigger strong { font-size: .76rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.postulation-close-dialog__field-select-trigger > i { color: #0f766e; font-size: .95rem; transition: transform .16s ease; }
+.postulation-close-dialog__field-select[open] .postulation-close-dialog__field-select-trigger > i { transform: rotate(180deg); }
+.postulation-close-dialog__field-select-menu { background: #fff; border: 1px solid #c9dad6; border-radius: 10px; bottom: calc(100% + 6px); box-shadow: 0 10px 22px rgba(22, 64, 60, .16); display: grid; gap: 3px; left: 0; max-height: min(18rem, calc(100dvh - 2rem)); min-width: 100%; overflow-y: auto; padding: 4px; position: absolute; scrollbar-color: #9bbdb5 transparent; scrollbar-width: thin; z-index: 25; }
+.postulation-close-dialog__field-select-option { align-items: center; background: transparent; border: 0; border-radius: 6px; color: #102a2a; cursor: pointer; display: flex; font: inherit; font-size: .76rem; justify-content: space-between; min-height: 40px; padding: 8px 10px; text-align: left; white-space: nowrap; width: 100%; }
+.postulation-close-dialog__field-select-option:hover, .postulation-close-dialog__field-select-option.active { background: #e4f2ee; color: #075e59; }
+.postulation-close-dialog__field-select-option.danger { color: #963b31; }
+.postulation-close-dialog__field-select-option.danger:hover, .postulation-close-dialog__field-select-option.danger.active { background: #fff0ed; color: #963b31; }
+.postulation-close-dialog__field-select-option:disabled { cursor: not-allowed; opacity: .55; }
+.postulation-close-dialog__field-select-option i { font-size: .95rem; }
+.postulation-close-dialog__field-select.is-disabled .postulation-close-dialog__field-select-summary { cursor: not-allowed; pointer-events: none; }
+.postulation-close-dialog__field-select.is-disabled .postulation-close-dialog__field-select-trigger { opacity: .7; }
 .postulation-close-dialog__error { align-items: center; background: #fff1f0; border: 1px solid #efc3be; border-radius: .4rem; color: #a2413d; display: flex; font-size: .72rem; gap: .4rem; padding: .55rem .65rem; }
 .postulation-close-dialog__actions { display: flex; gap: .5rem; justify-content: flex-end; margin-top: .15rem; }
 .postulation-close-dialog__actions button { border: 1px solid #c9dad6; border-radius: .45rem; cursor: pointer; font: inherit; font-size: .74rem; font-weight: 750; min-height: 2.45rem; padding: .55rem .8rem; }

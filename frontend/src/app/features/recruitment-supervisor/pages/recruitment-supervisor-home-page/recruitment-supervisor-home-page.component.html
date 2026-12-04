@@ -57,7 +57,7 @@
             <input type="search" placeholder="Nombre, documento o celular" [value]="facade.searchTerm()" (input)="facade.setSearchTerm($any($event.target).value)" />
           </div>
         </label>
-        <details #etapaMenu class="filter-select field--compact">
+        <details #etapaMenu class="filter-select field--compact" [class.filter-select--search-ignored]="facade.directSearchActive()" [attr.aria-disabled]="facade.directSearchActive()">
           <summary class="filter-select__summary" aria-haspopup="listbox">
             <span class="filter-select__label">Etapa</span>
             <span class="filter-select__trigger"><strong>{{ filterLabel(etapaFilterOptions, facade.etapaFilter()) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
@@ -71,7 +71,7 @@
             }
           </div>
         </details>
-        <details #estadoMenu class="filter-select field--compact">
+        <details #estadoMenu class="filter-select field--compact" [class.filter-select--search-ignored]="facade.directSearchActive()" [attr.aria-disabled]="facade.directSearchActive()">
           <summary class="filter-select__summary" aria-haspopup="listbox">
             <span class="filter-select__label">Estado</span>
             <span class="filter-select__trigger"><strong>{{ filterLabel(estadoFilterOptions, facade.estadoBandejaFilter()) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>

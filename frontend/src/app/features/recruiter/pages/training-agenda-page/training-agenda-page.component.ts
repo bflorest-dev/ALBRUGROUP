@@ -119,7 +119,6 @@ export class TrainingAgendaPageComponent implements OnInit {
   protected readonly attendanceMessageByDetail = signal<Record<number, string>>({});
   protected readonly capacitacionCatalog = signal<CatalogoTipificacionResponse | null>(null);
   protected readonly bajaPostulacion = signal<PostulacionResponse | null>(null);
-  protected readonly bajaContext = signal('');
   protected readonly bajaRelated = signal('');
   protected readonly bajaBusy = signal(false);
   protected readonly bajaError = signal('');
@@ -458,7 +457,6 @@ export class TrainingAgendaPageComponent implements OnInit {
 
   protected openBaja(postulacion: PostulacionResponse, grupo: GrupoCapacitacionResponse): void {
     this.bajaPostulacion.set(postulacion);
-    this.bajaContext.set(`Agenda de capacitación · ${grupo.codigo}`);
     this.bajaRelated.set(`${grupo.codigo} · ${this.estadoLabel(grupo.estado)}`);
     this.bajaError.set('');
   }

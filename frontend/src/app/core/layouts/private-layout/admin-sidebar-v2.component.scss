@@ -15,6 +15,16 @@
   z-index: 160;
 }
 
+:host-context(body.recruiter-drawer-open),
+:host-context(body.recruiter-modal-open) {
+  pointer-events: none;
+}
+
+:host-context(body.recruiter-drawer-open) .admin-nav-v2,
+:host-context(body.recruiter-modal-open) .admin-nav-v2 {
+  pointer-events: none;
+}
+
 .sr-only {
   height: 1px;
   margin: -1px;
@@ -70,6 +80,18 @@ section:focus-visible {
   opacity: 1;
   pointer-events: auto;
   visibility: visible;
+}
+
+:host-context(body.recruiter-drawer-open) .admin-nav-v2__focus-layer,
+:host-context(body.recruiter-drawer-open) .admin-nav-v2__panel,
+:host-context(body.recruiter-modal-open) .admin-nav-v2__focus-layer,
+:host-context(body.recruiter-modal-open) .admin-nav-v2__panel {
+  box-shadow: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateX(-.75rem) !important;
+  transition: none !important;
+  visibility: hidden !important;
 }
 
 .admin-nav-v2__rail {

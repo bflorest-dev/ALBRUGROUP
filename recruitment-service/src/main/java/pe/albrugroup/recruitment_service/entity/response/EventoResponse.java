@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import pe.albrugroup.recruitment_service.entity.enums.Accion;
+import pe.albrugroup.recruitment_service.entity.enums.EstadoBandejaPostulacion;
 import pe.albrugroup.recruitment_service.entity.enums.Etapa;
 import pe.albrugroup.recruitment_service.entity.enums.ModalidadContacto;
 
@@ -24,6 +25,8 @@ public class EventoResponse {
     private Long idEmpleadoResponsable;
     private Etapa etapa;
     private Accion accion;
+    private String motivoBaja;
+    private EstadoBandejaPostulacion estadoBandejaAnterior;
     private ModalidadContacto modalidadContacto;
     private Long idTipificacion;
     private Long idSubtipificacion;

@@ -8,6 +8,7 @@ import pe.albrugroup.recruitment_service.configuration.CurrentUser;
 import pe.albrugroup.recruitment_service.entity.Evento;
 import pe.albrugroup.recruitment_service.entity.Postulacion;
 import pe.albrugroup.recruitment_service.entity.enums.Accion;
+import pe.albrugroup.recruitment_service.entity.enums.EstadoBandejaPostulacion;
 import pe.albrugroup.recruitment_service.entity.enums.ModalidadContacto;
 import pe.albrugroup.recruitment_service.entity.request.PageRequest;
 import pe.albrugroup.recruitment_service.entity.response.EventoResponse;
@@ -82,6 +83,26 @@ public class EventoService {
                 .subtipificacion(subtipificacion)
                 .observacion(observacion)
                 .fechaHoraGestion(fechaHoraGestion)
+                .build();
+
+        eventoRepository.save(evento);
+    }
+
+    @Transactional
+    public void registrarBajaPostulacion(
+            Postulacion postulacion,
+            String motivoBaja,
+            EstadoBandejaPostulacion estadoBandejaAnterior,
+            String observacion
+    ) {
+        Evento evento = Evento.builder()
+                .postulacion(postulacion)
+                .idEmpleadoResponsable(currentUser.empleadoID())
+                .etapa(postulacion.getEtapa())
+                .accion(Accion.BAJA_POSTULACION)
+                .motivoBaja(motivoBaja)
+                .estadoBandejaAnterior(estadoBandejaAnterior)
+                .observacion(observacion)
                 .build();
 
         eventoRepository.save(evento);

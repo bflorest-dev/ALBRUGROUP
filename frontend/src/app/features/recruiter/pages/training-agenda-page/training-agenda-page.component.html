@@ -378,7 +378,6 @@
 @if (bajaPostulacion(); as postulacion) {
   <app-postulation-close-confirmation
     [postulacion]="postulacion"
-    [context]="bajaContext()"
     [related]="bajaRelated()"
     [busy]="bajaBusy()"
     [errorMessage]="bajaError()"

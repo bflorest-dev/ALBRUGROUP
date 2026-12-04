@@ -4,6 +4,8 @@ export interface EventoResponse {
   idEmpleadoResponsable: number;
   etapa: string;
   accion: string;
+  motivoBaja?: string | null;
+  estadoBandejaAnterior?: string | null;
   modalidadContacto: string | null;
   idTipificacion: number | null;
   idSubtipificacion: number | null;

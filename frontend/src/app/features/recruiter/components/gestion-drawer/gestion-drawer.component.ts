@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, inject, input, output, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnDestroy, OnInit, inject, input, output, signal, computed } from '@angular/core';
 import { FormsModule, ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -22,7 +22,7 @@ import { buildTelUrl, buildWhatsAppUrl, normalizeUsermeta } from '../../../../sh
  styleUrl:'./gestion-drawer.component.scss',
  changeDetection:ChangeDetectionStrategy.OnPush
 })
-export class GestionDrawerComponent implements OnInit {
+export class GestionDrawerComponent implements OnInit, OnDestroy {
  readonly postulacion=input.required<PostulacionResponse>();
  readonly meetContext=input(false);
  readonly contactOnly=input(false);
@@ -119,6 +119,7 @@ export class GestionDrawerComponent implements OnInit {
  });
  readonly cta=computed(()=>this.busy()?'Procesando…':this.action()==='NO_CONTACTO'?'Registrar contacto':this.title(this.action()));
  ngOnInit():void {
+  this.setDrawerOpen(true);
   this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(()=>{this.changed.update(v=>v+1);this.error.set('');this.invalidField.set('');});
   this.load();
   this.realtime.watchTopic('/topic/postulaciones').pipe(takeUntilDestroyed(this.destroyRef)).subscribe(()=>{
@@ -134,6 +135,15 @@ export class GestionDrawerComponent implements OnInit {
    });
   });
   this.realtime.watchTopic('/topic/grupos-capacitacion').pipe(takeUntilDestroyed(this.destroyRef)).subscribe(()=>this.loadGroups());
+ }
+ ngOnDestroy():void {
+  this.setDrawerOpen(false);
+ }
+ private setDrawerOpen(open:boolean):void {
+  const document=this.element.nativeElement.ownerDocument;
+  if(!document)return;
+  document.body.classList.toggle('recruiter-drawer-open',open);
+  document.dispatchEvent(new CustomEvent('recruiter-drawer-toggle',{detail:open}));
  }
  load():void {
   this.loading.set(true);this.error.set('');
@@ -377,6 +387,14 @@ export class GestionDrawerComponent implements OnInit {
  }
  historyMeta(event:EventoResponse):string {
   return [event.modalidadContacto?this.label(event.modalidadContacto):null,event.etapa?this.label(event.etapa):null,this.responsibleLabel(event.idEmpleadoResponsable)].filter(Boolean).join(' · ');
+ }
+ historyDetail(event:EventoResponse):string {
+  if(event.accion==='BAJA_POSTULACION'&&(event.motivoBaja||event.estadoBandejaAnterior)){
+   const motivo=event.motivoBaja?`Motivo: ${this.label(event.motivoBaja)}`:null;
+   const estado=event.estadoBandejaAnterior?`Estado anterior: ${this.label(event.estadoBandejaAnterior)}`:null;
+   return [motivo,estado,event.observacion].filter(Boolean).join(' · ')||'Sin detalle adicional';
+  }
+  return event.observacion||'Sin detalle adicional';
  }
  activityResponsible(id:number|null|undefined):string {
   return this.responsibleLabel(id);

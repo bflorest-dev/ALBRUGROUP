@@ -5,6 +5,7 @@ import {
   ElementRef,
   EventEmitter,
   Input,
+  OnDestroy,
   Output,
   ViewChild
 } from '@angular/core';
@@ -19,9 +20,8 @@ import { DarBajaPostulacionRequest } from '../../models/recruitment/dar-baja-pos
   styleUrl: './postulation-close-confirmation.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class PostulationCloseConfirmationComponent implements AfterViewInit {
+export class PostulationCloseConfirmationComponent implements AfterViewInit, OnDestroy {
   @Input({ required: true }) postulacion!: PostulacionResponse;
-  @Input() context = 'Bandeja operativa';
   @Input() related = 'Sin actividad asociada';
   @Input() busy = false;
   @Input() errorMessage = '';
@@ -34,9 +34,30 @@ export class PostulationCloseConfirmationComponent implements AfterViewInit {
   protected motivo = '';
   protected observacion = '';
   protected esListaNegra = false;
+  protected readonly motivoOptions = [
+    { value: 'No desea continuar', label: 'No desea continuar' },
+    { value: 'No asistió al Meet', label: 'No asistió al Meet' },
+    { value: 'No apto para el proceso', label: 'No apto para el proceso' },
+    { value: 'Solicitud del postulante', label: 'Solicitud del postulante' },
+    { value: 'LISTA_NEGRA', label: 'Lista Negra', danger: true },
+    { value: 'Otro motivo', label: 'Otro motivo' }
+  ];
 
   ngAfterViewInit(): void {
+    this.setModalOpen(true);
     this.dialog.nativeElement.showModal();
+  }
+
+  ngOnDestroy(): void {
+    this.setModalOpen(false);
+  }
+
+  private setModalOpen(open: boolean): void {
+    const document = this.dialog?.nativeElement.ownerDocument;
+    if (!document) return;
+
+    document.body.classList.toggle('recruiter-modal-open', open);
+    document.dispatchEvent(new CustomEvent('recruiter-modal-toggle', { detail: open }));
   }
 
   protected nombre(): string {
@@ -46,7 +67,17 @@ export class PostulationCloseConfirmationComponent implements AfterViewInit {
   }
 
   protected etapa(): string {
-    return this.postulacion?.etapa?.toLowerCase().replace(/_/g, ' ') ?? '—';
+    const labels: Record<string, string> = {
+      RECLUTAMIENTO: 'Reclutamiento',
+      CAPACITACION: 'Capacitación',
+      CONTRATACION: 'Contratación'
+    };
+    const value = this.postulacion?.etapa;
+    return value ? labels[value] ?? value.toLowerCase().replace(/_/g, ' ').replace(/^./, letter => letter.toUpperCase()) : '—';
+  }
+
+  protected motivoLabel(): string {
+    return this.motivoOptions.find(option => option.value === this.motivo)?.label ?? 'Seleccionar motivo';
   }
 
   protected submit(): void {
@@ -58,6 +89,11 @@ export class PostulationCloseConfirmationComponent implements AfterViewInit {
   protected onMotivoChange(value: string): void {
     this.motivo = value;
     this.esListaNegra = value === 'LISTA_NEGRA';
+  }
+
+  protected selectMotivo(value: string, menu: HTMLDetailsElement): void {
+    this.onMotivoChange(value);
+    menu.open = false;
   }
 
   protected cancel(): void {

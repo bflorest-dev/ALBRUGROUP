@@ -65,6 +65,7 @@
 .field--search { flex: 1 1 24rem; max-width: 30rem; min-width: 20rem; } .field--search__control { position: relative; } .field--search__control i { color: var(--recruitment-teal); left: .65rem; line-height: 1; pointer-events: none; position: absolute; top: 50%; transform: translateY(-50%); } .field--search__control input { padding-left: 2rem; width: 100%; }
 .field--compact { flex: 0 1 10.5rem; min-width: 9.3rem; } .field--invalid > span { color: #b53d3a; } .field--invalid input, .field--invalid select { border-color: #c85c56; } .field-error { color: #b53d3a; font-size: .68rem; font-weight: 600; }
 .filter-select { display: flex; flex-direction: column; position: relative; }
+.filter-select--search-ignored { opacity: .55; pointer-events: none; }
 .filter-select__summary { cursor: pointer; display: grid; gap: .28rem; list-style: none; }
 .filter-select__summary::-webkit-details-marker { display: none; }
 .filter-select__summary::marker { content: ''; }

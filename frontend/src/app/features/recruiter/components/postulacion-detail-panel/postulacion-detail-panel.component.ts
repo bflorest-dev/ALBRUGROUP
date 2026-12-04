@@ -75,6 +75,14 @@ export class PostulacionDetailPanelComponent {
   }
 
   protected getEventDetail(evento: EventoResponse): string {
+    if (evento.accion === 'BAJA_POSTULACION') {
+      const motivo = evento.motivoBaja ? `Motivo: ${this.toLabel(evento.motivoBaja)}` : '';
+      const estado = evento.estadoBandejaAnterior
+        ? `Estado anterior: ${this.toLabel(evento.estadoBandejaAnterior)}`
+        : '';
+      return [motivo, estado, evento.observacion].filter(Boolean).join(' · ') || 'Sin detalle adicional.';
+    }
+
     if (evento.accion === 'TIPIFICACION') {
       const subtipificacion = evento.subtipificacion ? `Subtipificacion: ${evento.subtipificacion}` : '';
       const modalidad = evento.modalidadContacto

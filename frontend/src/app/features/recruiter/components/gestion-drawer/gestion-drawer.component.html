@@ -182,7 +182,7 @@
          <div class="history-event__icon" aria-hidden="true"><i class="ti {{ historyIcon(e) }}"></i></div>
          <div class="history-event__body">
           <div class="history-event__line"><strong>{{ historyTitle(e) }}</strong><span class="history-event__meta">{{ historyMeta(e) }}</span><time>{{ date(e.fechaHoraGestion||e.createdAt) }}</time></div>
-          @if(e.observacion){<p class="history-event__comment">{{ e.observacion }}</p>}
+          @if(historyDetail(e)){<p class="history-event__comment">{{ historyDetail(e) }}</p>}
          </div>
         </li>
        } @empty {<li class="history-empty"><i class="ti ti-history" aria-hidden="true"></i><span>Aún no hay eventos registrados.</span></li>}

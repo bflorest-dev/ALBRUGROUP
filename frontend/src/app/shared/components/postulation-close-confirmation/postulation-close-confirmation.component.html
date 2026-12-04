@@ -11,10 +11,15 @@
 
     <dl class="postulation-close-dialog__data">
       <div><dt>Postulante</dt><dd>{{ nombre() }}</dd></div>
-      <div><dt>Etapa actual</dt><dd>{{ etapa() }}</dd></div>
-      <div><dt>Contexto</dt><dd>{{ context }}</dd></div>
-      <div><dt>Relacionado</dt><dd>{{ related }}</dd></div>
+      <div class="postulation-close-dialog__data-row--stage"><dt>Etapa actual</dt><dd><span class="postulation-close-dialog__stage">{{ etapa() }}</span></dd></div>
     </dl>
+
+    @if (related) {
+      <div class="postulation-close-dialog__related">
+        <i class="ti ti-link" aria-hidden="true"></i>
+        <span><strong>Relacionado:</strong> {{ related }}</span>
+      </div>
+    }
 
     <div class="postulation-close-dialog__warning" role="note">
       <i class="ti ti-alert-triangle" aria-hidden="true"></i>
@@ -23,20 +28,24 @@
 
     <label class="postulation-close-dialog__field">
       <span>Motivo <b aria-hidden="true">*</b></span>
-      <select [ngModel]="motivo" (ngModelChange)="onMotivoChange($event)" name="motivo" required [disabled]="busy">
-        <option value="">Seleccionar motivo</option>
-        <option value="No desea continuar">No desea continuar</option>
-        <option value="No asistió al Meet">No asistió al Meet</option>
-        <option value="No apto para el proceso">No apto para el proceso</option>
-        <option value="Solicitud del postulante">Solicitud del postulante</option>
-        <option value="Otro motivo">Otro motivo</option>
-        <option value="LISTA_NEGRA">Marcar como lista negra</option>
-      </select>
+      <details #motivoMenu class="postulation-close-dialog__field-select" [class.is-disabled]="busy">
+        <summary class="postulation-close-dialog__field-select-summary" aria-haspopup="listbox" [attr.aria-expanded]="motivoMenu.open" aria-controls="postulation-close-motive-menu">
+          <span class="postulation-close-dialog__field-select-trigger"><strong>{{ motivoLabel() }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
+        </summary>
+        <div id="postulation-close-motive-menu" class="postulation-close-dialog__field-select-menu" role="listbox" aria-label="Motivo de baja">
+          @for (option of motivoOptions; track option.value) {
+            <button type="button" role="option" class="postulation-close-dialog__field-select-option" [class.active]="motivo === option.value" [class.danger]="option.danger" [attr.aria-selected]="motivo === option.value" [disabled]="busy" (click)="selectMotivo(option.value, motivoMenu)">
+              <span>{{ option.label }}</span>
+              @if (motivo === option.value) { <i class="ti ti-check" aria-hidden="true"></i> }
+            </button>
+          }
+        </div>
+      </details>
     </label>
 
     <label class="postulation-close-dialog__field">
       <span>Observación <small>(opcional)</small></span>
-      <input [(ngModel)]="observacion" name="observacion" maxlength="500" placeholder="Comentario" [disabled]="busy" />
+      <input type="text" [(ngModel)]="observacion" name="observacion" maxlength="2000" placeholder="Comentario" [disabled]="busy" />
     </label>
 
     @if (errorMessage) {

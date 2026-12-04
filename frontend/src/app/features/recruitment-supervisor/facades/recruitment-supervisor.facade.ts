@@ -107,6 +107,7 @@ export class RecruitmentSupervisorFacade {
   readonly sortField = signal<SupervisorSortField>('createdAt');
   readonly sortDirection = signal<SupervisorSortDirection>('desc');
   readonly isEditing = computed(() => this.drawer() === 'edit');
+  readonly directSearchActive = computed(() => this.searchTerm().trim().length > 0);
 
   constructor() {
     this.searchChanges$
@@ -160,11 +161,13 @@ export class RecruitmentSupervisorFacade {
       buscar: this.searchTerm().trim(),
       negocio: this.negocioFilter()
     };
-    if (this.etapaFilter()) filters.etapa = this.etapaFilter();
-    if (this.estadoBandejaFilter() === 'LISTA_NEGRA') {
-      filters.soloListaNegra = true;
-    } else if (this.estadoBandejaFilter()) {
-      filters.estadoBandeja = this.estadoBandejaFilter();
+    if (!this.directSearchActive()) {
+      if (this.etapaFilter()) filters.etapa = this.etapaFilter();
+      if (this.estadoBandejaFilter() === 'LISTA_NEGRA') {
+        filters.soloListaNegra = true;
+      } else if (this.estadoBandejaFilter()) {
+        filters.estadoBandeja = this.estadoBandejaFilter();
+      }
     }
 
     this.service.listarPostulaciones(filters).pipe(

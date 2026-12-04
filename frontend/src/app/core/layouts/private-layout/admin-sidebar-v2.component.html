@@ -2,6 +2,8 @@
   class="admin-nav-v2"
   [class.admin-nav-v2--open]="isPanelOpen()"
   [class.admin-nav-v2--guided]="attendanceGuided()"
+  [attr.inert]="drawerOverlayOpen() ? '' : null"
+  [attr.aria-hidden]="drawerOverlayOpen() ? 'true' : null"
   (mouseenter)="cancelClose()"
   (mouseleave)="scheduleClose()"
 >

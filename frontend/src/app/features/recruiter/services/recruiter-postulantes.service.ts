@@ -133,7 +133,8 @@ export class RecruiterPostulantesService {
     incluirHistoricos = false,
     sortBy = 'createdAt',
     direction = 'desc',
-    soloListaNegra = false
+    soloListaNegra = false,
+    buscar?: string
   ): Observable<PageResponse<PostulacionResponse>> {
     let params = new HttpParams()
       .set('estadoBandeja', estadoBandeja)
@@ -147,6 +148,7 @@ export class RecruiterPostulantesService {
     if (fechaHasta) params = params.set('fechaHasta', fechaHasta);
     if (incluirHistoricos) params = params.set('incluirHistoricos', 'true');
     if (soloListaNegra) params = params.set('soloListaNegra', 'true');
+    if (buscar) params = params.set('buscar', buscar);
 
     return this.http.get<PageResponse<PostulacionResponse>>(
       `${this.postulacionesUrl}/bandeja/reclutamiento`,

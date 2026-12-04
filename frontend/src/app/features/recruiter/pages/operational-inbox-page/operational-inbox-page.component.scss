@@ -79,6 +79,7 @@
 .field--search__control input { padding-left: 2rem; width: 100%; }
 .field--compact { flex: 0 1 10.5rem; }
 .filter-select { position: relative; }
+.filter-select--search-ignored { opacity: .55; pointer-events: none; }
 .filter-select__summary { cursor: pointer; display: grid; gap: .28rem; list-style: none; }
 .filter-select__summary::-webkit-details-marker, .filter-select__summary::marker { content: ''; display: none; }
 .filter-select__label { font-size: .7rem; font-weight: 700; }

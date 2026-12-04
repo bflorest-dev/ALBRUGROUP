@@ -83,7 +83,6 @@ export class OperationalInboxPageComponent implements OnInit {
   protected readonly moveDestinoId = signal<number | null>(null);
   protected readonly groupOpBusy = signal(false);
   protected readonly bajaPostulacion = signal<PostulacionResponse | null>(null);
-  protected readonly bajaContext = signal('');
   protected readonly bajaRelated = signal('');
   protected readonly bajaBusy = signal(false);
   protected readonly bajaError = signal('');
@@ -441,20 +440,14 @@ export class OperationalInboxPageComponent implements OnInit {
     this.facade.openDetail(postulacion);
   }
 
-  protected openBaja(postulacion: PostulacionResponse, context: string, related = ''): void {
+  protected openBaja(postulacion: PostulacionResponse, related = ''): void {
     this.bajaPostulacion.set(postulacion);
-    this.bajaContext.set(context);
     this.bajaRelated.set(related);
     this.bajaError.set('');
   }
 
   protected openBajaFromDrawer(postulacion: PostulacionResponse): void {
-    const context = this.meetParticipantDrawerOpen()
-      ? 'Agenda de Meets'
-      : this.contactOnlyDrawerOpen()
-        ? 'Grupos de capacitación'
-        : 'Bandeja operativa';
-    this.openBaja(postulacion, context, this.drawerBajaRelated());
+    this.openBaja(postulacion, this.drawerBajaRelated());
   }
 
   protected closeBaja(): void {

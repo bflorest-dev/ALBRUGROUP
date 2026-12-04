@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
-import { catchError, forkJoin, Observable, of } from 'rxjs';
-import { finalize, map, switchMap, timeout } from 'rxjs/operators';
+import { Subject, catchError, forkJoin, Observable, of } from 'rxjs';
+import { debounceTime, distinctUntilChanged, finalize, map, switchMap, timeout } from 'rxjs/operators';
 import { ApiErrorResponse } from '../../../shared/models/api/api-error-response';
 import { CatalogoTipificacionResponse } from '../../../shared/models/recruitment/catalogo-tipificacion-response';
 import { EventoResponse } from '../../../shared/models/recruitment/evento-response';
@@ -43,6 +44,8 @@ export class RecruiterOperationalInboxFacade {
   private readonly service = inject(RecruiterPostulantesService);
   private readonly negocioScope = inject(CurrentUserRecruitmentNegocioScopeService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly searchChanges$ = new Subject<string>();
   private readonly requestTimeoutMs = 30000;
   private readonly statuses = ['POSTULANTE', 'SIN_CONTACTO', 'EN_GESTION', 'RECHAZADO'];
 
@@ -86,29 +89,25 @@ export class RecruiterOperationalInboxFacade {
   readonly customFechaHasta = signal('');
   readonly sortField = signal<RecruiterOperationalSortField>('createdAt');
   readonly sortDirection = signal<RecruiterOperationalSortDirection>('desc');
+  readonly directSearchActive = computed(() => this.normalize(this.searchTerm()).length > 0);
 
   readonly tipificaciones = computed(() => this.catalogo().tipificaciones);
   readonly filteredRows = computed(() => {
     const term = this.normalize(this.searchTerm());
-    const periodRows = this.rows().filter((row) => this.matchesPeriod(row));
-    if (!term) return periodRows;
+    if (term) return this.rows();
 
-    return periodRows.filter((row) => this.normalize([
-      row.postulante.nombres,
-      row.postulante.apellidos,
-      row.postulante.documento,
-      row.postulante.celular,
-      row.postulante.numeroExclusivoLlamadas ?? '',
-      row.postulante.usuarioMeta ?? '',
-      row.puestoObjetivo,
-      row.negocio ?? '',
-      row.estadoBandeja,
-      row.postulante.esListaNegra ? 'LISTA_NEGRA lista negra' : '',
-      row.ofertaLaboral?.codigo ?? ''
-    ].join(' ')).includes(term));
+    const periodRows = this.rows().filter((row) => this.matchesPeriod(row));
+    return periodRows;
   });
 
   constructor() {
+    this.searchChanges$
+      .pipe(
+        debounceTime(250),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => this.load());
     this.typifyForm.valueChanges.subscribe(() => this.refreshTrainingGroupAssignmentRequirement());
     effect(() => {
       this.negocioScope.active();
@@ -135,20 +134,24 @@ export class RecruiterOperationalInboxFacade {
     this.loadSummary();
     this.loadTrainingPool();
     const selectedStatus = this.estadoFilter();
-    const soloListaNegra = selectedStatus === 'LISTA_NEGRA';
-    const statuses = soloListaNegra ? [''] : selectedStatus ? [selectedStatus] : this.statuses;
-    const idTipificacion = this.tipificacionFilter() || undefined;
+    const directSearch = this.directSearchActive();
+    const soloListaNegra = !directSearch && selectedStatus === 'LISTA_NEGRA';
+    const statuses = directSearch || soloListaNegra ? [''] : selectedStatus ? [selectedStatus] : this.statuses;
+    const idTipificacion = directSearch ? undefined : this.tipificacionFilter() || undefined;
+    const buscar = directSearch ? this.searchTerm().trim() : undefined;
 
     const negocio = this.negocioScope.active();
     const periodQuery = periodQueryOverride ?? this.periodQuery();
-    const effectivePeriodQuery = soloListaNegra
+    const effectivePeriodQuery = directSearch
+      ? { fechaDesde: null, fechaHasta: null, incluirHistoricos: true }
+      : soloListaNegra
       ? { ...periodQuery, incluirHistoricos: true }
       : selectedStatus === 'NO_INTERESADO'
       && !periodQueryOverride
       && this.periodoFilter() === 'RECIENTES'
       ? { ...periodQuery, incluirHistoricos: true }
       : periodQuery;
-    forkJoin(statuses.map((status) => this.loadAllPages(status, negocio, idTipificacion, effectivePeriodQuery, soloListaNegra)))
+    forkJoin(statuses.map((status) => this.loadAllPages(status, negocio, idTipificacion, effectivePeriodQuery, soloListaNegra, buscar)))
       .pipe(
         timeout(this.requestTimeoutMs),
         finalize(() => {
@@ -179,7 +182,8 @@ export class RecruiterOperationalInboxFacade {
     negocio: RecruitmentNegocio,
     idTipificacion: number | undefined,
     periodQuery: { fechaDesde: string | null; fechaHasta: string | null; incluirHistoricos: boolean },
-    soloListaNegra = false
+    soloListaNegra = false,
+    buscar?: string
   ): Observable<PostulacionResponse[]> {
     const pageSize = 100;
     return this.service.listarBandejaReclutamiento(
@@ -193,7 +197,8 @@ export class RecruiterOperationalInboxFacade {
       periodQuery.incluirHistoricos,
       this.sortField(),
       this.sortDirection(),
-      soloListaNegra
+      soloListaNegra,
+      buscar
     ).pipe(
       switchMap((firstPage) => {
         const totalPages = Math.max(firstPage.totalPages || 0, firstPage.content.length ? 1 : 0);
@@ -209,7 +214,8 @@ export class RecruiterOperationalInboxFacade {
             periodQuery.incluirHistoricos,
             this.sortField(),
             this.sortDirection(),
-            soloListaNegra
+            soloListaNegra,
+            buscar
           )
         );
 
@@ -237,6 +243,7 @@ export class RecruiterOperationalInboxFacade {
 
   setSearchTerm(value: string): void {
     this.searchTerm.set(value);
+    this.searchChanges$.next(value.trim());
   }
 
   setEstadoFilter(value: string): void {

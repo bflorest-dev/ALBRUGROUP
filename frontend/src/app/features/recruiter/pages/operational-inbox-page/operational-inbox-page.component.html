@@ -277,7 +277,7 @@
             <input type="search" placeholder="Nombre, documento o celular" [value]="facade.searchTerm()" (input)="facade.setSearchTerm($any($event.target).value)" />
           </div>
         </label>
-        <details #estadoMenu class="filter-select field--compact">
+        <details #estadoMenu class="filter-select field--compact" [class.filter-select--search-ignored]="facade.directSearchActive()" [attr.aria-disabled]="facade.directSearchActive()">
           <summary class="filter-select__summary" aria-haspopup="listbox">
             <span class="filter-select__label">Estado</span>
             <span class="filter-select__trigger"><strong>{{ filterLabel(estadoFilterOptions, facade.estadoFilter()) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
@@ -291,7 +291,7 @@
             }
           </div>
         </details>
-        <details #tipificacionMenu class="filter-select field--compact">
+        <details #tipificacionMenu class="filter-select field--compact" [class.filter-select--search-ignored]="facade.directSearchActive()" [attr.aria-disabled]="facade.directSearchActive()">
           <summary class="filter-select__summary" aria-haspopup="listbox">
             <span class="filter-select__label">Tipificación</span>
             <span class="filter-select__trigger"><strong>{{ tipificacionLabel(facade.tipificacionFilter()) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
@@ -309,7 +309,7 @@
             }
           </div>
         </details>
-        <details #periodoMenu class="filter-select field--compact period-filter">
+        <details #periodoMenu class="filter-select field--compact period-filter" [class.filter-select--search-ignored]="facade.directSearchActive()" [attr.aria-disabled]="facade.directSearchActive()">
           <summary class="filter-select__summary" aria-haspopup="listbox" [attr.aria-expanded]="periodoMenu.open" aria-controls="operational-period-menu">
             <span class="filter-select__label">Periodo de registro</span>
             <span class="filter-select__trigger"><strong>{{ periodoLabel(facade.periodoFilter()) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
@@ -622,7 +622,6 @@
 @if (bajaPostulacion(); as postulacion) {
   <app-postulation-close-confirmation
     [postulacion]="postulacion"
-    [context]="bajaContext()"
     [related]="bajaRelated()"
     [busy]="bajaBusy()"
     [errorMessage]="bajaError()"

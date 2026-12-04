@@ -179,8 +179,21 @@ export class AdminSidebarV2Component implements OnDestroy {
     this.navigationDismissed.emit();
   }
 
+  @HostListener('document:recruiter-drawer-toggle', ['$event'])
+  protected closeForRecruiterDrawer(event: Event): void {
+    if ((event as CustomEvent<boolean>).detail) this.closePanel();
+  }
+
+  @HostListener('document:recruiter-modal-toggle', ['$event'])
+  protected closeForRecruiterModal(event: Event): void {
+    if ((event as CustomEvent<boolean>).detail) this.closePanel();
+  }
+
   protected openDomain(domain: SidebarDomain, event?: Event): void {
-    if (event?.type === 'mouseenter' && this.document.body.classList.contains('venta-drawer-v2-open')) return;
+    if (this.drawerOverlayOpen()) {
+      this.closePanel();
+      return;
+    }
     this.rememberRailTrigger(event);
     this.cancelClose();
     const committedDomainId = this.committedDomainId();
@@ -211,7 +224,10 @@ export class AdminSidebarV2Component implements OnDestroy {
   }
 
   protected openRail(): void {
-    if (this.document.body.classList.contains('venta-drawer-v2-open')) return;
+    if (this.drawerOverlayOpen()) {
+      this.closePanel();
+      return;
+    }
     this.cancelClose();
     if (this.isPanelOpen()) return;
 
@@ -229,7 +245,17 @@ export class AdminSidebarV2Component implements OnDestroy {
   }
 
   protected resumeRailOpenIntent(): void {
+    if (this.drawerOverlayOpen()) {
+      this.cancelHoverOpen();
+      return;
+    }
     if (!this.isPanelOpen()) this.openRail();
+  }
+
+  protected drawerOverlayOpen(): boolean {
+    return this.document.body.classList.contains('venta-drawer-v2-open')
+      || this.document.body.classList.contains('recruiter-drawer-open')
+      || this.document.body.classList.contains('recruiter-modal-open');
   }
 
   protected openHome(event?: Event): void {
@@ -317,7 +343,7 @@ export class AdminSidebarV2Component implements OnDestroy {
   }
 
   protected scheduleClose(): void {
-    if (this.attendanceGuided() || this.overlayMode()) return;
+    if (this.attendanceGuided() || this.overlayMode() || this.drawerOverlayOpen()) return;
     this.cancelHoverOpen();
     this.cancelClose();
     this.closeTimer = setTimeout(() => this.closePanel(), 180);
@@ -451,9 +477,11 @@ export class AdminSidebarV2Component implements OnDestroy {
   }
 
   private scheduleHoverOpen(open: () => void): void {
+    if (this.drawerOverlayOpen()) return;
     this.cancelHoverOpen();
     this.hoverOpenTimer = setTimeout(() => {
       this.hoverOpenTimer = undefined;
+      if (this.drawerOverlayOpen()) return;
       open();
     }, HOVER_OPEN_DELAY_MS);
   }

@@ -22,6 +22,6 @@ public class DarBajaPostulacionRequest {
     @Builder.Default
     private boolean esListaNegra = false;
 
-    @Size(max = 500)
+    @Size(max = 2000)
     private String observacion;
 }

@@ -193,10 +193,11 @@ public class PostulacionController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
             @RequestParam(defaultValue = "false") boolean incluirHistoricos,
             @RequestParam(defaultValue = "false") boolean soloListaNegra,
+            @RequestParam(required = false) String buscar,
             @Valid @ModelAttribute PageRequest pageRequest
     ) {
         return ResponseEntity.ok(postulacionService.listarBandejaReclutamiento(
-                estadoBandeja, idTipificacion, negocio, fechaDesde, fechaHasta, incluirHistoricos, soloListaNegra, pageRequest));
+                estadoBandeja, idTipificacion, negocio, fechaDesde, fechaHasta, incluirHistoricos, soloListaNegra, buscar, pageRequest));
     }
 
     @GetMapping("/bandeja/capacitacion")
