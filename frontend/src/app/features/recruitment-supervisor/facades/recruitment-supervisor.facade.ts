@@ -161,7 +161,11 @@ export class RecruitmentSupervisorFacade {
       negocio: this.negocioFilter()
     };
     if (this.etapaFilter()) filters.etapa = this.etapaFilter();
-    if (this.estadoBandejaFilter()) filters.estadoBandeja = this.estadoBandejaFilter();
+    if (this.estadoBandejaFilter() === 'LISTA_NEGRA') {
+      filters.soloListaNegra = true;
+    } else if (this.estadoBandejaFilter()) {
+      filters.estadoBandeja = this.estadoBandejaFilter();
+    }
 
     this.service.listarPostulaciones(filters).pipe(
       timeout(this.requestTimeoutMs),
@@ -431,7 +435,8 @@ export class RecruitmentSupervisorFacade {
   label(value: string | null | undefined): string {
     if (!value) return 'Pendiente';
     const statusLabels: Record<string, string> = {
-      NO_INTERESADO: 'Dado de baja'
+      NO_INTERESADO: 'Dado de baja',
+      LISTA_NEGRA: 'Lista negra'
     };
     if (statusLabels[value]) return statusLabels[value];
     const horarioLabels: Record<string, string> = {
@@ -481,6 +486,10 @@ export class RecruitmentSupervisorFacade {
 
   recruiterName(row: PostulacionResponse): string {
     return this.responsibleName(row.ultimaGestionResponsableId);
+  }
+
+  effectiveStatus(row: PostulacionResponse): string {
+    return row.postulante.esListaNegra ? 'LISTA_NEGRA' : row.estadoBandeja;
   }
 
   recruiterInitials(row: PostulacionResponse): string {
@@ -636,7 +645,9 @@ export class RecruitmentSupervisorFacade {
   private completeRegistration(saved: PostulacionResponse, message: string): void {
     this.selectedPostulacion.set(saved);
     this.actionState.set('success');
-    this.actionMessage.set(message);
+    this.actionMessage.set(saved.postulante.esListaNegra
+      ? `${message}. Atención: esta persona está marcada como lista negra y no puede ingresar a la gestión operativa.`
+      : message);
     this.drawer.set('detail');
     this.loadHistory(saved.postulante.id);
     this.refresh();

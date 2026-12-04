@@ -76,9 +76,10 @@ export class GestionDrawerComponent implements OnInit {
  readonly candidate=computed(()=>this.hasCandidateIdentity(this.p().postulante)?this.p().postulante:this.postulacion().postulante);
  readonly pending=computed(()=>this.state()?.actividades.find(a=>a.estado==='PENDIENTE'));
  readonly pendingMeet=computed(()=>{const next=this.pending();return next?.tipo==='ENTREVISTA'&&next.modalidad==='MEET';});
- readonly active=computed(()=>!!this.state()?.accionesDisponibles.length);
- readonly canContact=computed(()=>this.active()||this.contactOnly());
- readonly canEditDatos=computed(()=>this.p().etapa==='RECLUTAMIENTO'&&this.p().estado==='EN_PROCESO');
+ readonly blacklisted=computed(()=>!!this.p().postulante.esListaNegra);
+ readonly active=computed(()=>!this.blacklisted()&&!!this.state()?.accionesDisponibles.length);
+ readonly canContact=computed(()=>!this.blacklisted()&&(this.active()||this.contactOnly()));
+ readonly canEditDatos=computed(()=>!this.blacklisted()&&this.p().etapa==='RECLUTAMIENTO'&&this.p().estado==='EN_PROCESO');
  readonly canRequestBaja=computed(()=>this.p().estado!=='CERRADA' && !!this.state());
  readonly hasPhone=computed(()=>this.hasContactValue(this.candidate().numeroExclusivoLlamadas)||this.hasContactValue(this.candidate().celular));
  readonly hasWhatsApp=computed(()=>this.hasContactValue(this.candidate().celular)||!!normalizeUsermeta(this.candidate().usuarioMeta));

@@ -12,7 +12,7 @@ import pe.albrugroup.recruitment_service.entity.response.PostulanteResponse;
 public interface PostulacionMapper {
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "listaNegra", ignore = true)
+    @Mapping(target = "esListaNegra", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     Postulante toEntity(PostulanteRequest request);

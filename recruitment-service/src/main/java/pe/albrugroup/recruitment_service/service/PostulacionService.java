@@ -315,6 +315,7 @@ public class PostulacionService {
     ) {
         Postulacion postulacion = postulacionRepository.findById(idPostulacion)
                 .orElseThrow(() -> new NotFoundException(Postulacion.class, idPostulacion));
+        validarPostulanteGestionable(postulacion);
 
         if (currentUser.tieneRol("RECLUTADOR")
                 && !currentUser.tieneRol("SUPERVISOR_RECLUTAMIENTO")
@@ -356,6 +357,7 @@ public class PostulacionService {
 
     public PostulacionResponse tipificarPostulacion(Long idPostulacion, TipificarPostulacionRequest request) {
         TipificacionContext context = prepararTipificacion(idPostulacion, request.getIdTipificacion(), request.getIdSubtipificacion());
+        validarPostulanteGestionable(context.postulacion());
         Etapa etapaAnterior = context.postulacion().getEtapa();
         EstadoPostulacion estadoAnterior = context.postulacion().getEstado();
         EstadoBandejaPostulacion estadoBandejaAnterior = context.postulacion().getEstadoBandeja();
@@ -416,6 +418,7 @@ public class PostulacionService {
     public PostulacionResponse editarPostulacion(Long idPostulacion, PostulacionRequest request) {
         Postulacion postulacion = postulacionRepository.findById(idPostulacion)
                 .orElseThrow(() -> new NotFoundException(Postulacion.class, idPostulacion));
+        validarPostulanteGestionable(postulacion);
         PuestoObjetivo puestoObjetivoAnterior = postulacion.getPuestoObjetivo();
 
         OfertaLaboral ofertaLaboral = request.getIdOfertaLaboral() == null
@@ -465,6 +468,7 @@ public class PostulacionService {
     ) {
         Postulacion postulacion = postulacionRepository.findById(idPostulacion)
                 .orElseThrow(() -> new NotFoundException(Postulacion.class, idPostulacion));
+        validarPostulanteGestionable(postulacion);
 
         PuestoObjetivo puestoObjetivoAnterior = postulacion.getPuestoObjetivo();
         postulacion.setPuestoObjetivo(request.getPuestoObjetivo());
@@ -505,6 +509,7 @@ public class PostulacionService {
     ) {
         Postulacion postulacion = postulacionRepository.findById(idPostulacion)
                 .orElseThrow(() -> new NotFoundException(Postulacion.class, idPostulacion));
+        validarPostulanteGestionable(postulacion);
         OfertaLaboral ofertaLaboral = obtenerOfertaActiva(request.getIdOfertaLaboral());
 
         if (postulacion.getPuestoObjetivo() != ofertaLaboral.getPuestoObjetivo()) {
@@ -561,6 +566,7 @@ public class PostulacionService {
     public ContactoPostulacionResponse registrarContacto(Long idPostulacion, RegistrarContactoPostulacionRequest request) {
         Postulacion postulacion = postulacionRepository.findById(idPostulacion)
                 .orElseThrow(() -> new NotFoundException(Postulacion.class, idPostulacion));
+        validarPostulanteGestionable(postulacion);
         if (request.getModalidadContacto() != ModalidadContacto.LLAMADA
                 && request.getModalidadContacto() != ModalidadContacto.WHATSAPP) {
             throw new BadRequestException("Los intentos de contacto solo pueden registrarse por llamada o WhatsApp.");
@@ -599,12 +605,26 @@ public class PostulacionService {
     public PostulacionResponse darDeBaja(Long idPostulacion, DarBajaPostulacionRequest request) {
         Postulacion postulacion = postulacionRepository.findLockedById(idPostulacion)
                 .orElseThrow(() -> new NotFoundException(Postulacion.class, idPostulacion));
+        boolean esListaNegra = request.isEsListaNegra();
+        boolean yaEsListaNegra = Boolean.TRUE.equals(postulacion.getPostulante().getEsListaNegra());
 
         if (postulacion.getEstado() == EstadoPostulacion.FINALIZADA) {
             throw new ConflictException("La postulación tiene una contratación confirmada y no puede darse de baja.");
         }
         if (postulacion.getEstado() == EstadoPostulacion.CERRADA) {
+            if (esListaNegra && yaEsListaNegra) {
+                return mapearPostulacionResponse(postulacion);
+            }
             throw new ConflictException("La postulación ya está cerrada y no admite una segunda baja.");
+        }
+        if (yaEsListaNegra && !esListaNegra) {
+            throw new ConflictException("El postulante está marcado como lista negra y no admite una baja normal.");
+        }
+        if (esListaNegra && !"LISTA_NEGRA".equalsIgnoreCase(request.getMotivo().trim())) {
+            throw new BadRequestException("El motivo debe ser LISTA_NEGRA cuando se marca al postulante.");
+        }
+        if (!esListaNegra && "LISTA_NEGRA".equalsIgnoreCase(request.getMotivo().trim())) {
+            throw new BadRequestException("El motivo LISTA_NEGRA solo se puede usar con la opción de lista negra.");
         }
 
         Etapa etapaAnterior = postulacion.getEtapa();
@@ -633,9 +653,14 @@ public class PostulacionService {
 
         postulacion.setEstado(EstadoPostulacion.CERRADA);
         postulacion.setEstadoBandeja(EstadoBandejaPostulacion.NO_INTERESADO);
+        if (esListaNegra) {
+            postulacion.getPostulante().setEsListaNegra(Boolean.TRUE);
+            postulanteRepository.save(postulacion.getPostulante());
+        }
         Postulacion guardada = postulacionRepository.save(postulacion);
 
-        String observacion = "Baja transversal · Motivo: " + request.getMotivo().trim();
+        String tipoBaja = esListaNegra ? "LISTA NEGRA" : "BAJA NORMAL";
+        String observacion = tipoBaja + " · Motivo: " + request.getMotivo().trim();
         if (request.getObservacion() != null && !request.getObservacion().isBlank()) {
             observacion += " · Observación: " + request.getObservacion().trim();
         }
@@ -727,17 +752,19 @@ public class PostulacionService {
             Etapa etapa,
             EstadoPostulacion estado,
             EstadoBandejaPostulacion estadoBandeja,
+            boolean soloListaNegra,
             String buscar,
             Negocio negocio,
             PageRequest pageRequest
     ) {
-        return listarPostulaciones(etapa, estado, estadoBandeja, buscar, negocio, pageRequest);
+        return listarPostulaciones(etapa, estado, estadoBandeja, soloListaNegra, buscar, negocio, pageRequest);
     }
 
     private PageResponse<PostulacionResponse> listarPostulaciones(
             Etapa etapa,
             EstadoPostulacion estado,
             EstadoBandejaPostulacion estadoBandeja,
+            boolean soloListaNegra,
             String buscar,
             Negocio negocio,
             PageRequest pageRequest
@@ -746,7 +773,8 @@ public class PostulacionService {
                 .and(conEstado(estado))
                 .and(conEstadoBandeja(estadoBandeja))
                 .and(contieneTexto(buscar))
-                .and(conNegocio(negocio));
+                .and(conNegocio(negocio))
+                .and(conListaNegra(soloListaNegra));
 
         Page<PostulacionResponse> postulaciones = obtenerPaginaSupervisor(spec, pageRequest)
                 .map(this::mapearPostulacionResponse);
@@ -761,23 +789,24 @@ public class PostulacionService {
             LocalDate fechaDesde,
             LocalDate fechaHasta,
             boolean incluirHistoricos,
+            boolean soloListaNegra,
             PageRequest pageRequest
     ) {
         validarRangoFechaBandeja(fechaDesde, fechaHasta);
-        Specification<Postulacion> spec = Specification.where(
-                        estadoBandeja == EstadoBandejaPostulacion.NO_INTERESADO
-                                ? null
-                                : conEtapa(Etapa.RECLUTAMIENTO))
+        Specification<Postulacion> spec = Specification.where(conListaNegra(soloListaNegra))
+                .and(soloListaNegra || estadoBandeja == EstadoBandejaPostulacion.NO_INTERESADO
+                        ? null
+                        : conEtapa(Etapa.RECLUTAMIENTO))
                 .and(conEstadoBandeja(estadoBandeja))
                 .and(conTipificacion(idTipificacion))
                 .and(conNegocio(negocio))
-                .and(estadoBandeja == EstadoBandejaPostulacion.NO_INTERESADO
+                .and(soloListaNegra || estadoBandeja == EstadoBandejaPostulacion.NO_INTERESADO
                         ? null
                         : excluyeEstadoBandeja(EstadoBandejaPostulacion.NO_INTERESADO));
 
         if (fechaDesde != null || fechaHasta != null) {
             spec = spec.and(creadaEnRango(fechaDesde, fechaHasta));
-        } else if (!incluirHistoricos) {
+        } else if (!incluirHistoricos && !soloListaNegra) {
             Instant limiteReciente = Instant.now().minus(1, ChronoUnit.DAYS);
             spec = spec.and(enProcesoOReciente(limiteReciente));
         }
@@ -819,6 +848,7 @@ public class PostulacionService {
     public PageResponse<PostulacionResponse> listarBandejaCapacitacion(Boolean sinGrupo, Negocio negocio, PageRequest pageRequest) {
         Specification<Postulacion> spec = Specification.where(aptaParaCapacitacion())
                 .and(conNegocio(negocio))
+                .and(conListaNegra(false))
                 .and(Boolean.TRUE.equals(sinGrupo) ? sinGrupoCapacitacion() : null);
 
         Page<PostulacionResponse> postulaciones = postulacionRepository.findAll(
@@ -852,6 +882,7 @@ public class PostulacionService {
     @Transactional(readOnly = true)
     public PageResponse<PostulacionResponse> listarBandejaContratacion(PageRequest pageRequest) {
         Specification<Postulacion> spec = Specification.where(conEtapa(Etapa.CONTRATACION))
+                .and(conListaNegra(false))
                 .and(listoParaContratacion());
 
         Page<PostulacionResponse> postulaciones = postulacionRepository.findAll(
@@ -865,6 +896,7 @@ public class PostulacionService {
     public PostulacionResponse confirmarContratacion(Long idPostulacion, ConfirmarContratacionRequest request) {
         Postulacion postulacion = postulacionRepository.findById(idPostulacion)
                 .orElseThrow(() -> new NotFoundException(Postulacion.class, idPostulacion));
+        validarPostulanteGestionable(postulacion);
         Etapa etapaAnterior = postulacion.getEtapa();
         EstadoPostulacion estadoAnterior = postulacion.getEstado();
         EstadoBandejaPostulacion estadoBandejaAnterior = postulacion.getEstadoBandeja();
@@ -956,6 +988,12 @@ public class PostulacionService {
                         throw new BadRequestException("La postulacion ya tiene una contratacion confirmada y no admite nuevas tipificaciones");
                     }
                 });
+    }
+
+    private void validarPostulanteGestionable(Postulacion postulacion) {
+        if (Boolean.TRUE.equals(postulacion.getPostulante().getEsListaNegra())) {
+            throw new ConflictException("El postulante está marcado como lista negra y no admite nuevas gestiones.");
+        }
     }
 
     private void validarSubtipificacionActiva(Subtipificacion subtipificacion) {
@@ -1166,6 +1204,13 @@ public class PostulacionService {
 
     private Specification<Postulacion> conNegocio(Negocio negocio) {
         return (root, query, builder) -> negocio == null ? null : builder.equal(root.get("negocio"), negocio);
+    }
+
+    private Specification<Postulacion> conListaNegra(boolean soloListaNegra) {
+        return (root, query, builder) -> {
+            Join<Postulacion, Postulante> postulante = root.join("postulante", JoinType.INNER);
+            return builder.equal(postulante.get("esListaNegra"), soloListaNegra);
+        };
     }
 
     private Specification<Postulacion> contieneTexto(String buscar) {

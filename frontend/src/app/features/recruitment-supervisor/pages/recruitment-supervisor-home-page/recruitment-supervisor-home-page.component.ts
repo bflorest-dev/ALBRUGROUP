@@ -33,7 +33,8 @@ export class RecruitmentSupervisorHomePageComponent implements OnInit {
     { value: 'SIN_CONTACTO', label: 'Sin contacto' },
     { value: 'EN_GESTION', label: 'En gestión' },
     { value: 'RECHAZADO', label: 'Rechazado' },
-    { value: 'NO_INTERESADO', label: 'Dado de baja' }
+    { value: 'NO_INTERESADO', label: 'Dado de baja' },
+    { value: 'LISTA_NEGRA', label: 'Lista negra' }
   ] as const;
   private readonly realtime = inject(RecruitmentRealtimeService);
   private readonly destroyRef = inject(DestroyRef);

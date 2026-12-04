@@ -103,6 +103,7 @@ export class RecruiterOperationalInboxFacade {
       row.puestoObjetivo,
       row.negocio ?? '',
       row.estadoBandeja,
+      row.postulante.esListaNegra ? 'LISTA_NEGRA lista negra' : '',
       row.ofertaLaboral?.codigo ?? ''
     ].join(' ')).includes(term));
   });
@@ -134,17 +135,20 @@ export class RecruiterOperationalInboxFacade {
     this.loadSummary();
     this.loadTrainingPool();
     const selectedStatus = this.estadoFilter();
-    const statuses = selectedStatus ? [selectedStatus] : this.statuses;
+    const soloListaNegra = selectedStatus === 'LISTA_NEGRA';
+    const statuses = soloListaNegra ? [''] : selectedStatus ? [selectedStatus] : this.statuses;
     const idTipificacion = this.tipificacionFilter() || undefined;
 
     const negocio = this.negocioScope.active();
     const periodQuery = periodQueryOverride ?? this.periodQuery();
-    const effectivePeriodQuery = selectedStatus === 'NO_INTERESADO'
+    const effectivePeriodQuery = soloListaNegra
+      ? { ...periodQuery, incluirHistoricos: true }
+      : selectedStatus === 'NO_INTERESADO'
       && !periodQueryOverride
       && this.periodoFilter() === 'RECIENTES'
       ? { ...periodQuery, incluirHistoricos: true }
       : periodQuery;
-    forkJoin(statuses.map((status) => this.loadAllPages(status, negocio, idTipificacion, effectivePeriodQuery)))
+    forkJoin(statuses.map((status) => this.loadAllPages(status, negocio, idTipificacion, effectivePeriodQuery, soloListaNegra)))
       .pipe(
         timeout(this.requestTimeoutMs),
         finalize(() => {
@@ -174,7 +178,8 @@ export class RecruiterOperationalInboxFacade {
     status: string,
     negocio: RecruitmentNegocio,
     idTipificacion: number | undefined,
-    periodQuery: { fechaDesde: string | null; fechaHasta: string | null; incluirHistoricos: boolean }
+    periodQuery: { fechaDesde: string | null; fechaHasta: string | null; incluirHistoricos: boolean },
+    soloListaNegra = false
   ): Observable<PostulacionResponse[]> {
     const pageSize = 100;
     return this.service.listarBandejaReclutamiento(
@@ -187,7 +192,8 @@ export class RecruiterOperationalInboxFacade {
       periodQuery.fechaHasta,
       periodQuery.incluirHistoricos,
       this.sortField(),
-      this.sortDirection()
+      this.sortDirection(),
+      soloListaNegra
     ).pipe(
       switchMap((firstPage) => {
         const totalPages = Math.max(firstPage.totalPages || 0, firstPage.content.length ? 1 : 0);
@@ -202,7 +208,8 @@ export class RecruiterOperationalInboxFacade {
             periodQuery.fechaHasta,
             periodQuery.incluirHistoricos,
             this.sortField(),
-            this.sortDirection()
+            this.sortDirection(),
+            soloListaNegra
           )
         );
 
@@ -465,6 +472,7 @@ export class RecruiterOperationalInboxFacade {
       SIN_CONTACTO: 'Sin contacto',
       EN_GESTION: 'En gestión',
       NO_INTERESADO: 'Dado de baja',
+      LISTA_NEGRA: 'Lista negra',
       RECHAZADO: 'Rechazado',
       RECLUTAMIENTO: 'Postulación',
       CAPACITACION: 'Capacitación',
@@ -493,11 +501,15 @@ export class RecruiterOperationalInboxFacade {
   }
 
   isNewPostulacion(row: PostulacionResponse): boolean {
-    if (row.estadoBandeja !== 'POSTULANTE' || row.ultimaGestionAt || row.ultimoResultado) return false;
+    if (row.postulante.esListaNegra || row.estadoBandeja !== 'POSTULANTE' || row.ultimaGestionAt || row.ultimoResultado) return false;
     const createdAt = new Date(row.createdAt).getTime();
     if (!Number.isFinite(createdAt)) return false;
     const ageInHours = (Date.now() - createdAt) / (1000 * 60 * 60);
     return ageInHours >= -1 && ageInHours <= 48;
+  }
+
+  effectiveStatus(row: PostulacionResponse): string {
+    return row.postulante.esListaNegra ? 'LISTA_NEGRA' : row.estadoBandeja;
   }
 
   date(value: string | null | undefined): string {

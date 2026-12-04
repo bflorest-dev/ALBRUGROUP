@@ -26,7 +26,7 @@ public class PostulanteResponse {
     private String numeroExclusivoLlamadas;
     private String usuarioMeta;
     private LocalDate fechaNacimiento;
-    private Boolean listaNegra;
+    private Boolean esListaNegra;
     private Instant createdAt;
     private Instant updatedAt;
 }

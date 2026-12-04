@@ -148,6 +148,7 @@ public class GrupoCapacitacionService {
         grupoCapacitacionLifecycleService.sincronizarEstados();
         GrupoCapacitacion grupo = obtenerGrupoConDetalles(idGrupoCapacitacion, negocio);
         Postulacion postulacion = obtenerPostulacion(request.getIdPostulacion());
+        validarPostulacionGestionable(postulacion);
         Etapa etapaAnterior = postulacion.getEtapa();
         EstadoPostulacion estadoAnterior = postulacion.getEstado();
         EstadoBandejaPostulacion estadoBandejaAnterior = postulacion.getEstadoBandeja();
@@ -365,6 +366,7 @@ public class GrupoCapacitacionService {
                         "No existe un detalle de capacitacion para la postulacion indicada en el grupo enviado"
                 ));
         Postulacion postulacion = detalle.getPostulacion();
+        validarPostulacionGestionable(postulacion);
         Etapa etapaAnterior = postulacion.getEtapa();
         EstadoPostulacion estadoAnterior = postulacion.getEstado();
         EstadoBandejaPostulacion estadoBandejaAnterior = postulacion.getEstadoBandeja();
@@ -432,6 +434,7 @@ public class GrupoCapacitacionService {
                 ));
 
         Postulacion postulacion = detalle.getPostulacion();
+        validarPostulacionGestionable(postulacion);
         if (detalle.getEstadoCapacitacion() == EstadoCapacitacionPostulante.RETIRADO) {
             throw new ConflictException("El participante fue retirado y no admite un veredicto final");
         }
@@ -713,6 +716,7 @@ public class GrupoCapacitacionService {
     }
 
     private void validarDetalleEditableParaAsistencia(GrupoCapacitacionDetalle detalle) {
+        validarPostulacionGestionable(detalle.getPostulacion());
         if (detalle.getEstadoCapacitacion() == EstadoCapacitacionPostulante.RETIRADO
                 || detalle.getEstadoCapacitacion() == EstadoCapacitacionPostulante.APROBADO
                 || detalle.getEstadoCapacitacion() == EstadoCapacitacionPostulante.DESAPROBADO
@@ -825,10 +829,17 @@ public class GrupoCapacitacionService {
     }
 
     private void validarPostulacionActivaParaGestionDeGrupo(Postulacion postulacion) {
+        validarPostulacionGestionable(postulacion);
         if (postulacion.getEstado() == EstadoPostulacion.CERRADA
                 || postulacion.getEstado() == EstadoPostulacion.FINALIZADA
                 || postulacion.getEstadoBandeja() == EstadoBandejaPostulacion.NO_INTERESADO) {
             throw new ConflictException("La postulacion está cerrada y no puede permanecer ni volver a un grupo de capacitacion");
+        }
+    }
+
+    private void validarPostulacionGestionable(Postulacion postulacion) {
+        if (Boolean.TRUE.equals(postulacion.getPostulante().getEsListaNegra())) {
+            throw new ConflictException("El postulante está marcado como lista negra y no admite operaciones de capacitación.");
         }
     }
 

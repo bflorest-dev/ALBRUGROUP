@@ -33,6 +33,7 @@ export class PostulationCloseConfirmationComponent implements AfterViewInit {
 
   protected motivo = '';
   protected observacion = '';
+  protected esListaNegra = false;
 
   ngAfterViewInit(): void {
     this.dialog.nativeElement.showModal();
@@ -51,7 +52,12 @@ export class PostulationCloseConfirmationComponent implements AfterViewInit {
   protected submit(): void {
     const motivo = this.motivo.trim();
     if (!motivo || this.busy) return;
-    this.confirmed.emit({ motivo, observacion: this.observacion.trim() || null });
+    this.confirmed.emit({ motivo, esListaNegra: this.esListaNegra, observacion: this.observacion.trim() || null });
+  }
+
+  protected onMotivoChange(value: string): void {
+    this.motivo = value;
+    this.esListaNegra = value === 'LISTA_NEGRA';
   }
 
   protected cancel(): void {

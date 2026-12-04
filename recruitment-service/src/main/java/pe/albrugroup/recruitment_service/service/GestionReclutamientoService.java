@@ -35,11 +35,14 @@ public class GestionReclutamientoService {
   GestionReclutamiento g = gestiones.findById(id).orElseGet(() -> inicial(id));
   List<ActividadReclutamiento> agenda = actividades.findByPostulacionIdOrderByIdDesc(id);
   return new GestionReclutamientoResponse(p,g.getRevision(),g.getEvaluadaAt(),g.getUltimaGestionAt(),
-   g.getUltimoResultado(),g.getResultadoEvaluacion(),acciones(p.getEtapa(),p.getEstado(),g,agenda),agenda);
+   g.getUltimoResultado(),g.getResultadoEvaluacion(),p.getPostulante().getEsListaNegra() ? List.of() : acciones(p.getEtapa(),p.getEstado(),g,agenda),agenda);
  }
 
  public GestionReclutamientoResponse registrar(Long id, GestionReclutamientoRequest r) {
   Postulacion p = postulaciones.findLockedById(id).orElseThrow(() -> new NotFoundException(Postulacion.class,id));
+  if (Boolean.TRUE.equals(p.getPostulante().getEsListaNegra())) {
+   throw new ConflictException("El postulante está marcado como lista negra y no admite nuevas gestiones.");
+  }
   GestionReclutamiento g = gestiones.findById(id).orElseGet(() -> inicial(id));
   if (g.getRevision()!=r.revision()) throw new ConflictException("La ficha cambió. Actualiza el detalle antes de guardar.");
   List<ActividadReclutamiento> agenda = actividades.findByPostulacionIdOrderByIdDesc(id);

@@ -142,11 +142,12 @@ public class PostulacionController {
             @RequestParam(required = false) Etapa etapa,
             @RequestParam(required = false) EstadoPostulacion estado,
             @RequestParam(required = false) EstadoBandejaPostulacion estadoBandeja,
+            @RequestParam(defaultValue = "false") boolean soloListaNegra,
             @RequestParam(required = false) String buscar,
             @RequestParam Negocio negocio,
             @Valid @ModelAttribute PageRequest pageRequest
     ) {
-        return ResponseEntity.ok(postulacionService.listarBandejaSupervisor(etapa, estado, estadoBandeja, buscar, negocio, pageRequest));
+        return ResponseEntity.ok(postulacionService.listarBandejaSupervisor(etapa, estado, estadoBandeja, soloListaNegra, buscar, negocio, pageRequest));
     }
 
     @GetMapping("/resumen-supervisor")
@@ -191,10 +192,11 @@ public class PostulacionController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
             @RequestParam(defaultValue = "false") boolean incluirHistoricos,
+            @RequestParam(defaultValue = "false") boolean soloListaNegra,
             @Valid @ModelAttribute PageRequest pageRequest
     ) {
         return ResponseEntity.ok(postulacionService.listarBandejaReclutamiento(
-                estadoBandeja, idTipificacion, negocio, fechaDesde, fechaHasta, incluirHistoricos, pageRequest));
+                estadoBandeja, idTipificacion, negocio, fechaDesde, fechaHasta, incluirHistoricos, soloListaNegra, pageRequest));
     }
 
     @GetMapping("/bandeja/capacitacion")

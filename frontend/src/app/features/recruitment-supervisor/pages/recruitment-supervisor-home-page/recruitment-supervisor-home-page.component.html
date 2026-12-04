@@ -171,7 +171,7 @@
                   <span class="contact-cell"><i class="ti ti-device-mobile" aria-hidden="true"></i>{{ row.postulante.celular || row.postulante.usuarioMeta ? (row.postulante.celular || '@' + row.postulante.usuarioMeta) : 'Sin contacto' }}</span>
                   <small class="muted-line contact-call-line"><i class="ti ti-phone" aria-hidden="true"></i>{{ row.postulante.numeroExclusivoLlamadas || 'Sin número de llamadas' }}</small>
                 </td>
-                <td data-label="Estado"><span class="status-badge" [class]="'status-badge status-badge--' + rowStatusClass(row.estadoBandeja)">{{ label(row.estadoBandeja) }}</span></td>
+                <td data-label="Estado"><span class="status-badge" [class]="'status-badge status-badge--' + rowStatusClass(facade.effectiveStatus(row))">{{ label(facade.effectiveStatus(row)) }}</span></td>
                 <td data-label="Oferta">
                   <span class="offer-cell">{{ row.ofertaLaboral?.codigo || 'Sin asociar' }}</span>
                   <small class="muted-line">{{ row.ofertaLaboral?.puestoObjetivo || 'Disponible para asignar' }}</small>
@@ -303,7 +303,7 @@
             <div class="detail-identity">
               <span class="person-cell__avatar person-cell__avatar--large">{{ initials(selected.postulante.nombres, selected.postulante.apellidos, selected.postulante.usuarioMeta) }}</span>
               <div><h3>{{ displayName(selected.postulante) }}</h3><p>{{ selected.postulante.tipoDocumento || 'Documento pendiente' }} {{ selected.postulante.documento || '' }} · Registrado {{ date(selected.createdAt) }}</p></div>
-              <span class="status-badge" [class]="'status-badge status-badge--' + rowStatusClass(selected.estadoBandeja)">{{ label(selected.estadoBandeja) }}</span>
+              <span class="status-badge" [class]="'status-badge status-badge--' + rowStatusClass(facade.effectiveStatus(selected))">{{ label(facade.effectiveStatus(selected)) }}</span>
             </div>
             @if (facade.actionMessage()) {<div class="inline-notice inline-notice--success" role="status"><i class="ti ti-circle-check" aria-hidden="true"></i>{{ facade.actionMessage() }}</div>}
             @if (facade.actionError()) {<div class="inline-notice inline-notice--error" role="alert"><i class="ti ti-alert-circle" aria-hidden="true"></i>{{ facade.actionError() }}</div>}
@@ -319,9 +319,13 @@
             </div>
             <div class="detail-actions">
               <div class="detail-actions__heading"><h3>Acciones administrativas</h3><span>Sin tipificar ni contactar desde este rol.</span></div>
+              @if (selected.postulante.esListaNegra) {
+                <div class="inline-notice inline-notice--warning" role="status"><i class="ti ti-shield-off" aria-hidden="true"></i>Esta persona está marcada como lista negra. El expediente permanece consultable, pero no admite asociación de oferta ni gestión operativa.</div>
+              } @else {
               <div class="action-grid">
                 <label class="field"><span>Asociar oferta</span><select #offerSelect><option value="">Selecciona una oferta</option>@for (offer of facade.compatibleOffers(selected); track offer.id) {<option [value]="offer.id">{{ offer.codigo }} · {{ offer.puestoObjetivo }}</option>}</select><small>{{ facade.offerAssignmentHint(selected) }}</small><button type="button" class="button button--ghost button--small" [disabled]="!offerSelect.value || facade.actionState() === 'loading'" (click)="facade.associateOffer(+offerSelect.value)">{{ facade.actionState() === 'loading' ? 'Procesando…' : 'Asociar oferta' }}</button></label>
               </div>
+              }
             </div>
             <div class="history-section">
               <div class="detail-actions__heading"><h3>Historial de postulaciones</h3><span>Postulaciones asociadas y eventos de cada proceso.</span></div>
@@ -329,7 +333,7 @@
               @if (facade.historyError()) {<div class="inline-notice inline-notice--error"><span>{{ facade.historyError() }}</span><button type="button" class="button button--ghost button--small" (click)="facade.retryHistory()">Reintentar historial</button></div>}
               @for (historyItem of facade.history(); track historyItem.postulacion.id) {
                 <article class="history-item">
-                  <div class="history-item__heading"><strong>{{ label(historyItem.postulacion.puestoObjetivo) }}</strong><span>{{ label(historyItem.postulacion.estadoBandeja) }} · {{ date(historyItem.postulacion.fechaPostulacion) }}</span></div>
+                  <div class="history-item__heading"><strong>{{ label(historyItem.postulacion.puestoObjetivo) }}</strong><span>{{ label(facade.effectiveStatus(historyItem.postulacion)) }} · {{ date(historyItem.postulacion.fechaPostulacion) }}</span></div>
                   <h4>Eventos de la postulación</h4>
                   @for (event of historyItem.eventos; track event.id) {
                     <div class="event-row">

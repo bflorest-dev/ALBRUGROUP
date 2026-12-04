@@ -26,7 +26,8 @@ public class Postulante {
     private String usuarioMeta;
     private LocalDate fechaNacimiento;
 
-    private Boolean listaNegra; // Inicia en False
+    @Column(name = "lista_negra", nullable = false)
+    private Boolean esListaNegra;
     @CreationTimestamp @Column(updatable = false)
     private Instant createdAt;
     @UpdateTimestamp

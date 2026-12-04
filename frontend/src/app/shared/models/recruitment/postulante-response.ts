@@ -8,7 +8,7 @@ export interface PostulanteResponse {
   numeroExclusivoLlamadas?: string | null;
   usuarioMeta?: string | null;
   fechaNacimiento: string;
-  listaNegra: boolean;
+  esListaNegra: boolean;
   createdAt: string;
   updatedAt: string;
 }

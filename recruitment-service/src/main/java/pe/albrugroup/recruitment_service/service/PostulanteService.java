@@ -34,7 +34,7 @@ public class PostulanteService {
                 )
                 .orElseGet(() -> {
                     Postulante nuevoPostulante = postulacionMapper.toEntity(request);
-                    nuevoPostulante.setListaNegra(Boolean.FALSE);
+                    nuevoPostulante.setEsListaNegra(Boolean.FALSE);
                     return nuevoPostulante;
                 });
 
@@ -53,8 +53,8 @@ public class PostulanteService {
             postulante.setUsuarioMeta(usuarioMeta);
         }
         postulante.setFechaNacimiento(request.getFechaNacimiento());
-        if (postulante.getListaNegra() == null) {
-            postulante.setListaNegra(Boolean.FALSE);
+        if (postulante.getEsListaNegra() == null) {
+            postulante.setEsListaNegra(Boolean.FALSE);
         }
 
         return postulanteRepository.save(postulante);
@@ -69,7 +69,7 @@ public class PostulanteService {
 
         return postulanteRepository.save(Postulante.builder()
                 .usuarioMeta(normalizado)
-                .listaNegra(Boolean.FALSE)
+                .esListaNegra(Boolean.FALSE)
                 .build());
     }
 
@@ -101,8 +101,8 @@ public class PostulanteService {
         postulante.setNumeroExclusivoLlamadas(normalizarTexto(request.getNumeroExclusivoLlamadas()));
         postulante.setUsuarioMeta(usuarioMeta);
         postulante.setFechaNacimiento(request.getFechaNacimiento());
-        if (postulante.getListaNegra() == null) {
-            postulante.setListaNegra(Boolean.FALSE);
+        if (postulante.getEsListaNegra() == null) {
+            postulante.setEsListaNegra(Boolean.FALSE);
         }
 
         return postulanteRepository.save(postulante);

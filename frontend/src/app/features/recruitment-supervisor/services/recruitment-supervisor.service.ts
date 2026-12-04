@@ -19,6 +19,7 @@ export type SupervisorListFilters = {
   etapa?: string;
   estado?: string;
   estadoBandeja?: string;
+  soloListaNegra?: boolean;
   buscar?: string;
   negocio?: RecruitmentNegocio;
   pageNumber?: number;
@@ -44,6 +45,7 @@ export class RecruitmentSupervisorService {
     if (filters.etapa) params = params.set('etapa', filters.etapa);
     if (filters.estado) params = params.set('estado', filters.estado);
     if (filters.estadoBandeja) params = params.set('estadoBandeja', filters.estadoBandeja);
+    if (filters.soloListaNegra) params = params.set('soloListaNegra', 'true');
     if (filters.buscar) params = params.set('buscar', filters.buscar);
     if (filters.negocio) params = params.set('negocio', filters.negocio);
 
