@@ -6,6 +6,7 @@ import { AdminEquipoService } from '../../admin/services/admin-equipo.service';
 import { AdminRrhhService } from '../../admin/services/admin-rrhh.service';
 import { PersonalAccessService } from '../services/personal-access.service';
 import {
+  groupPersonalRowsByPrimaryRole,
   groupPersonalRowsByProvider,
   groupPersonalRowsByTeam,
   personalScopeTypeForRole,
@@ -50,6 +51,18 @@ describe('matriz de scope de PERSONAL', () => {
 
     expect(groups.map((group) => group.label)).toEqual(['ClaroTeam', 'Varios equipos', 'Sin equipo']);
     expect(groups[1].employees.map((item) => item.employee.idEmpleado)).toEqual([2]);
+  });
+
+  it('agrupa estructural y mantenimiento por rol principal, sin usar roles secundarios', () => {
+    const groups = groupPersonalRowsByPrimaryRole([
+      { ...row(1, 'RRHH'), category: 'ESTRUCTURAL', secondaryRoles: ['ADMINISTRADOR'] },
+      { ...row(2, 'RRHH'), category: 'MANTENIMIENTO', secondaryRoles: ['MONITOR'] },
+      { ...row(3, 'MONITOR'), category: 'ESTRUCTURAL' }
+    ]);
+
+    expect(groups.map((group) => group.role)).toEqual(['MONITOR', 'RRHH']);
+    expect(groups.find((group) => group.role === 'RRHH')?.employees.map((item) => item.employee.idEmpleado))
+      .toEqual([1, 2]);
   });
 
   it('agrupa proveedores sin crear proveedores vacios y duplica quien tiene varios', () => {

@@ -32,6 +32,7 @@ export class PersonalWorkspacePageComponent {
   protected readonly theme = signal<'light' | 'dark'>(this.readTheme());
   protected readonly expandedCategories = signal(new Set(['OPERATIVO']));
   protected readonly expandedRoles = signal(new Set<string>());
+  protected readonly expandedCategoryRoles = signal(new Set<string>());
   protected readonly expandedTeams = signal(new Set<string>());
   protected readonly creationVisible = signal(false);
   protected readonly reportDrawerVisible = signal(false);
@@ -72,6 +73,10 @@ export class PersonalWorkspacePageComponent {
     this.expandedRoles.update((current) => this.toggled(current, role));
   }
 
+  protected toggleCategoryRole(category: 'ESTRUCTURAL' | 'MANTENIMIENTO', role: string): void {
+    this.expandedCategoryRoles.update((current) => this.toggled(current, this.categoryRoleKey(category, role)));
+  }
+
   protected toggleTeam(role: string, team: string): void {
     this.expandedTeams.update((current) => this.toggled(current, this.teamKey(role, team)));
   }
@@ -100,6 +105,21 @@ export class PersonalWorkspacePageComponent {
   protected isRoleExpanded(role: string): boolean {
     return this.expandedRoles().has(role)
       || (this.hasActiveSearch() && this.facade.operationalGroups().some((group) => group.role === role));
+  }
+
+  protected isCategoryRoleExpanded(category: 'ESTRUCTURAL' | 'MANTENIMIENTO', role: string): boolean {
+    if (this.expandedCategoryRoles().has(this.categoryRoleKey(category, role))) {
+      return true;
+    }
+
+    if (!this.hasActiveSearch()) {
+      return false;
+    }
+
+    const groups = category === 'ESTRUCTURAL'
+      ? this.facade.structuralGroups()
+      : this.facade.maintenanceGroups();
+    return groups.some((group) => group.role === role);
   }
 
   protected isTeamExpanded(role: string, team: string): boolean {
@@ -131,8 +151,9 @@ export class PersonalWorkspacePageComponent {
     this.rolePickerSearch.set('');
   }
 
-  protected selectRoleFilter(value: string): void {
+  protected selectRoleFilter(value: string, menu?: HTMLDetailsElement): void {
     this.facade.setRoleFilter(value);
+    if (menu) menu.open = false;
     this.closeRolePicker();
   }
 
@@ -198,6 +219,10 @@ export class PersonalWorkspacePageComponent {
 
   private teamKey(role: string, team: string): string {
     return `${role}:${team}`;
+  }
+
+  private categoryRoleKey(category: 'ESTRUCTURAL' | 'MANTENIMIENTO', role: string): string {
+    return `${category}:${role}`;
   }
 
   private hasActiveSearch(): boolean {

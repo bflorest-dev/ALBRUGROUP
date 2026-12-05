@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  HostListener,
   Input,
   OnChanges,
   SimpleChanges,
@@ -121,11 +123,13 @@ export class ScheduleWeekEditorComponent implements OnChanges {
   @Input() singleDayMode = false;
   @Input() singleDay: JornadaEfectivaPeriodoDiaResponse | null = null;
 
-  readonly daySelected = output<JornadaEfectivaPeriodoDiaResponse>();
+  /** Emite el día elegido o null cuando la selección se limpia. */
+  readonly daySelected = output<JornadaEfectivaPeriodoDiaResponse | null>();
   readonly singleDayDraftChange = output<SingleDayScheduleDraft>();
   readonly singleDayNonWorkingRequested = output<void>();
 
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private boundForm: FormGroup | null = null;
   private boundRefreshKey = -1;
   private boundSingleDayKey = '';
@@ -630,7 +634,18 @@ export class ScheduleWeekEditorComponent implements OnChanges {
   protected selectReadOnlyDay(day: RawDay): void {
     if (!this.readOnly || !day.date || !this.jornadaPeriodo) return;
     const selected = this.jornadaPeriodo.dias.find((item) => item.fecha === day.date);
-    if (selected) this.daySelected.emit(selected);
+    if (!selected) return;
+    this.daySelected.emit(this.selectedDate === day.date ? null : selected);
+  }
+
+  /** En lectura, un clic fuera de la jornada retira el día activo del drawer. */
+  @HostListener('document:click', ['$event'])
+  protected onDocumentClick(event: MouseEvent): void {
+    if (!this.readOnly || !this.selectedDate) return;
+    const target = event.target;
+    if (!(target instanceof Node) || this.host.nativeElement.contains(target)) return;
+    if (target instanceof Element && target.closest('[data-schedule-selection-preserve]')) return;
+    this.daySelected.emit(null);
   }
 
   /** Toggle "lleva almuerzo" del buffer actual (día o todos). Al encender sin horas, pone un default. */

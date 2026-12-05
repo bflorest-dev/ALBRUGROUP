@@ -230,6 +230,7 @@ export class EmployeeWorkspaceDrawerComponent {
     this.contractHistory().length > 0
   ));
   protected readonly schedule = this.scheduleFacade.schedule;
+  protected readonly scheduleSkeletonDays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   protected readonly isLoadingEmployment = signal(false);
   protected readonly isLoadingEmployee = signal(false);
   protected readonly isSavingPersonal = signal(false);
@@ -555,6 +556,10 @@ export class EmployeeWorkspaceDrawerComponent {
     return formatLabel(value);
   }
 
+  protected documentTypeLabel(value: string | null | undefined): string {
+    return this.label(value).toLocaleUpperCase('es-PE');
+  }
+
   protected labels(values: string[]): string {
     return values.map((value) => formatLabel(value)).join(', ');
   }
@@ -591,7 +596,7 @@ export class EmployeeWorkspaceDrawerComponent {
 
   protected displayValue(value: string | number | boolean | null | undefined): string {
     if (value === null || value === undefined || value === '') return 'No registrado';
-    if (typeof value === 'boolean') return value ? 'Sí' : 'No';
+    if (typeof value === 'boolean') return value ? 'SI' : 'NO';
     return String(value);
   }
 
@@ -1134,8 +1139,14 @@ export class EmployeeWorkspaceDrawerComponent {
     return roles.includes('ADMINISTRADOR') || roles.includes('RRHH');
   }
 
-  protected onWeeklyDaySelected(day: JornadaEfectivaPeriodoDiaResponse): void {
+  protected onWeeklyDaySelected(day: JornadaEfectivaPeriodoDiaResponse | null): void {
     this.scheduleFacade.clearSpecificScheduleDay();
+    if (!day) {
+      this.selectedScheduleDayDate.set(null);
+      this.resetDayConfirming.set(false);
+      this.clearActionFeedback();
+      return;
+    }
     this.selectedScheduleDayDate.set(day.fecha);
     this.resetDayConfirming.set(false);
     this.clearActionFeedback();
@@ -1245,7 +1256,7 @@ export class EmployeeWorkspaceDrawerComponent {
   }
 
   protected openDayAdjustment(view: DayAdjustmentSubview, date = this.adjustmentDate()): void {
-    if (!this.scheduleFacade.canMutateOperationalData()) return;
+    if (!this.schedule() || !this.scheduleFacade.canMutateOperationalData()) return;
     this.scheduleFacade.adjustmentDate.set(date);
     const base = this.adjustmentBaseTimes();
     this.adjustmentExtraEntrada.set(base.entrada);

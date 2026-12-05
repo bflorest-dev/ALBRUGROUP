@@ -99,6 +99,11 @@ export interface PersonalRoleGroup {
   providers: PersonalProviderGroup[];
 }
 
+export interface PersonalCategoryRoleGroup {
+  role: string;
+  employees: PersonalDirectoryRow[];
+}
+
 export interface PersonalProviderEntry {
   id: number;
   name: string;
@@ -173,6 +178,16 @@ export function groupPersonalRowsByProvider(employees: PersonalDirectoryRow[]): 
     .sort((left, right) => left.label.localeCompare(right.label, 'es'));
   if (withoutProvider.length) groups.push({ key: 'sin-proveedor', label: 'Sin proveedor', employees: withoutProvider });
   return groups;
+}
+
+export function groupPersonalRowsByPrimaryRole(employees: PersonalDirectoryRow[]): PersonalCategoryRoleGroup[] {
+  const grouped = new Map<string, PersonalDirectoryRow[]>();
+  for (const row of employees) {
+    grouped.set(row.primaryRole, [...(grouped.get(row.primaryRole) ?? []), row]);
+  }
+  return [...grouped.entries()]
+    .map(([role, rows]) => ({ role, employees: rows }))
+    .sort((left, right) => left.role.localeCompare(right.role, 'es'));
 }
 
 function normalizeScopeLabel(value: string): string {
@@ -354,6 +369,8 @@ export class PersonalWorkspaceFacade implements OnDestroy {
   readonly structuralRows = computed(() => this.rows().filter((row) => row.category === 'ESTRUCTURAL'));
   readonly maintenanceRows = computed(() => this.rows().filter((row) => row.category === 'MANTENIMIENTO'));
   readonly unclassifiedRows = computed(() => this.rows().filter((row) => row.category === 'SIN_CATEGORIA'));
+  readonly structuralGroups = computed(() => groupPersonalRowsByPrimaryRole(this.structuralRows()));
+  readonly maintenanceGroups = computed(() => groupPersonalRowsByPrimaryRole(this.maintenanceRows()));
   readonly operationalGroups = computed<PersonalRoleGroup[]>(() => {
     const roles = new Map<string, PersonalDirectoryRow[]>();
     for (const row of this.rows().filter((candidate) => candidate.category === 'OPERATIVO')) {
