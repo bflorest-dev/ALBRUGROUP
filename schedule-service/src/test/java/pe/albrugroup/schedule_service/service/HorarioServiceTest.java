@@ -17,6 +17,7 @@ import pe.albrugroup.schedule_service.entity.enums.ModalidadContrato;
 import pe.albrugroup.schedule_service.entity.enums.TipoExcepcionHorario;
 import pe.albrugroup.schedule_service.entity.request.horario.BloqueHorarioRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.CorregirHorarioRequest;
+import pe.albrugroup.schedule_service.entity.request.horario.RegistrarHorarioRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.ReemplazarHorarioRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.SincronizarContratoHorarioRequest;
 import pe.albrugroup.schedule_service.entity.response.horario.HorarioResponse;
@@ -31,6 +32,7 @@ import pe.albrugroup.schedule_service.service.mapper.HorarioMapper;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,6 +42,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -68,6 +71,60 @@ class HorarioServiceTest {
 
     @InjectMocks
     private HorarioService service;
+
+    @Test
+    void rrhhPuedeRegistrarUnHorarioDesdeHoySiNoExisteUnaEntradaReal() {
+        LocalDate hoy = OperationalDateTime.today();
+        Horario actual = horarioActual();
+        Horario nuevo = Horario.builder()
+                .idEmpleado(10L)
+                .idContrato(20L)
+                .fechaInicio(hoy)
+                .detalles(new ArrayList<>())
+                .build();
+        HorarioResponse response = org.mockito.Mockito.mock(HorarioResponse.class);
+
+        when(asistenciaRepository.existsByIdEmpleadoAndFechaAndFechaHoraIngresoIsNotNull(10L, hoy))
+                .thenReturn(false);
+        when(horarioRepository.findSolapamientos(10L, hoy, null, null)).thenReturn(List.of(actual));
+        when(horarioRepository.existsSolapamiento(10L, hoy, null, null)).thenReturn(false);
+        when(mapper.toEntity(any(RegistrarHorarioRequest.class))).thenReturn(nuevo);
+        when(mapper.toDetalle(any(BloqueHorarioRequest.class))).thenAnswer(invocation -> new HorarioDetalle());
+        when(horarioRepository.save(any(Horario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(mapper.toResponse(nuevo)).thenReturn(response);
+
+        HorarioResponse result = service.registrarHorario(registrarRequest(hoy));
+
+        assertThat(result).isSameAs(response);
+        assertThat(actual.getFechaFin()).isEqualTo(hoy.minusDays(1));
+        verify(horarioRepository).save(actual);
+        verify(horarioRepository).save(nuevo);
+    }
+
+    @Test
+    void rrhhNoPuedeRegistrarUnHorarioConFechaPasada() {
+        LocalDate fechaPasada = OperationalDateTime.today().minusDays(1);
+        when(currentUser.roles()).thenReturn(List.of("RRHH"));
+
+        assertThatThrownBy(() -> service.registrarHorario(registrarRequest(fechaPasada)))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("desde hoy o una fecha futura");
+
+        verifyNoInteractions(asistenciaRepository, horarioRepository, mapper);
+    }
+
+    @Test
+    void rechazaRegistrarUnHorarioDesdeHoySiYaExisteUnaEntradaReal() {
+        LocalDate hoy = OperationalDateTime.today();
+        when(asistenciaRepository.existsByIdEmpleadoAndFechaAndFechaHoraIngresoIsNotNull(any(), any()))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.registrarHorario(registrarRequest(hoy)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("ya tiene una entrada registrada");
+
+        verifyNoInteractions(horarioRepository, mapper);
+    }
 
     @Test
     void rechazaLaCorreccionRetroactivaSiElRolNoEsAdministrador() {
@@ -114,12 +171,16 @@ class HorarioServiceTest {
                 .horaSalida(LocalTime.of(18, 0))
                 .laborable(true)
                 .build();
+        BloqueHorarioRequest descanso = BloqueHorarioRequest.builder()
+                .dia(Dia.DOMINGO)
+                .laborable(false)
+                .build();
 
         when(horarioRepository.findById(1L)).thenReturn(Optional.of(actual));
         when(currentUser.roles()).thenReturn(List.of("ADMINISTRADOR"));
-        when(asistenciaRepository.existsByIdEmpleadoAndFechaGreaterThanEqual(10L, fechaNueva)).thenReturn(true);
         when(horarioRepository.existsSolapamiento(10L, fechaNueva, null, 1L)).thenReturn(false);
         when(mapper.toDetalle(bloque)).thenReturn(detalle);
+        when(mapper.toDetalle(descanso)).thenReturn(new HorarioDetalle());
         when(horarioRepository.save(any(Horario.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(mapper.toResponse(any(Horario.class))).thenReturn(response);
 
@@ -128,7 +189,7 @@ class HorarioServiceTest {
                 .fechaInicio(fechaNueva)
                 .correccionRetroactiva(true)
                 .compensable(true)
-                .detalles(List.of(bloque))
+                .detalles(List.of(bloque, descanso))
                 .build();
 
         HorarioResponse result = service.reemplazarHorario(1L, request);
@@ -162,12 +223,16 @@ class HorarioServiceTest {
                 .horaSalida(LocalTime.of(17, 0))
                 .laborable(true)
                 .build();
+        BloqueHorarioRequest descanso = BloqueHorarioRequest.builder()
+                .dia(Dia.DOMINGO)
+                .laborable(false)
+                .build();
 
         when(horarioRepository.findById(1L)).thenReturn(Optional.of(actual));
         when(currentUser.roles()).thenReturn(List.of("ADMINISTRADOR"));
-        when(asistenciaRepository.existsByIdHorarioAndFechaHoraIngresoIsNotNull(1L)).thenReturn(true);
         when(horarioRepository.findSolapamientos(10L, fechaNueva, null, 1L)).thenReturn(List.of(anterior));
         when(mapper.toDetalle(bloque)).thenReturn(detalle);
+        when(mapper.toDetalle(descanso)).thenReturn(new HorarioDetalle());
         when(horarioRepository.save(any(Horario.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(mapper.toResponse(actual)).thenReturn(response);
 
@@ -176,7 +241,7 @@ class HorarioServiceTest {
                 .fechaInicio(fechaNueva)
                 .correccionRetroactiva(true)
                 .compensable(true)
-                .detalles(List.of(bloque))
+                .detalles(List.of(bloque, descanso))
                 .build();
 
         HorarioResponse result = service.corregirHorario(1L, request);
@@ -250,12 +315,23 @@ class HorarioServiceTest {
         when(currentUser.roles()).thenReturn(List.of("ADMINISTRADOR"));
         when(horarioRepository.findSolapamientos(10L, fechaNueva, null, 1L)).thenReturn(List.of(futuro));
 
+        BloqueHorarioRequest bloque = BloqueHorarioRequest.builder()
+                .dia(Dia.LUNES)
+                .horaEntrada(LocalTime.of(9, 0))
+                .horaSalida(LocalTime.of(18, 0))
+                .laborable(true)
+                .build();
+        BloqueHorarioRequest descanso = BloqueHorarioRequest.builder()
+                .dia(Dia.DOMINGO)
+                .laborable(false)
+                .build();
+
         CorregirHorarioRequest request = CorregirHorarioRequest.builder()
                 .modalidad(ModalidadContrato.FULL_TIME)
                 .fechaInicio(fechaNueva)
                 .correccionRetroactiva(true)
                 .compensable(true)
-                .detalles(List.of())
+                .detalles(List.of(bloque, descanso))
                 .build();
 
         assertThatThrownBy(() -> service.corregirHorario(1L, request))
@@ -384,6 +460,27 @@ class HorarioServiceTest {
                 .idEmpleado(10L)
                 .idContrato(20L)
                 .fechaInicio(OperationalDateTime.today().minusDays(10))
+                .build();
+    }
+
+    private RegistrarHorarioRequest registrarRequest(LocalDate fechaInicio) {
+        BloqueHorarioRequest laborable = BloqueHorarioRequest.builder()
+                .dia(Dia.LUNES)
+                .horaEntrada(LocalTime.of(9, 0))
+                .horaSalida(LocalTime.of(18, 0))
+                .laborable(true)
+                .build();
+        BloqueHorarioRequest descanso = BloqueHorarioRequest.builder()
+                .dia(Dia.DOMINGO)
+                .laborable(false)
+                .build();
+        return RegistrarHorarioRequest.builder()
+                .idEmpleado(10L)
+                .idContrato(20L)
+                .modalidad(ModalidadContrato.FULL_TIME)
+                .fechaInicio(fechaInicio)
+                .compensable(true)
+                .detalles(new ArrayList<>(List.of(laborable, descanso)))
                 .build();
     }
 }

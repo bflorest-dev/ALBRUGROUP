@@ -8,6 +8,7 @@ import { SessionService } from './session.service';
  * (isAlwaysOnlineRole) y el AttendanceFacade nunca los inicializa.
  */
 const COMMUNITY_ROLE = 'COMMUNITY';
+const RRHH_ROLE = 'RRHH';
 
 export interface OperationalGate {
   canActivateOperationalData: Signal<boolean>;
@@ -35,6 +36,8 @@ export class OperationalGateService {
   private readonly isAlwaysOperationalRole = computed(() =>
     ALWAYS_OPERATIONAL_ROLES.has(this.activeRole())
   );
+  /** RRHH participa en asistencia, pero sus acciones no dependen de estar en ONLINE. */
+  private readonly isRrhhRole = computed(() => this.activeRole() === RRHH_ROLE);
   private readonly communityHasScheduleToday = computed(
     () => this.isCommunityRole() && this.attendanceFacade.statusConfirmed() && this.attendanceDetail()?.tieneHorario === true
   );
@@ -53,6 +56,10 @@ export class OperationalGateService {
     }
     if (this.isAlwaysOperationalRole()) {
       return true;
+    }
+    if (this.isRrhhRole()) {
+      // No abrimos el gate mientras el estado aun no fue confirmado, ni cuando RRHH esta OFFLINE.
+      return this.attendanceFacade.statusConfirmed() && this.currentStatus() !== 'OFFLINE';
     }
     return this.attendanceFacade.isOperational();
   });

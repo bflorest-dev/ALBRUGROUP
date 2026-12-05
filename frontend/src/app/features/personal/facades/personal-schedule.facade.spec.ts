@@ -32,6 +32,11 @@ function schedule(id: number, fechaInicio: string, fechaFin: string | null = nul
 
 const contract = { id: 20, modalidad: 'FULL_TIME' } as ContratoResponse;
 
+function today(): string {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 describe('PersonalScheduleFacade', () => {
   it('clasifica y expone el historial del horario', async () => {
     const current = schedule(1, '2020-01-01');
@@ -112,6 +117,64 @@ describe('PersonalScheduleFacade', () => {
     expect(details.find((detail) => detail.dia === 'DOMINGO')).toMatchObject({
       laborable: 'false'
     });
+  });
+
+  it('permite a RRHH crear desde hoy y usa el alta normal', async () => {
+    const current = schedule(1, '2020-01-01');
+    const created = schedule(2, today());
+    const service = {
+      listarHistoricoHorarios: vi.fn(() => of({ content: [current] })),
+      registrarHorario: vi.fn(() => of(created)),
+      reemplazarHorario: vi.fn()
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        FormBuilder,
+        PersonalScheduleFacade,
+        { provide: AdminRrhhService, useValue: service },
+        { provide: OperationalGateService, useValue: { createGate: () => ({ canMutateOperationalData: () => true, blockedMessage: () => '' }) } },
+        { provide: SessionService, useValue: { hasRole: () => false } }
+      ]
+    });
+
+    const facade = TestBed.inject(PersonalScheduleFacade);
+    facade.initialize(10, contract, current);
+    facade.openFutureSchedule();
+    facade.form.controls.fechaInicio.setValue(today());
+
+    expect(await facade.save()).toBe(true);
+    expect(service.registrarHorario).toHaveBeenCalledWith(
+      expect.objectContaining({ idEmpleado: 10, idContrato: 20, fechaInicio: today() })
+    );
+    expect(service.reemplazarHorario).not.toHaveBeenCalled();
+  });
+
+  it('bloquea a RRHH si intenta crear un horario con fecha pasada', async () => {
+    const current = schedule(1, '2020-01-01');
+    const service = {
+      listarHistoricoHorarios: vi.fn(() => of({ content: [current] })),
+      registrarHorario: vi.fn(),
+      reemplazarHorario: vi.fn()
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        FormBuilder,
+        PersonalScheduleFacade,
+        { provide: AdminRrhhService, useValue: service },
+        { provide: OperationalGateService, useValue: { createGate: () => ({ canMutateOperationalData: () => true, blockedMessage: () => '' }) } },
+        { provide: SessionService, useValue: { hasRole: () => false } }
+      ]
+    });
+
+    const facade = TestBed.inject(PersonalScheduleFacade);
+    facade.initialize(10, contract, current);
+    facade.openFutureSchedule();
+    facade.form.controls.fechaInicio.setValue('2020-01-01');
+
+    expect(await facade.save()).toBe(false);
+    expect(facade.error()).toBe('RRHH solo puede crear un horario nuevo desde hoy o una fecha futura.');
+    expect(service.registrarHorario).not.toHaveBeenCalled();
+    expect(service.reemplazarHorario).not.toHaveBeenCalled();
   });
 
   it('bloquea el guardado cuando el gate operativo no permite modificar', async () => {

@@ -62,6 +62,7 @@ public class HorarioService implements IHorario {
     @Override
     @Transactional
     public HorarioResponse registrarHorario(RegistrarHorarioRequest request) {
+        validarFechaInicioParaRegistro(request);
         validarDiasDuplicados(request.getDetalles().stream().map(detalle -> detalle.getDia()).toList());
         normalizarAlmuerzoPorModalidad(request.getModalidad(), request.getDetalles());
         validarDescansoPrincipal(request.getDetalles());
@@ -167,13 +168,32 @@ public class HorarioService implements IHorario {
     }
 
     private void validarSinAsistenciaParaCorreccion(Long idEmpleado, LocalDate fecha) {
-        asistenciaRepository.findByIdEmpleadoAndFecha(idEmpleado, fecha)
-                .ifPresent(asistencia -> {
-                    throw new ConflictException(
-                            "No se puede corregir el horario base porque ya existe asistencia para esa fecha",
-                            fecha
-                    );
-                });
+        if (asistenciaRepository.existsByIdEmpleadoAndFechaAndFechaHoraIngresoIsNotNull(idEmpleado, fecha)) {
+            throw new ConflictException(
+                    "No se puede corregir el horario base porque ya existe una entrada registrada para esa fecha",
+                    fecha
+            );
+        }
+    }
+
+    private void validarFechaInicioParaRegistro(RegistrarHorarioRequest request) {
+        LocalDate hoy = OperationalDateTime.today();
+        LocalDate fechaInicio = request.getFechaInicio();
+
+        if (fechaInicio.isBefore(hoy) && currentUser.roles().contains("RRHH")) {
+            throw new ForbiddenException(
+                    "RRHH solo puede registrar un horario nuevo desde hoy o una fecha futura"
+            );
+        }
+
+        if (fechaInicio.isEqual(hoy)
+                && asistenciaRepository.existsByIdEmpleadoAndFechaAndFechaHoraIngresoIsNotNull(
+                request.getIdEmpleado(), fechaInicio)) {
+            throw new ConflictException(
+                    "No se puede registrar un horario desde hoy porque el empleado ya tiene una entrada registrada",
+                    fechaInicio
+            );
+        }
     }
 
     @Override

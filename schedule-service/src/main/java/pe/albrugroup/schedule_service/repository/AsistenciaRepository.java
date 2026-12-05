@@ -18,6 +18,9 @@ public interface AsistenciaRepository extends JpaRepository<Asistencia, Long> {
 
     boolean existsByIdHorario(Long idHorario);
 
+    /** ¿El empleado tiene una entrada real registrada en {@code fecha}? */
+    boolean existsByIdEmpleadoAndFechaAndFechaHoraIngresoIsNotNull(Long idEmpleado, LocalDate fecha);
+
     /** ¿El empleado tiene asistencia en {@code fecha} o posteriores? Guard de cambio de horario. */
     boolean existsByIdEmpleadoAndFechaGreaterThanEqual(Long idEmpleado, LocalDate fecha);
 }

@@ -320,8 +320,14 @@ export class PersonalScheduleFacade {
     const baseSchedule = this.schedule();
     const retroactiveSchedule = current ?? (this.isCreatingFutureSchedule() ? baseSchedule : null);
     const isRetroactiveCorrection = !!retroactiveSchedule && fechaInicio <= this.today();
-    if (isRetroactiveCorrection && !this.canApplyRetroactiveCorrection()) {
-      this.error.set('Solo ADMINISTRADOR puede aplicar correcciones retroactivas.');
+    const isRrhhSameDayFutureSchedule = this.isCreatingFutureSchedule()
+      && !!baseSchedule
+      && fechaInicio === this.today()
+      && !this.canApplyRetroactiveCorrection();
+    if (isRetroactiveCorrection && !isRrhhSameDayFutureSchedule && !this.canApplyRetroactiveCorrection()) {
+      this.error.set(this.isCreatingFutureSchedule()
+        ? 'RRHH solo puede crear un horario nuevo desde hoy o una fecha futura.'
+        : 'Solo ADMINISTRADOR puede aplicar correcciones retroactivas.');
       return false;
     }
 
@@ -331,7 +337,12 @@ export class PersonalScheduleFacade {
       const request = this.buildRequest(this.contract?.modalidad ?? current?.modalidad ?? 'FULL_TIME');
       if (!current) {
         if (!this.contract) return false;
-        if (this.isCreatingFutureSchedule() && baseSchedule && isRetroactiveCorrection) {
+        if (
+          this.isCreatingFutureSchedule()
+          && baseSchedule
+          && isRetroactiveCorrection
+          && !isRrhhSameDayFutureSchedule
+        ) {
           if (!fechaInicio || fechaInicio <= baseSchedule.fechaInicio) {
             this.error.set('La nueva vigencia debe empezar después del inicio del horario actual.');
             return false;
