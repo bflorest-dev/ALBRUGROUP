@@ -14,6 +14,7 @@ public interface ContratoMapper {
     ContratoResponse toResponse(Contrato entity);
 
     @Mapping(target = "puestoTrabajo", ignore = true)
+    @Mapping(target = "sueldoBase", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateContrato(ActualizarContratoVigenteRequest request, @MappingTarget Contrato entity);
 
 }

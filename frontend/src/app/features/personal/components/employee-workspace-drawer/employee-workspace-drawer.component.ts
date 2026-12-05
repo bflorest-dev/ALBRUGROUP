@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, HostListener, inject, input, output, signal, ViewChild } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ContratoResponse } from '../../../../shared/models/rrhh/contrato-response';
@@ -49,6 +49,7 @@ type DrawerSubview = 'none' | 'mostrar-datos' | 'editar-datos' | 'confirmar-baja
 type DayAdjustmentSubview = Exclude<DrawerSubview, 'none' | 'mostrar-datos' | 'editar-datos' | 'confirmar-baja' | 'contrato-form' | 'gestionar-equipo' | 'gestionar-proveedores' | 'gestionar-empresas' | 'historial-roles' | 'editar-horario' | 'seleccionar-dia' | 'editar-dia' | 'editar-dia-opciones'>;
 type EditDataSection = 'personal' | 'contacto-ubicacion' | 'corporativo' | 'financiero';
 type ContractHistoryStatus = 'idle' | 'loading' | 'ready' | 'error';
+type ContractSelectField = 'categoriaPersonal' | 'regimen' | 'modalidad' | 'seguroSalud' | 'sistemaPensiones';
 
 export type EmployeeContractAction = 'REGISTRAR_CONTRATO' | 'RECONTRATAR' | 'DAR_DE_BAJA';
 
@@ -121,11 +122,11 @@ export function scopeCapabilitiesForRoles(roles: string[]): DrawerScopeCapabilit
 }
 
 export function canEditVigenteContract(roles: string[], hasContract: boolean): boolean {
-  return hasContract && roles.includes('ADMINISTRADOR');
+  return hasContract && roles.some((role) => role === 'ADMINISTRADOR' || role === 'RRHH');
 }
 
 export function canViewContractSection(activeRole: string | null): boolean {
-  return activeRole === 'ADMINISTRADOR';
+  return activeRole === 'ADMINISTRADOR' || activeRole === 'RRHH';
 }
 
 export function canEditScheduleForEmployee(
@@ -564,8 +565,14 @@ export class EmployeeWorkspaceDrawerComponent {
     return values.map((value) => formatLabel(value)).join(', ');
   }
 
-  protected formatMoney(value: number): string {
-    return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(value);
+  protected formatMoney(value: number | null | undefined): string {
+    return value === null || value === undefined
+      ? 'No registrado'
+      : new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(value);
+  }
+
+  protected canViewContractSalary(): boolean {
+    return this.session.getActiveRole() === 'ADMINISTRADOR';
   }
 
   protected canEditEmployeeData(): boolean {
@@ -942,8 +949,81 @@ export class EmployeeWorkspaceDrawerComponent {
     }
   }
 
+  protected selectedContractorLabel(): string {
+    const selectedId = this.financialForm.controls.idEmpresaContratista.value;
+    if (!selectedId) return 'Sin empresa contratista';
+    return this.contractorOptions().find((company) => company.id === selectedId)?.nombre.toLocaleUpperCase('es-PE')
+      ?? 'Sin empresa contratista';
+  }
+
+  protected selectPersonalOption(
+    field: 'tipoDocumento' | 'nacionalidad' | 'estadoCivil',
+    value: string,
+    menu: HTMLDetailsElement
+  ): void {
+    if (this.isSavingPersonal()) return;
+    this.personalForm.controls[field].setValue(value);
+    this.personalForm.controls[field].markAsTouched();
+    menu.open = false;
+  }
+
+  protected selectPersonalBooleanOption(value: boolean, menu: HTMLDetailsElement): void {
+    if (this.isSavingPersonal()) return;
+    this.personalForm.controls.tieneHijos.setValue(value);
+    this.personalForm.controls.tieneHijos.markAsTouched();
+    menu.open = false;
+  }
+
+  protected selectContactLocationOption(value: string, menu: HTMLDetailsElement): void {
+    if (this.isSavingEmployeeData()) return;
+    this.contactLocationForm.controls.distrito.setValue(value);
+    this.contactLocationForm.controls.distrito.markAsTouched();
+    menu.open = false;
+  }
+
+  protected selectFinancialOption(field: 'banco' | 'parentesco', value: string, menu: HTMLDetailsElement): void {
+    if (this.isSavingEmployeeData()) return;
+    this.financialForm.controls[field].setValue(value);
+    this.financialForm.controls[field].markAsTouched();
+    menu.open = false;
+  }
+
+  protected selectFinancialBooleanOption(value: boolean, menu: HTMLDetailsElement): void {
+    if (this.isSavingEmployeeData()) return;
+    this.financialForm.controls.cuentaPropia.setValue(value);
+    this.financialForm.controls.cuentaPropia.markAsTouched();
+    menu.open = false;
+  }
+
+  protected selectContractorOption(value: number, menu: HTMLDetailsElement): void {
+    if (this.isSavingEmployeeData()) return;
+    this.financialForm.controls.idEmpresaContratista.setValue(value);
+    menu.open = false;
+  }
+
   protected isPlanilla(): boolean {
     return this.contractForm.controls.regimen.value === 'PLANILLA';
+  }
+
+  protected selectContractOption(field: ContractSelectField, value: string, menu: HTMLDetailsElement): void {
+    if (this.isSavingContract()) return;
+    this.contractForm.controls[field].setValue(value);
+    this.contractForm.controls[field].markAsTouched();
+    menu.open = false;
+  }
+
+  @HostListener('document:click', ['$event'])
+  protected closeContractSelectMenus(event: MouseEvent): void {
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    document.querySelectorAll<HTMLDetailsElement>('details.contract-select[open]').forEach((menu) => {
+      if (!menu.contains(target)) menu.open = false;
+    });
+  }
+
+  @HostListener('document:keydown.escape')
+  protected closeContractSelectMenusOnEscape(): void {
+    document.querySelectorAll<HTMLDetailsElement>('details.contract-select[open]').forEach((menu) => menu.open = false);
   }
 
   protected hasContractEndDate(): boolean {
@@ -976,7 +1056,7 @@ export class EmployeeWorkspaceDrawerComponent {
       modalidad: raw.modalidad,
       seguroSalud: raw.regimen === 'PLANILLA' ? raw.seguroSalud || null : null,
       sistemaPensiones: raw.regimen === 'PLANILLA' ? raw.sistemaPensiones || null : null,
-      sueldoBase: Number(raw.sueldoBase),
+      ...(this.canViewContractSalary() ? { sueldoBase: Number(raw.sueldoBase) } : {}),
       fechaInicio: raw.fechaInicio,
       fechaFin: raw.fechaFinHabilitada && raw.fechaFin ? raw.fechaFin : null
     };

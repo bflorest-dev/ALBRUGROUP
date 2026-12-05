@@ -7,7 +7,7 @@ export interface ContratoResponse {
   modalidad: string;
   seguroSalud?: string | null;
   sistemaPensiones?: string | null;
-  sueldoBase: number;
+  sueldoBase: number | null;
   fechaInicio: string;
   fechaFin?: string | null;
   createdAt: string;

@@ -2822,7 +2822,7 @@ export class AdminPersonalFacade implements OnDestroy {
       modalidad: contrato.modalidad,
       seguroSalud: contrato.seguroSalud ?? 'ESSALUD',
       sistemaPensiones: contrato.sistemaPensiones ?? 'ONP',
-      sueldoBase: contrato.sueldoBase,
+      sueldoBase: contrato.sueldoBase ?? 1130,
       fechaInicio: this.getToday(),
       fechaFin: '',
       fechaFinHabilitada: 'false'

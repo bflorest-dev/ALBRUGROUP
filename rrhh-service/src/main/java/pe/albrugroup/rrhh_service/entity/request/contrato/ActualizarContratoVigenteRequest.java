@@ -42,7 +42,6 @@ public class ActualizarContratoVigenteRequest {
     private SeguroSalud seguroSalud;
     private SistemaPensiones sistemaPensiones;
 
-    @NotNull
     @DecimalMin(value = "0.00", inclusive = false)
     @Digits(integer = 10, fraction = 2)
     private BigDecimal sueldoBase;

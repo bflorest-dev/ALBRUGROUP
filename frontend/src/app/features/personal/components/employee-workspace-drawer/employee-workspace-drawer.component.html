@@ -148,18 +148,67 @@
             <form class="form-grid" [formGroup]="personalForm">
               <label class="form-field"><span>Nombres</span><input type="text" formControlName="nombres" autocomplete="off" /></label>
               <label class="form-field"><span>Apellidos</span><input type="text" formControlName="apellidos" autocomplete="off" /></label>
-              <label class="form-field"><span>Tipo de documento</span><select formControlName="tipoDocumento">@for (option of documentoOptions; track option) { <option [value]="option">{{ documentTypeLabel(option) }}</option> }</select></label>
+            <div class="form-field contract-select-field">
+              <span>Tipo de documento</span>
+              <details #personalDocumentMenu class="contract-select" aria-required="true" [attr.aria-invalid]="personalForm.controls.tipoDocumento.invalid && personalForm.controls.tipoDocumento.touched">
+                <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ documentTypeLabel(personalForm.controls.tipoDocumento.value) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                <div class="contract-select__menu" role="listbox" aria-label="Tipo de documento">
+                  @for (option of documentoOptions; track option) {
+                    <button type="button" role="option" class="contract-select__option" [class.active]="personalForm.controls.tipoDocumento.value === option" [attr.aria-selected]="personalForm.controls.tipoDocumento.value === option" (click)="selectPersonalOption('tipoDocumento', option, personalDocumentMenu)"><span>{{ documentTypeLabel(option) }}</span>@if (personalForm.controls.tipoDocumento.value === option) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  }
+                </div>
+              </details>
+            </div>
               <label class="form-field"><span>Número de documento</span><input type="text" inputmode="numeric" maxlength="15" formControlName="numeroDocumento" (input)="normalizeDocument($any($event.target).value)" /></label>
               <label class="form-field"><span>Fecha de nacimiento</span><input type="date" formControlName="fechaNacimiento" /></label>
-              <label class="form-field"><span>Nacionalidad</span><select formControlName="nacionalidad">@for (option of nacionalidadOptions; track option) { <option [value]="option">{{ label(option) }}</option> }</select></label>
-              <label class="form-field"><span>Estado civil</span><select formControlName="estadoCivil">@for (option of estadoCivilOptions; track option) { <option [value]="option">{{ label(option) }}</option> }</select></label>
-              <label class="form-field"><span>¿Tiene hijos?</span><select formControlName="tieneHijos"><option [ngValue]="false">NO</option><option [ngValue]="true">SI</option></select></label>
+            <div class="form-field contract-select-field">
+              <span>Nacionalidad</span>
+              <details #personalNationalityMenu class="contract-select" aria-required="true" [attr.aria-invalid]="personalForm.controls.nacionalidad.invalid && personalForm.controls.nacionalidad.touched">
+                <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ label(personalForm.controls.nacionalidad.value) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                <div class="contract-select__menu" role="listbox" aria-label="Nacionalidad">
+                  @for (option of nacionalidadOptions; track option) {
+                    <button type="button" role="option" class="contract-select__option" [class.active]="personalForm.controls.nacionalidad.value === option" [attr.aria-selected]="personalForm.controls.nacionalidad.value === option" (click)="selectPersonalOption('nacionalidad', option, personalNationalityMenu)"><span>{{ label(option) }}</span>@if (personalForm.controls.nacionalidad.value === option) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  }
+                </div>
+              </details>
+            </div>
+            <div class="form-field contract-select-field">
+              <span>Estado civil</span>
+              <details #personalCivilStatusMenu class="contract-select" aria-required="true" [attr.aria-invalid]="personalForm.controls.estadoCivil.invalid && personalForm.controls.estadoCivil.touched">
+                <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ label(personalForm.controls.estadoCivil.value) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                <div class="contract-select__menu" role="listbox" aria-label="Estado civil">
+                  @for (option of estadoCivilOptions; track option) {
+                    <button type="button" role="option" class="contract-select__option" [class.active]="personalForm.controls.estadoCivil.value === option" [attr.aria-selected]="personalForm.controls.estadoCivil.value === option" (click)="selectPersonalOption('estadoCivil', option, personalCivilStatusMenu)"><span>{{ label(option) }}</span>@if (personalForm.controls.estadoCivil.value === option) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  }
+                </div>
+              </details>
+            </div>
+            <div class="form-field contract-select-field">
+              <span>¿Tiene hijos?</span>
+              <details #personalChildrenMenu class="contract-select" aria-required="true" [attr.aria-invalid]="personalForm.controls.tieneHijos.invalid && personalForm.controls.tieneHijos.touched">
+                <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ personalForm.controls.tieneHijos.value ? 'SI' : 'NO' }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                <div class="contract-select__menu" role="listbox" aria-label="Tiene hijos">
+                  <button type="button" role="option" class="contract-select__option" [class.active]="!personalForm.controls.tieneHijos.value" [attr.aria-selected]="!personalForm.controls.tieneHijos.value" (click)="selectPersonalBooleanOption(false, personalChildrenMenu)"><span>NO</span>@if (!personalForm.controls.tieneHijos.value) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  <button type="button" role="option" class="contract-select__option" [class.active]="personalForm.controls.tieneHijos.value" [attr.aria-selected]="personalForm.controls.tieneHijos.value" (click)="selectPersonalBooleanOption(true, personalChildrenMenu)"><span>SI</span>@if (personalForm.controls.tieneHijos.value) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                </div>
+              </details>
+            </div>
             </form>
           } @else if (editDataSection() === 'contacto-ubicacion') {
             <form class="form-grid" [formGroup]="contactLocationForm">
               <label class="form-field"><span>Celular personal</span><input type="tel" formControlName="celularPersonal" autocomplete="tel" /></label>
               <label class="form-field"><span>Correo personal</span><input type="email" formControlName="correoPersonal" autocomplete="email" /></label>
-              <label class="form-field"><span>Distrito</span><select formControlName="distrito">@for (option of distritoOptions; track option) { <option [value]="option">{{ label(option) }}</option> }</select></label>
+            <div class="form-field contract-select-field">
+              <span>Distrito</span>
+              <details #districtMenu class="contract-select" aria-required="true" [attr.aria-invalid]="contactLocationForm.controls.distrito.invalid && contactLocationForm.controls.distrito.touched">
+                <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ label(contactLocationForm.controls.distrito.value) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                <div class="contract-select__menu" role="listbox" aria-label="Distrito">
+                  @for (option of distritoOptions; track option) {
+                    <button type="button" role="option" class="contract-select__option" [class.active]="contactLocationForm.controls.distrito.value === option" [attr.aria-selected]="contactLocationForm.controls.distrito.value === option" (click)="selectContactLocationOption(option, districtMenu)"><span>{{ label(option) }}</span>@if (contactLocationForm.controls.distrito.value === option) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  }
+                </div>
+              </details>
+            </div>
               <label class="form-field form-field--wide"><span>Dirección</span><input type="text" formControlName="direccion" autocomplete="street-address" /></label>
             </form>
           } @else if (editDataSection() === 'corporativo') {
@@ -169,13 +218,54 @@
             </form>
           } @else {
             <form class="form-grid" [formGroup]="financialForm">
-              <label class="form-field"><span>Banco</span><select formControlName="banco">@for (option of bancoOptions; track option) { <option [value]="option">{{ label(option) }}</option> }</select></label>
+            <div class="form-field contract-select-field">
+              <span>Banco</span>
+              <details #bankMenu class="contract-select" aria-required="true" [attr.aria-invalid]="financialForm.controls.banco.invalid && financialForm.controls.banco.touched">
+                <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ label(financialForm.controls.banco.value) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                <div class="contract-select__menu" role="listbox" aria-label="Banco">
+                  @for (option of bancoOptions; track option) {
+                    <button type="button" role="option" class="contract-select__option" [class.active]="financialForm.controls.banco.value === option" [attr.aria-selected]="financialForm.controls.banco.value === option" (click)="selectFinancialOption('banco', option, bankMenu)"><span>{{ label(option) }}</span>@if (financialForm.controls.banco.value === option) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  }
+                </div>
+              </details>
+            </div>
               <label class="form-field"><span>Cuenta bancaria</span><input type="text" inputmode="numeric" formControlName="cuentaBancaria" autocomplete="off" /></label>
               <label class="form-field"><span>Cuenta interbancaria</span><input type="text" inputmode="numeric" formControlName="cuentaInterbancaria" autocomplete="off" /></label>
-              <label class="form-field"><span>Cuenta propia</span><select formControlName="cuentaPropia"><option [ngValue]="true">SI</option><option [ngValue]="false">NO</option></select></label>
-              <label class="form-field"><span>Parentesco</span><select formControlName="parentesco"><option value="">No aplica</option>@for (option of parentescoOptions; track option) { <option [value]="option">{{ label(option) }}</option> }</select></label>
+            <div class="form-field contract-select-field">
+              <span>Cuenta propia</span>
+              <details #ownAccountMenu class="contract-select" aria-required="true" [attr.aria-invalid]="financialForm.controls.cuentaPropia.invalid && financialForm.controls.cuentaPropia.touched">
+                <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ financialForm.controls.cuentaPropia.value ? 'SI' : 'NO' }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                <div class="contract-select__menu" role="listbox" aria-label="Cuenta propia">
+                  <button type="button" role="option" class="contract-select__option" [class.active]="financialForm.controls.cuentaPropia.value" [attr.aria-selected]="financialForm.controls.cuentaPropia.value" (click)="selectFinancialBooleanOption(true, ownAccountMenu)"><span>SI</span>@if (financialForm.controls.cuentaPropia.value) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  <button type="button" role="option" class="contract-select__option" [class.active]="!financialForm.controls.cuentaPropia.value" [attr.aria-selected]="!financialForm.controls.cuentaPropia.value" (click)="selectFinancialBooleanOption(false, ownAccountMenu)"><span>NO</span>@if (!financialForm.controls.cuentaPropia.value) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                </div>
+              </details>
+            </div>
+            <div class="form-field contract-select-field">
+              <span>Parentesco</span>
+              <details #financialRelationshipMenu class="contract-select">
+                <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ financialForm.controls.parentesco.value ? label(financialForm.controls.parentesco.value) : 'No aplica' }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                <div class="contract-select__menu" role="listbox" aria-label="Parentesco">
+                  <button type="button" role="option" class="contract-select__option" [class.active]="!financialForm.controls.parentesco.value" [attr.aria-selected]="!financialForm.controls.parentesco.value" (click)="selectFinancialOption('parentesco', '', financialRelationshipMenu)"><span>No aplica</span>@if (!financialForm.controls.parentesco.value) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  @for (option of parentescoOptions; track option) {
+                    <button type="button" role="option" class="contract-select__option" [class.active]="financialForm.controls.parentesco.value === option" [attr.aria-selected]="financialForm.controls.parentesco.value === option" (click)="selectFinancialOption('parentesco', option, financialRelationshipMenu)"><span>{{ label(option) }}</span>@if (financialForm.controls.parentesco.value === option) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  }
+                </div>
+              </details>
+            </div>
               <label class="form-field"><span>Celular de transferencia</span><input type="tel" formControlName="celularTransferencia" autocomplete="tel" /></label>
-              <label class="form-field form-field--wide"><span>Empresa contratista</span><select formControlName="idEmpresaContratista"><option [ngValue]="0">Sin empresa contratista</option>@for (company of contractorOptions(); track company.id) { <option [ngValue]="company.id">{{ company.nombre.toLocaleUpperCase('es-PE') }}</option> }</select></label>
+            <div class="form-field form-field--wide contract-select-field">
+              <span>Empresa contratista</span>
+              <details #contractorMenu class="contract-select">
+                <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ selectedContractorLabel() }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                <div class="contract-select__menu" role="listbox" aria-label="Empresa contratista">
+                  <button type="button" role="option" class="contract-select__option" [class.active]="financialForm.controls.idEmpresaContratista.value === 0" [attr.aria-selected]="financialForm.controls.idEmpresaContratista.value === 0" (click)="selectContractorOption(0, contractorMenu)"><span>Sin empresa contratista</span>@if (financialForm.controls.idEmpresaContratista.value === 0) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  @for (company of contractorOptions(); track company.id) {
+                    <button type="button" role="option" class="contract-select__option" [class.active]="financialForm.controls.idEmpresaContratista.value === company.id" [attr.aria-selected]="financialForm.controls.idEmpresaContratista.value === company.id" (click)="selectContractorOption(company.id, contractorMenu)"><span>{{ company.nombre.toLocaleUpperCase('es-PE') }}</span>@if (financialForm.controls.idEmpresaContratista.value === company.id) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  }
+                </div>
+              </details>
+            </div>
             </form>
           }
         </section>
@@ -213,13 +303,65 @@
             <div><h3>{{ isEditingContract() ? (isEditingHistoricalContract() ? 'Editar contrato histórico' : 'Editar contrato vigente') : isInactiveEmployee() ? 'Recontratar empleado' : contract() ? 'Registrar nuevo contrato' : 'Registrar contrato' }}</h3><p>{{ isEditingContract() ? (isEditingHistoricalContract() ? 'Actualiza este contrato sin crear una nueva versión ni modificar el estado del empleado.' : 'Actualiza las condiciones del contrato vigente sin crear una nueva versión histórica.') : isInactiveEmployee() ? 'El nuevo contrato activará al empleado y su acceso. El horario se asigna después desde su propia sección.' : 'El contrato se guarda de forma independiente. El horario se asigna después desde su propia sección.' }}</p></div>
           </div>
           <form class="form-grid" [formGroup]="contractForm">
-            <label class="form-field"><span>Categoría de personal</span><select formControlName="categoriaPersonal">@for (option of categoriaPersonalOptions; track option) { <option [value]="option">{{ label(option) }}</option> }</select></label>
-            <label class="form-field"><span>Régimen</span><select formControlName="regimen">@for (option of regimenOptions; track option) { <option [value]="option">{{ label(option) }}</option> }</select></label>
-            <label class="form-field"><span>Modalidad</span><select formControlName="modalidad">@for (option of modalidadOptions; track option) { <option [value]="option">{{ label(option) }}</option> }</select></label>
-            <label class="form-field"><span>Sueldo base</span><input type="number" min="0.01" step="0.01" formControlName="sueldoBase" /></label>
+            <div class="form-field contract-select-field">
+              <span>Categoría de personal</span>
+              <details #contractCategoryMenu class="contract-select" aria-required="true" [attr.aria-invalid]="contractForm.controls.categoriaPersonal.invalid && contractForm.controls.categoriaPersonal.touched">
+                <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ label(contractForm.controls.categoriaPersonal.value) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                <div class="contract-select__menu" role="listbox" aria-label="Categoría de personal">
+                  @for (option of categoriaPersonalOptions; track option) {
+                    <button type="button" role="option" class="contract-select__option" [class.active]="contractForm.controls.categoriaPersonal.value === option" [attr.aria-selected]="contractForm.controls.categoriaPersonal.value === option" (click)="selectContractOption('categoriaPersonal', option, contractCategoryMenu)"><span>{{ label(option) }}</span>@if (contractForm.controls.categoriaPersonal.value === option) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  }
+                </div>
+              </details>
+            </div>
+            <div class="form-field contract-select-field">
+              <span>Régimen</span>
+              <details #contractRegimenMenu class="contract-select" aria-required="true" [attr.aria-invalid]="contractForm.controls.regimen.invalid && contractForm.controls.regimen.touched">
+                <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ label(contractForm.controls.regimen.value) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                <div class="contract-select__menu" role="listbox" aria-label="Régimen">
+                  @for (option of regimenOptions; track option) {
+                    <button type="button" role="option" class="contract-select__option" [class.active]="contractForm.controls.regimen.value === option" [attr.aria-selected]="contractForm.controls.regimen.value === option" (click)="selectContractOption('regimen', option, contractRegimenMenu)"><span>{{ label(option) }}</span>@if (contractForm.controls.regimen.value === option) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  }
+                </div>
+              </details>
+            </div>
+            <div class="form-field contract-select-field">
+              <span>Modalidad</span>
+              <details #contractModalityMenu class="contract-select" aria-required="true" [attr.aria-invalid]="contractForm.controls.modalidad.invalid && contractForm.controls.modalidad.touched">
+                <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ label(contractForm.controls.modalidad.value) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                <div class="contract-select__menu" role="listbox" aria-label="Modalidad">
+                  @for (option of modalidadOptions; track option) {
+                    <button type="button" role="option" class="contract-select__option" [class.active]="contractForm.controls.modalidad.value === option" [attr.aria-selected]="contractForm.controls.modalidad.value === option" (click)="selectContractOption('modalidad', option, contractModalityMenu)"><span>{{ label(option) }}</span>@if (contractForm.controls.modalidad.value === option) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                  }
+                </div>
+              </details>
+            </div>
+            @if (canViewContractSalary()) {
+              <label class="form-field"><span>Sueldo base</span><input type="number" min="0.01" step="0.01" formControlName="sueldoBase" /></label>
+            }
             @if (isPlanilla()) {
-              <label class="form-field"><span>Seguro de salud</span><select formControlName="seguroSalud">@for (option of seguroSaludOptions; track option) { <option [value]="option">{{ label(option) }}</option> }</select></label>
-              <label class="form-field"><span>Sistema de pensiones</span><select formControlName="sistemaPensiones">@for (option of sistemaPensionesOptions; track option) { <option [value]="option">{{ label(option) }}</option> }</select></label>
+              <div class="form-field contract-select-field">
+                <span>Seguro de salud</span>
+                <details #contractHealthMenu class="contract-select">
+                  <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ label(contractForm.controls.seguroSalud.value) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                  <div class="contract-select__menu" role="listbox" aria-label="Seguro de salud">
+                    @for (option of seguroSaludOptions; track option) {
+                      <button type="button" role="option" class="contract-select__option" [class.active]="contractForm.controls.seguroSalud.value === option" [attr.aria-selected]="contractForm.controls.seguroSalud.value === option" (click)="selectContractOption('seguroSalud', option, contractHealthMenu)"><span>{{ label(option) }}</span>@if (contractForm.controls.seguroSalud.value === option) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                    }
+                  </div>
+                </details>
+              </div>
+              <div class="form-field contract-select-field">
+                <span>Sistema de pensiones</span>
+                <details #contractPensionMenu class="contract-select">
+                  <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ label(contractForm.controls.sistemaPensiones.value) }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
+                  <div class="contract-select__menu" role="listbox" aria-label="Sistema de pensiones">
+                    @for (option of sistemaPensionesOptions; track option) {
+                      <button type="button" role="option" class="contract-select__option" [class.active]="contractForm.controls.sistemaPensiones.value === option" [attr.aria-selected]="contractForm.controls.sistemaPensiones.value === option" (click)="selectContractOption('sistemaPensiones', option, contractPensionMenu)"><span>{{ label(option) }}</span>@if (contractForm.controls.sistemaPensiones.value === option) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
+                    }
+                  </div>
+                </details>
+              </div>
             }
             @if (isEditingHistoricalContract()) {
               <label class="check-field form-field--wide"><input type="checkbox" checked disabled /><span>Contrato histórico con fecha de finalización</span></label>
@@ -694,7 +836,9 @@
               <div><dt>Categoría</dt><dd>{{ label(activeContract.categoriaPersonal) }}</dd></div>
               <div><dt>Modalidad</dt><dd>{{ label(activeContract.modalidad) }}</dd></div>
               <div><dt>Régimen</dt><dd>{{ label(activeContract.regimen) }}</dd></div>
-              <div><dt>Sueldo base</dt><dd class="mono">{{ formatMoney(activeContract.sueldoBase) }}</dd></div>
+              @if (canViewContractSalary()) {
+                <div><dt>Sueldo base</dt><dd class="mono">{{ formatMoney(activeContract.sueldoBase) }}</dd></div>
+              }
               <div><dt>Inicio</dt><dd class="mono">{{ activeContract.fechaInicio }}</dd></div>
               <div><dt>Finalización</dt><dd class="mono">{{ activeContract.fechaFin || 'Indefinido' }}</dd></div>
             </dl>
@@ -705,7 +849,17 @@
           @if (historicalContracts().length) {
             <div class="contract-history">
               @for (item of historicalContracts(); track item.id) {
-                <article><div><strong>{{ label(item.categoriaPersonal) }} · {{ label(item.modalidad) }}</strong><span>{{ label(item.regimen) }} · {{ formatMoney(item.sueldoBase) }}</span></div><time class="mono">{{ item.fechaInicio }} — {{ item.fechaFin || 'vigente' }}</time><button type="button" class="contract-edit-button" [attr.aria-label]="'Editar contrato iniciado el ' + item.fechaInicio" title="Editar contrato" (click)="openEditContract(item)"><i class="ti ti-pencil" aria-hidden="true"></i></button></article>
+                <article>
+                  <div>
+                    <strong>{{ label(item.categoriaPersonal) }} · {{ label(item.modalidad) }}</strong>
+                    <span>
+                      {{ label(item.regimen) }}
+                      @if (canViewContractSalary()) { · {{ formatMoney(item.sueldoBase) }} }
+                    </span>
+                  </div>
+                  <time class="mono">{{ item.fechaInicio }} — {{ item.fechaFin || 'vigente' }}</time>
+                  <button type="button" class="contract-edit-button" [attr.aria-label]="'Editar contrato iniciado el ' + item.fechaInicio" title="Editar contrato" (click)="openEditContract(item)"><i class="ti ti-pencil" aria-hidden="true"></i></button>
+                </article>
               }
             </div>
           } @else { <p class="empty-copy">Sin contratos anteriores registrados.</p> }

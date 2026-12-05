@@ -25,15 +25,15 @@ describe('capacidades de ámbito del drawer de PERSONAL', () => {
       .toEqual({ team: true, provider: true });
   });
 
-  it('permite editar el contrato vigente únicamente al administrador', () => {
+  it('permite editar el contrato vigente a administrador y RRHH', () => {
     expect(canEditVigenteContract(['ADMINISTRADOR'], true)).toBe(true);
-    expect(canEditVigenteContract(['RRHH'], true)).toBe(false);
+    expect(canEditVigenteContract(['RRHH'], true)).toBe(true);
     expect(canEditVigenteContract(['ADMINISTRADOR'], false)).toBe(false);
   });
 
-  it('muestra la sección Contrato únicamente con el rol activo de administrador', () => {
+  it('muestra la sección Contrato para administrador y RRHH', () => {
     expect(canViewContractSection('ADMINISTRADOR')).toBe(true);
-    expect(canViewContractSection('RRHH')).toBe(false);
+    expect(canViewContractSection('RRHH')).toBe(true);
     expect(canViewContractSection(null)).toBe(false);
   });
 
