@@ -47,6 +47,8 @@ export class FinanceWorkspaceFacade {
   readonly until = signal<string | null>(null);
   readonly periodSummary = signal<CampanaGastoResumenPeriodoResponse | null>(null);
   readonly monthlySummary = signal<CampanaGastoResumenMensualResponse | null>(null);
+  readonly periodRechargeTotal = signal<number | null>(null);
+  readonly monthlyRechargeTotal = signal<number | null>(null);
   readonly snapshots = signal<CampanaGastoResponse[]>([]);
   readonly selectedCampaign = signal<FinanceRow | null>(null);
   readonly snapshotsVisible = signal(false);
@@ -211,23 +213,31 @@ export class FinanceWorkspaceFacade {
     this.errorMessage.set(null);
     const range = this.periodRange();
     const providerId = this.selectedProviderId();
+    const currentMonth = financeCurrentMonthValue();
+    const currentMonthRange = this.currentMonthRange(currentMonth);
     try {
-      const [period, monthly] = await Promise.all([
+      const [period, monthly, periodRecharges, monthlyRecharges] = await Promise.all([
         firstValueFrom(this.leadService.obtenerResumenGastosPeriodo(range.desde, range.hasta, providerId)),
         firstValueFrom(
           this.leadService.obtenerResumenGastosMensual(
-            financeMonthYear(financeCurrentMonthValue()),
-            financeMonthMonth(financeCurrentMonthValue()),
+            financeMonthYear(currentMonth),
+            financeMonthMonth(currentMonth),
             providerId
           )
-        )
+        ),
+        firstValueFrom(this.leadService.listarRecargas(range.desde, range.hasta, providerId)),
+        firstValueFrom(this.leadService.listarRecargas(currentMonthRange.desde, currentMonthRange.hasta, providerId))
       ]);
       this.periodSummary.set(period);
       this.monthlySummary.set(monthly);
+      this.periodRechargeTotal.set(this.sumRechargeAmounts(periodRecharges));
+      this.monthlyRechargeTotal.set(this.sumRechargeAmounts(monthlyRecharges));
     } catch (error) {
       this.errorMessage.set(this.getErrorMessage(error, 'No se pudieron cargar las métricas financieras.'));
       this.periodSummary.set(null);
       this.monthlySummary.set(null);
+      this.periodRechargeTotal.set(null);
+      this.monthlyRechargeTotal.set(null);
     } finally {
       this.isLoading.set(false);
     }
@@ -431,7 +441,7 @@ export class FinanceWorkspaceFacade {
         this.successMessage.set('Recarga registrada.');
       }
       this.closeRechargeDialog();
-      await this.loadRecharges();
+      await Promise.all([this.loadRecharges(), this.loadDashboard()]);
     } catch (error) {
       this.errorMessage.set(this.getErrorMessage(error, 'No se pudo guardar la recarga.'));
     } finally {
@@ -514,6 +524,21 @@ export class FinanceWorkspaceFacade {
       ? cleaned
       : `${cleaned.slice(0, separator).replace(/[,.]/g, '') || '0'}${cleaned[separator]}${cleaned.slice(separator + 1).replace(/[,.]/g, '')}`;
     if (next !== control.value) control.setValue(next);
+  }
+
+  private currentMonthRange(monthValue: string): { desde: string; hasta: string } {
+    const year = financeMonthYear(monthValue);
+    const month = financeMonthMonth(monthValue);
+    const monthText = String(month).padStart(2, '0');
+    const lastDay = new Date(year, month, 0).getDate();
+    return {
+      desde: `${year}-${monthText}-01`,
+      hasta: `${year}-${monthText}-${String(lastDay).padStart(2, '0')}`
+    };
+  }
+
+  private sumRechargeAmounts(recharges: RecargaCuentaPublicitariaResponse[]): number {
+    return recharges.reduce((total, recharge) => total + (recharge.monto ?? 0), 0);
   }
 
   private parseInteger(value: string): number | null {

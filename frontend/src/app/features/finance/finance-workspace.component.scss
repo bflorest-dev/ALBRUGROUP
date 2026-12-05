@@ -229,8 +229,7 @@
 }
 
 .finance-ledger-label span,
-.finance-metric span,
-.finance-metric small {
+.finance-metric > span {
   color: var(--finance-muted);
   font-size: 0.68rem;
   line-height: 1.25;
@@ -264,8 +263,24 @@
   overflow-wrap: anywhere;
 }
 
-.finance-metric small {
-  font-family: 'Spline Sans Mono', ui-monospace, monospace;
+.finance-metric-detail {
+  align-items: start;
+  color: var(--finance-muted);
+  display: grid;
+  font: 400 0.68rem/1.25 Archivo, 'Segoe UI', sans-serif;
+  gap: 0.12rem;
+  justify-items: start;
+}
+
+.finance-metric-detail > span {
+  color: var(--finance-muted);
+  font: inherit;
+}
+
+.finance-metric-detail > b {
+  color: var(--finance-ink);
+  font: 700 0.76rem/1.15 'Spline Sans Mono', ui-monospace, monospace;
+  overflow-wrap: anywhere;
 }
 
 .finance-metric--reported strong {
@@ -276,8 +291,34 @@
   color: var(--finance-real);
 }
 
-.finance-metric--conversion strong {
-  font-size: 0.76rem;
+.finance-conversion-breakdown {
+  display: grid;
+  gap: 0.38rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+}
+
+.finance-conversion-pair {
+  display: grid;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.finance-conversion-pair + .finance-conversion-pair {
+  border-inline-start: 1px solid var(--finance-line);
+  padding-inline-start: 0.38rem;
+}
+
+.finance-conversion-pair b {
+  color: var(--finance-ink);
+  font: 700 0.76rem/1.15 'Spline Sans Mono', ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
+.finance-conversion-pair small {
+  color: var(--finance-muted);
+  font: 400 0.62rem/1.2 Archivo, 'Segoe UI', sans-serif;
+  white-space: nowrap;
 }
 
 .finance-metric--last strong {

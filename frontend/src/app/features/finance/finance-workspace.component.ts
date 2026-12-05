@@ -57,7 +57,16 @@ export class FinanceWorkspaceComponent implements OnInit {
   protected readonly display = formatFinanceDisplay;
 
   protected periodTitle(summary: CampanaGastoResumenPeriodoResponse | null): string {
-    return summary ? `Periodo · ${this.facade.rangeLabel()}` : 'Periodo seleccionado';
+    if (!summary) return 'Periodo seleccionado';
+    const range = this.facade.periodRange();
+    const formatShort = (value: string): string => {
+      const [, month, day] = value.split('-');
+      return `${day}/${month}`;
+    };
+    const label = range.desde === range.hasta
+      ? formatShort(range.desde)
+      : `${formatShort(range.desde)} – ${formatShort(range.hasta)}`;
+    return `Periodo · ${label}`;
   }
 
   protected monthlyTitle(summary: CampanaGastoResumenMensualResponse | null): string {
