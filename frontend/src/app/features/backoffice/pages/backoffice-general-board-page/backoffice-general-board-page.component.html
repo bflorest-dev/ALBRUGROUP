@@ -448,6 +448,28 @@
             </div>
           </td>
         </tr>
+        @if (isShortcutRow(row)) {
+          <tr class="shortcut-divider-row">
+            <td [attr.colspan]="tableColumnCount()">
+              <div class="shortcut-divider" aria-label="Separación entre acceso directo y resultados actuales">
+                <span class="shortcut-divider__branch shortcut-divider__branch--left" aria-hidden="true"></span>
+                <span class="shortcut-divider__label">Resultados actuales</span>
+                <span class="shortcut-divider__branch shortcut-divider__branch--right" aria-hidden="true"></span>
+              </div>
+            </td>
+          </tr>
+          @if (showShortcutEmptyState()) {
+            <tr class="shortcut-empty-row">
+              <td [attr.colspan]="tableColumnCount()">
+                <div class="state state--shortcut-empty" role="status">
+                  <i class="pi pi-filter-slash" aria-hidden="true"></i>
+                  <strong>No hay leads para la selección actual.</strong>
+                  <span>El acceso directo de arriba se conserva para que no pierdas tu último lead gestionado.</span>
+                </div>
+              </td>
+            </tr>
+          }
+        }
       </ng-template>
 
       <ng-template #emptymessage>
@@ -467,8 +489,6 @@
       [rows]="pageSize"
       [totalRecords]="total()"
       [first]="page() * pageSize"
-      [showCurrentPageReport]="true"
-      currentPageReportTemplate="{first} - {last} de {totalRecords}"
       (onPageChange)="onPage($event)"
     />
   </div>

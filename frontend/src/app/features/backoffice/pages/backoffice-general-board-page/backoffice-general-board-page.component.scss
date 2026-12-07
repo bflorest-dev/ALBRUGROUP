@@ -491,6 +491,16 @@
   justify-items: start;
   min-width: 0;
   text-align: left;
+  width: 100%;
+}
+
+.plan-cell__text > strong,
+.plan-cell__text > span {
+  display: block;
+  justify-self: stretch;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
 }
 
 .date-cell strong,
@@ -662,6 +672,92 @@ app-tipification-stack {
   outline-offset: -2px;
 }
 
+.shortcut-divider-row > td,
+.shortcut-empty-row > td {
+  background: var(--board-panel);
+  border-bottom: 0;
+  border-top: 0;
+}
+
+.shortcut-divider-row > td {
+  padding: 0.55rem 1rem 0.35rem;
+}
+
+.shortcut-divider {
+  align-items: center;
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: minmax(2.5rem, 1fr) auto minmax(2.5rem, 1fr);
+  min-height: 1.75rem;
+  width: 100%;
+}
+
+.shortcut-divider__branch {
+  height: 0.9rem;
+  min-width: 0;
+  position: relative;
+}
+
+.shortcut-divider__branch::before {
+  border-top: 1px solid color-mix(in srgb, var(--board-signal) 28%, var(--board-line) 72%);
+  content: "";
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 50%;
+}
+
+.shortcut-divider__label {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--board-signal);
+  font-size: 0.64rem;
+  font-weight: 900;
+  letter-spacing: 0.045em;
+  line-height: 1.2;
+  padding: 0.12rem 0.35rem 0.28rem;
+  text-align: center;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--board-signal) 62%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.shortcut-empty-row > td {
+  padding: 0.15rem 1rem 1.75rem;
+}
+
+.state--shortcut-empty {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 7.5rem;
+  padding: 1.2rem 1rem 1.4rem;
+}
+
+.state--shortcut-empty > i {
+  font-size: 1.1rem;
+}
+
+.state--shortcut-empty strong {
+  color: var(--board-ink);
+  font-size: 0.84rem;
+  font-weight: 900;
+}
+
+.state--shortcut-empty span {
+  color: var(--board-muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  max-width: 42rem;
+  text-align: center;
+  white-space: normal;
+}
+
 .consulta-chip {
   background: #f1f5f9;
   border: 1px solid #dbe3ed;
@@ -810,7 +906,7 @@ app-tipification-stack {
     background: color-mix(in srgb, var(--board-signal) 5%, #ffffff 95%);
   }
 
-  .general-table .p-tag {
+  .general-table .p-tag.etapa-tag {
     background: #eef2f7;
     border: 0;
     color: #25364c;

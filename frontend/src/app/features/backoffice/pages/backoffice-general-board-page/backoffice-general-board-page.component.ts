@@ -142,6 +142,9 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
     displayed.push(...currentRows.map((row) => this.asBoardTableRow(row, `normal:${row.idLead}`)));
     return displayed;
   });
+  protected readonly showShortcutEmptyState = computed(() =>
+    this.rows().length === 0 && this.displayRows().some((row) => row.shortcutKind !== undefined)
+  );
   protected readonly total = signal(0);
   protected readonly page = signal(0);
   protected readonly loading = signal(false);
