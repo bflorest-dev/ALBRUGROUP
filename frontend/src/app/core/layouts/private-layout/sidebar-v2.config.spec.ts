@@ -37,4 +37,14 @@ describe('sidebar V2 role configuration', () => {
       expect.objectContaining({ id: 'insights', label: 'Métricas' })
     ]);
   });
+
+  it('define un dominio propio para que ADMINISTRADOR navegue el flujo de reclutamiento', () => {
+    expect(sidebarDomainsForRole('ADMINISTRADOR')).toEqual([
+      expect.objectContaining({ id: 'overview' }),
+      expect.objectContaining({ id: 'operation' }),
+      expect.objectContaining({ id: 'people' }),
+      expect.objectContaining({ id: 'recruitment', label: 'Reclutamiento' }),
+      expect.objectContaining({ id: 'system' })
+    ]);
+  });
 });

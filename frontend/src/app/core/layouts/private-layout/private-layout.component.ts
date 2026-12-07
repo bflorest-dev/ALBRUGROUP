@@ -136,6 +136,47 @@ export function buildAdminPlatformsNavigation(teams: readonly SidebarTeamOption[
   ];
 }
 
+export function buildAdminRecruitmentNavigation(): SidebarItem[] {
+  return [
+    {
+      domainId: 'recruitment',
+      key: 'recruitment-supervision',
+      label: 'Supervisión',
+      route: '/app/reclutamiento/inicio',
+      icon: 'pi pi-eye',
+      exact: true
+    },
+    {
+      domainId: 'recruitment',
+      key: 'recruitment-recruiter',
+      label: 'Reclutamiento',
+      icon: 'pi pi-user-plus',
+      children: [
+        {
+          label: 'Bandeja operativa',
+          route: '/app/reclutador/bandeja-operativa',
+          icon: 'pi pi-inbox',
+          exact: true
+        },
+        {
+          label: 'Agenda de capacitación',
+          route: '/app/reclutador/agenda-capacitacion',
+          icon: 'pi pi-calendar',
+          exact: true
+        }
+      ]
+    },
+    {
+      domainId: 'recruitment',
+      key: 'recruitment-training',
+      label: 'Capacitación',
+      route: '/app/capacitador/agenda-capacitacion',
+      icon: 'pi pi-calendar',
+      exact: true
+    }
+  ];
+}
+
 @Component({
   selector: 'app-private-layout',
   imports: [
@@ -321,6 +362,7 @@ export class PrivateLayoutComponent implements AfterViewInit {
         { domainId: 'people', label: 'Asistencia', route: '/app/admin/asistencia', icon: 'pi pi-clock', exact: true },
         { domainId: 'people', label: 'Planillas', route: '/app/admin/planillas', icon: 'pi pi-receipt', exact: true },
         { domainId: 'people', label: 'Empleabilidad', route: '/app/admin/empleabilidad', icon: 'pi pi-briefcase' },
+        ...buildAdminRecruitmentNavigation(),
         { domainId: 'system', label: 'Tipificaciones', route: '/app/admin/tipificaciones', icon: 'pi pi-sitemap', exact: true },
         { domainId: 'system', label: 'Equipos', route: '/app/admin/equipos', icon: 'pi pi-th-large', exact: true },
         { domainId: 'system', label: 'Campañas por equipo', route: '/app/admin/campanas-por-equipo', icon: 'pi pi-share-alt', exact: true },
@@ -562,6 +604,9 @@ export class PrivateLayoutComponent implements AfterViewInit {
       ['/app/personal', 4],
       ['/app/admin/asistencia', 4.5],
       ['/app/admin/planillas', 4.75],
+      ['recruitment-supervision', 5],
+      ['recruitment-recruiter', 5.1],
+      ['recruitment-training', 5.2],
       ['/app/admin/correccion-campana', 6],
       ['/app/admin/mantenimiento', 8],
       ['/app/admin/tipificaciones', 9],

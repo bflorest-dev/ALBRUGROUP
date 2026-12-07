@@ -404,7 +404,7 @@ export const PLATFORM_ROUTES: Routes = [
     component: TrainingAgendaPageComponent,
     canActivate: [roleGuard],
     data: {
-      roles: ['RECLUTADOR'],
+      roles: ['RECLUTADOR', 'ADMINISTRADOR'],
       canManage: true
     }
   },
@@ -413,7 +413,7 @@ export const PLATFORM_ROUTES: Routes = [
     component: OperationalInboxPageComponent,
     canActivate: [roleGuard],
     data: {
-      roles: ['RECLUTADOR']
+      roles: ['RECLUTADOR', 'ADMINISTRADOR']
     }
   },
   {
@@ -443,7 +443,7 @@ export const PLATFORM_ROUTES: Routes = [
     component: RecruitmentSupervisorHomePageComponent,
     canActivate: [roleGuard],
     data: {
-      roles: ['SUPERVISOR_RECLUTAMIENTO']
+      roles: ['SUPERVISOR_RECLUTAMIENTO', 'ADMINISTRADOR']
     }
   },
   {
@@ -456,7 +456,7 @@ export const PLATFORM_ROUTES: Routes = [
     component: TrainingAgendaPageComponent,
     canActivate: [roleGuard],
     data: {
-      roles: ['CAPACITADOR'],
+      roles: ['CAPACITADOR', 'ADMINISTRADOR'],
       canManage: false
     }
   },

@@ -10,6 +10,7 @@ export interface MiRecruitmentNegocio {
 }
 
 const RECRUITMENT_ROLES = new Set([
+  'ADMINISTRADOR',
   'SUPERVISOR_RECLUTAMIENTO',
   'RECLUTADOR',
   'CAPACITADOR'

@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { describe, expect, it } from 'vitest';
-import { buildAdminPlatformsNavigation } from './private-layout.component';
+import { buildAdminPlatformsNavigation, buildAdminRecruitmentNavigation } from './private-layout.component';
 
 describe('navegación ADMIN de plataformas', () => {
   it('organiza equipos, backoffice y postventa como accesos hermanos', () => {
@@ -40,5 +40,23 @@ describe('navegación ADMIN de plataformas', () => {
       '/app/backoffice/instalados'
     ]);
     expect(backoffice.children?.every((item) => !item.route?.includes('idEquipo'))).toBe(true);
+  });
+});
+
+describe('navegación ADMIN de reclutamiento', () => {
+  it('separa los accesos por rol y conserva las rutas de cada vista', () => {
+    const navigation = buildAdminRecruitmentNavigation();
+
+    expect(navigation.map((item) => item.label)).toEqual(['Supervisión', 'Reclutamiento', 'Capacitación']);
+    expect(navigation[0].route).toBe('/app/reclutamiento/inicio');
+    expect(navigation[1].children?.map((item) => item.label)).toEqual([
+      'Bandeja operativa',
+      'Agenda de capacitación'
+    ]);
+    expect(navigation[1].children?.map((item) => item.route)).toEqual([
+      '/app/reclutador/bandeja-operativa',
+      '/app/reclutador/agenda-capacitacion'
+    ]);
+    expect(navigation[2].route).toBe('/app/capacitador/agenda-capacitacion');
   });
 });

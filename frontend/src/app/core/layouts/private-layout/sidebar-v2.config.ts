@@ -25,6 +25,12 @@ const adminConfig: SidebarV2RoleConfig = {
       icon: 'ti ti-users-group'
     },
     {
+      id: 'recruitment',
+      label: 'Reclutamiento',
+      description: 'Supervisión, selección y capacitación',
+      icon: 'ti ti-user-search'
+    },
+    {
       id: 'system',
       label: 'Configuración',
       description: 'Catálogos, equipos y administración',

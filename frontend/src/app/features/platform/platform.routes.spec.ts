@@ -39,10 +39,23 @@ describe('rutas ADMIN de plataformas', () => {
     expect(PLATFORM_ROUTES.some((route) => route.path?.includes('admin/plataformas/equipos/:idEquipo/backoffice'))).toBe(false);
   });
 
-  it('expone una entrada inicial exclusiva para SUPERVISOR_RECLUTAMIENTO', () => {
+  it('expone la entrada de supervisión para SUPERVISOR_RECLUTAMIENTO y ADMINISTRADOR', () => {
     const route = PLATFORM_ROUTES.find((item) => item.path === 'reclutamiento/inicio');
 
-    expect(route?.data?.['roles']).toEqual(['SUPERVISOR_RECLUTAMIENTO']);
+    expect(route?.data?.['roles']).toEqual(['SUPERVISOR_RECLUTAMIENTO', 'ADMINISTRADOR']);
+  });
+
+  it('autoriza ADMINISTRADOR en las vistas operativas de reclutamiento y capacitación', () => {
+    const paths = [
+      'reclutador/bandeja-operativa',
+      'reclutador/agenda-capacitacion',
+      'capacitador/agenda-capacitacion'
+    ];
+
+    expect(paths.every((path) => {
+      const route = PLATFORM_ROUTES.find((item) => item.path === path);
+      return (route?.data?.['roles'] as string[] | undefined)?.includes('ADMINISTRADOR');
+    })).toBe(true);
   });
 
   it('expone un inicio privado para usuarios sin rol o con rol pendiente de implementación', () => {
