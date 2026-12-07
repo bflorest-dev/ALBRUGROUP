@@ -77,6 +77,9 @@ public class LeadBandejaVentaResponse {
     private Instant fechaTipificacion;
     private String comentarioTipificacion;
     private String comentarioLead;
+    private String comentarioPreventa;
+    private String comentarioValidaciones;
+    private String comentarioSeguimiento;
     private LocalDate fechaRelevante;
     private LocalTime horaRelevante;
     private Instant fechaRelevanteAt;
@@ -133,7 +136,10 @@ public class LeadBandejaVentaResponse {
             LocalDate fechaInstalacion,
             Instant fechaTipificacion,
             String comentarioTipificacion,
-            String comentarioLead
+            String comentarioLead,
+            String comentarioPreventa,
+            String comentarioValidaciones,
+            String comentarioSeguimiento
     ) {
         this.idLead = idLead;
         this.idEventoReferencia = idEventoReferencia;
@@ -186,6 +192,9 @@ public class LeadBandejaVentaResponse {
         this.fechaTipificacion = fechaTipificacion;
         this.comentarioTipificacion = comentarioTipificacion;
         this.comentarioLead = comentarioLead;
+        this.comentarioPreventa = comentarioPreventa;
+        this.comentarioValidaciones = comentarioValidaciones;
+        this.comentarioSeguimiento = comentarioSeguimiento;
     }
 
     // Constructor para la query unificada: fechaProgramacion viene como Instant (fusionada) desde LeadSeguimiento
@@ -239,7 +248,10 @@ public class LeadBandejaVentaResponse {
             LocalDate fechaInstalacion,
             Instant fechaTipificacion,
             String comentarioTipificacion,
-            String comentarioLead
+            String comentarioLead,
+            String comentarioPreventa,
+            String comentarioValidaciones,
+            String comentarioSeguimiento
     ) {
         this.idLead = idLead;
         this.idEventoReferencia = idEventoReferencia;
@@ -295,6 +307,9 @@ public class LeadBandejaVentaResponse {
         this.fechaTipificacion = fechaTipificacion;
         this.comentarioTipificacion = comentarioTipificacion;
         this.comentarioLead = comentarioLead;
+        this.comentarioPreventa = comentarioPreventa;
+        this.comentarioValidaciones = comentarioValidaciones;
+        this.comentarioSeguimiento = comentarioSeguimiento;
     }
 
     private OrigenFilaBandejaVenta resolverOrigenFila(Object origenFila) {

@@ -34,6 +34,7 @@ import {
   UbigeoItem
 } from '../../models/preventa/preventa.models';
 import { PhoneActionButtonComponent } from '../phone-action-button/phone-action-button.component';
+import { LeadCommentsPopoverComponent } from '../lead-comments-popover/lead-comments-popover.component';
 
 export type VentaDrawerMode = 'gestion' | 'consulta';
 export type VentaPostventaConfirmationStep = 'review' | 'final';
@@ -70,7 +71,8 @@ type HistoryGroup = { key: string; label: string; events: EventoResponse[] };
     DatePickerModule,
     InputTextModule,
     SelectModule,
-    PhoneActionButtonComponent
+    PhoneActionButtonComponent,
+    LeadCommentsPopoverComponent
   ],
   templateUrl: './venta-drawer-v2.component.html',
   styleUrl: './venta-drawer-v2.component.scss',
@@ -156,7 +158,7 @@ export class VentaDrawerV2Component implements OnChanges, OnDestroy {
   protected readonly editingSection = signal<EditableSection>(null);
   protected readonly planEditing = signal(false);
   protected readonly coordinatePasteMessage = signal<string | null>(null);
-  protected readonly historyFilter = signal<'TODO' | 'TIPIFICACION' | 'ASIGNACION'>('TODO');
+  protected readonly historyFilter = signal<'TODO' | 'COMENTARIOS' | 'TIPIFICACION' | 'ASIGNACION'>('TODO');
   protected readonly sectionSaving = signal(false);
   protected readonly tecnologiaOptions: Tecnologia[] = ['HFC', 'FTTH', 'HIBRIDA'];
   protected readonly providerCopyState = signal<'idle' | 'success' | 'error'>('idle');
@@ -659,7 +661,12 @@ export class VentaDrawerV2Component implements OnChanges, OnDestroy {
   }
 
   protected historyGroups(): HistoryGroup[] {
-    const filtered = this.eventos.filter((event) => this.historyFilter() === 'TODO' || event.accion === this.historyFilter());
+    const filter = this.historyFilter();
+    const filtered = this.eventos.filter((event) => {
+      if (filter === 'TODO') return true;
+      if (filter === 'COMENTARIOS') return Boolean(event.comentario?.trim());
+      return event.accion === filter;
+    });
     const groups = new Map<string, EventoResponse[]>();
     for (const event of filtered) {
       const key = event.createdAt?.slice(0, 10) ?? 'sin-fecha';

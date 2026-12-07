@@ -402,15 +402,16 @@
             <div class="agent-cell">
               <div>
                 <div class="agent-cell__line">
-                  @if (commentText(row)) {
-                    <i
-                      class="pi pi-envelope comment-icon"
-                      aria-label="Comentario del lead"
-                      [pTooltip]="commentText(row)"
-                      tooltipStyleClass="app-tip-nowrap"
-                      tooltipPosition="left"
-                      appendTo="body"
-                    ></i>
+                  @if (hasComments(row)) {
+                    <app-lead-comments-popover
+                      triggerClass="comment-icon"
+                      [compact]="true"
+                      triggerLabel="Ver comentarios del lead"
+                      [comentarioPreventa]="row.comentarioPreventa"
+                      [comentarioValidaciones]="row.comentarioValidaciones"
+                      [comentarioSeguimiento]="row.comentarioSeguimiento"
+                      [legacyComment]="row.comentarioLead"
+                    />
                   }
                   <strong>{{ advisorAlias(row.nombreAsesorUltimaGestion ?? row.nombreAsesorEvento) }}</strong>
                 </div>

@@ -31,6 +31,7 @@ import pe.albrugroup.lead_service.exception.BadRequestException;
 import pe.albrugroup.lead_service.repository.DistritoRepository;
 import pe.albrugroup.lead_service.repository.LeadRepository;
 import pe.albrugroup.lead_service.repository.OrigenRepository;
+import pe.albrugroup.lead_service.repository.ProveedorRepository;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -72,10 +73,16 @@ public class BaseLeadsExportService {
             "Estado actual", "Departamento", "Provincia", "Distrito", "Dirección", "Coordenadas", "Comentario"
     };
 
+    // CLARO identifica sus ventas con estos 3 codigos (capturados al tipificar la venta). Se insertan
+    // en el Excel de INSTALADOS justo despues de "Estado actual", solo cuando se filtra por CLARO.
+    private static final String[] CLARO_EXCEL_HEADERS = {"Customer ID", "SEC", "SOT"};
+    private static final int CLARO_EXCEL_INSERT_AT = 10;
+
     private static final DateTimeFormatter MONTH_FMT = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH);
 
     private final LeadRepository leadRepository;
     private final OrigenRepository origenRepository;
+    private final ProveedorRepository proveedorRepository;
     private final DistritoRepository distritoRepository;
     private final AlbCryptoService albCryptoService;
 
@@ -164,7 +171,11 @@ public class BaseLeadsExportService {
             dateStyle.setDataFormat(workbook.getCreationHelper().createDataFormat().getFormat("dd/mm/yyyy"));
 
             boolean instalados = filter.getVista() == VistaBaseLeads.INSTALADOS;
+            boolean incluirClaro = instalados && esProveedorClaro(filter.getIdProveedor());
             String[] headers = instalados ? INSTALADOS_EXCEL_HEADERS : EXCEL_HEADERS;
+            if (incluirClaro) {
+                headers = insertar(headers, CLARO_EXCEL_INSERT_AT, CLARO_EXCEL_HEADERS);
+            }
 
             Row header = sheet.createRow(0);
             for (int c = 0; c < headers.length; c++) {
@@ -220,6 +231,11 @@ public class BaseLeadsExportService {
                                 d.comentario()
                         };
 
+                if (incluirClaro) {
+                    valores = insertar(valores, CLARO_EXCEL_INSERT_AT,
+                            new Object[]{d.customerId(), d.sec(), d.sot()});
+                }
+
                 // Una fila por lead seleccionado: el Excel refleja exactamente la bandeja (mismo
                 // filtro, mismo conteo). No se descartan filas aunque un lead tenga pocos datos.
                 Row row = sheet.createRow(rowIdx++);
@@ -234,6 +250,19 @@ public class BaseLeadsExportService {
         } catch (IOException e) {
             throw new RuntimeException("Error generando Excel de export", e);
         }
+    }
+
+    private boolean esProveedorClaro(Long idProveedor) {
+        return idProveedor != null && proveedorRepository.findById(idProveedor)
+                .map(p -> p.getNombre() != null && "CLARO".equalsIgnoreCase(p.getNombre().trim()))
+                .orElse(false);
+    }
+
+    private static <T> T[] insertar(T[] base, int indice, T[] extra) {
+        T[] resultado = java.util.Arrays.copyOf(base, base.length + extra.length);
+        System.arraycopy(base, indice, resultado, indice + extra.length, base.length - indice);
+        System.arraycopy(extra, 0, resultado, indice, extra.length);
+        return resultado;
     }
 
     private Map<String, String[]> resolverUbicaciones(Collection<BaseLeadExcelRow> filas) {

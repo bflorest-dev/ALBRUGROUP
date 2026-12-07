@@ -1511,7 +1511,8 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
                 seg.fechaRegistroCrm, seg.fechaGrabacion,
                 ultTip.idActor, ultTip.nombreActor,
                 seg.fechaProgramacion, seg.fechaRechazo, seg.fechaInstalacion,
-                r.ultimaTipificacionAt, ultTip.comentario, l.comentario
+                r.ultimaTipificacionAt, ultTip.comentario, l.comentario,
+                l.comentarioPreventa, l.comentarioValidaciones, l.comentarioSeguimiento
             )
             FROM Lead l
             JOIN LeadEtapaResumen r ON r.idLead = l.id AND r.etapa = :etapaBandeja
@@ -1708,7 +1709,10 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
                 pl.mesesPromocionVelocidad,
                 ultTip.createdAt,
                 ultTip.comentario,
-                l.comentario
+                l.comentario,
+                l.comentarioPreventa,
+                l.comentarioValidaciones,
+                l.comentarioSeguimiento
             )
             FROM Lead l
             LEFT JOIN Evento ultTip ON ultTip.id = (
@@ -2192,7 +2196,10 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
                 pl.mesesPromocionVelocidad,
                 e.createdAt,
                 e.comentario,
-                l.comentario
+                l.comentario,
+                l.comentarioPreventa,
+                l.comentarioValidaciones,
+                l.comentarioSeguimiento
             )
             FROM Lead l
             JOIN Evento e ON e.idLead = l.id
@@ -2341,7 +2348,10 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
                 pl.mesesPromocionVelocidad,
                 e.createdAt,
                 e.comentario,
-                l.comentario
+                l.comentario,
+                l.comentarioPreventa,
+                l.comentarioValidaciones,
+                l.comentarioSeguimiento
             )
             FROM Lead l
             JOIN Evento e ON e.idLead = l.id
@@ -3875,7 +3885,10 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
                 COALESCE(dir.direccion, l.direccionSnapshot),
                 dir.latitud,
                 dir.longitud,
-                l.comentario
+                l.comentario,
+                l.customerId,
+                l.sec,
+                l.sot
             )
             FROM Lead l
             LEFT JOIN l.datosPreventa dp

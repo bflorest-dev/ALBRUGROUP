@@ -107,6 +107,15 @@ public class Lead {
     @Column(columnDefinition = "TEXT")
     private String comentario;
 
+    @Column(name = "comentario_preventa", columnDefinition = "TEXT")
+    private String comentarioPreventa;
+
+    @Column(name = "comentario_validaciones", columnDefinition = "TEXT")
+    private String comentarioValidaciones;
+
+    @Column(name = "comentario_seguimiento", columnDefinition = "TEXT")
+    private String comentarioSeguimiento;
+
     private String numeroDocumentoTitularServicioSnapshot;
     private String direccionSnapshot;
     @Column(length = 9)

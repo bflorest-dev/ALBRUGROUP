@@ -69,4 +69,7 @@ public class LeadResponse {
     private Instant ultimaTipificacionAt;
     private String ultimoComentarioTipificacion;
     private String comentario;
+    private String comentarioPreventa;
+    private String comentarioValidaciones;
+    private String comentarioSeguimiento;
 }

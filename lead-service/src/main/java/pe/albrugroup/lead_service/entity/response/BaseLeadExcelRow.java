@@ -30,5 +30,8 @@ public record BaseLeadExcelRow(
         String direccion,
         String latitud,
         String longitud,
-        String comentario
+        String comentario,
+        String customerId,
+        String sec,
+        String sot
 ) {}

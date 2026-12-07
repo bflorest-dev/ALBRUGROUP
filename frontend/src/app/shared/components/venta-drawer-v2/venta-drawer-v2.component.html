@@ -447,7 +447,7 @@
 
             @if (activeTab() === 'historial') {
               <section class="venta-v2__history">
-                <div class="venta-v2__history-head"><div><span>Rastro de actividad</span><h3>Historial del lead</h3></div><div class="venta-v2__filters">@for (filter of [{id:'TODO',label:'Todo'},{id:'TIPIFICACION',label:'Tipificaciones'},{id:'ASIGNACION',label:'Asignaciones'}]; track filter.id) { <button type="button" [class.is-active]="historyFilter() === filter.id" (click)="historyFilter.set($any(filter.id))">{{ filter.label }}</button> }</div></div>
+                <div class="venta-v2__history-head"><div><span>Rastro de actividad</span><h3>Historial del lead</h3></div><div class="venta-v2__filters">@for (filter of [{id:'TODO',label:'Todo'},{id:'COMENTARIOS',label:'Comentarios'},{id:'TIPIFICACION',label:'Tipificaciones'},{id:'ASIGNACION',label:'Asignaciones'}]; track filter.id) { <button type="button" [class.is-active]="historyFilter() === filter.id" (click)="historyFilter.set($any(filter.id))">{{ filter.label }}</button> }</div></div>
                 @if (historyLoading) { <div class="venta-v2__state"><i class="pi pi-spinner pi-spin"></i>Cargando historial…</div> }
                 @else if (historyError) { <div class="venta-v2__state is-error"><i class="pi pi-exclamation-circle"></i>{{ historyError }}<button type="button" (click)="retryHistory.emit()">Reintentar</button></div> }
                 @else if (!historyGroups().length) { <div class="venta-v2__state"><i class="pi pi-history"></i>No hay actividad para este filtro.</div> }
@@ -482,7 +482,21 @@
               <div class="venta-v2__dock-primary">
                 <label><span>Tipificación</span><p-select formControlName="codigoTipificacion" [options]="tipificaciones" optionLabel="codigo" optionValue="codigo" placeholder="Seleccionar" appendTo="body" (onChange)="tipificacionSelected.emit($event.value)" /></label>
                 <label><span>Subtipificación</span><p-select formControlName="codigoSubtipificacion" [options]="subtipificaciones" optionLabel="codigo" optionValue="codigo" placeholder="Seleccionar" appendTo="body" (onChange)="subtipificacionSelected.emit($event.value)" /></label>
-                <label class="venta-v2__comment"><span>Comentario <small>(opcional)</small></span><input pInputText formControlName="comentario" placeholder="Agrega contexto útil para la siguiente gestión" /></label>
+                <div class="venta-v2__comment">
+                  <label for="venta-v2-comment-input"><span>Comentario <small>(opcional)</small></span></label>
+                  <div class="venta-v2__comment-row">
+                    <input id="venta-v2-comment-input" pInputText formControlName="comentario" placeholder="Agrega contexto útil para la siguiente gestión" />
+                    <app-lead-comments-popover
+                      [compact]="true"
+                      triggerLabel="Ver comentarios por fase"
+                      [comentarioPreventa]="detail?.comentarioPreventa"
+                      [comentarioValidaciones]="detail?.comentarioValidaciones"
+                      [comentarioSeguimiento]="detail?.comentarioSeguimiento"
+                      [legacyComment]="detail?.comentario"
+                      triggerClass="venta-v2__comment-trigger"
+                    />
+                  </div>
+                </div>
                 <div class="venta-v2__dock-actions">
                   <button pButton type="submit" icon="pi pi-check" label="Tipificar" [loading]="saving" [disabled]="!canMutate"></button>
                 </div>

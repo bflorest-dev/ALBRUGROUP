@@ -339,6 +339,9 @@ export interface LeadVentaResponse {
   // Fecha/hora de la ultima tipificacion del lead.
   ultimaTipificacionAt?: string | null;
   comentario?: string | null;
+  comentarioPreventa?: string | null;
+  comentarioValidaciones?: string | null;
+  comentarioSeguimiento?: string | null;
 }
 
 export type OrigenFilaBandejaVenta = 'ESTADO_ACTUAL' | 'EVENTO_TIPIFICACION';
@@ -413,6 +416,9 @@ export interface LeadBandejaVentaResponse {
   fechaTipificacion?: string | null;
   comentarioTipificacion?: string | null;
   comentarioLead?: string | null;
+  comentarioPreventa?: string | null;
+  comentarioValidaciones?: string | null;
+  comentarioSeguimiento?: string | null;
   fechaRelevante?: string | null;
   horaRelevante?: string | null;
   fechaRelevanteAt?: string | null;
@@ -627,6 +633,9 @@ export interface LeadDetalleResponse extends LeadAsesorVentasResponse {
   camposConfig?: CampoConfigItem[] | null;
   ofertaComercialActualizadaVenta?: boolean;
   comentario?: string | null;
+  comentarioPreventa?: string | null;
+  comentarioValidaciones?: string | null;
+  comentarioSeguimiento?: string | null;
   tecnologia?: Tecnologia | string | null;
   esFullClaro?: boolean | null;
   esJalaCobertura?: boolean | null;

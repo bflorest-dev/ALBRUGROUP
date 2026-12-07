@@ -135,4 +135,7 @@ public class LeadDetalleResponse {
     private boolean esJalaCobertura;
     private boolean esZonaPintada;
     private EstadoExpediente estadoExpediente;
+    private String comentarioPreventa;
+    private String comentarioValidaciones;
+    private String comentarioSeguimiento;
 }

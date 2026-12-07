@@ -2887,9 +2887,7 @@ public class LeadService {
 
         validarHoraProgramada(subtipificacion, request.getHoraProgramada());
         aplicarPlataformaDigitalOfrecidaSiCorresponde(lead, request.getIdPlataformaDigitalOfrecida());
-        if (request.getComentario() != null && !request.getComentario().isBlank()) {
-            lead.setComentario(request.getComentario());
-        }
+        actualizarComentariosDeTipificacion(lead, etapaActual, lead.getCodigoTipificacion(), request.getComentario());
         Etapa etapaDestino = subtipificacion.getEtapaCambio();
         ResultadoTipificacion resultado = resolverResultadoTipificacion(
                 tipificacion,
@@ -3054,6 +3052,7 @@ public class LeadService {
                 subtipificacion.getEtapaCambio() == null ? Etapa.PREVENTA : subtipificacion.getEtapaCambio(),
                 idProveedorMatriz
         );
+        actualizarComentariosDeTipificacion(lead, etapaLead, lead.getCodigoTipificacion(), request.getComentario());
 
         // Liberar la atención sin tocar la gestión del lead en su etapa actual.
         lead.setRequiereAtencionGtr(false);
@@ -3132,6 +3131,7 @@ public class LeadService {
     public void tipificarLeadVenta(Long idLead, LeadTipificacionVentaRequest request) {
         Lead lead = obtenerLeadAsignadoEnEtapa(idLead, Etapa.VENTA);
         Etapa etapaActual = lead.getEtapa();
+        String codigoTipificacionPrevio = lead.getCodigoTipificacion();
         Long idAsesorAnterior = lead.getIdAsesorAsignado();
         String nombreAsesorAnterior = lead.getNombreAsesorAsignado();
 
@@ -3159,9 +3159,7 @@ public class LeadService {
         validarFechaRechazoVenta(requiereFechaRechazo, request.getFechaRechazo());
         aplicarSecSotVentaSiCorresponde(lead, tipificacion, subtipificacion, request.getSec(), request.getSot());
         aplicarCustomerIdVentaSiCorresponde(lead, subtipificacion, request.getCustomerId());
-        if (request.getComentario() != null && !request.getComentario().isBlank()) {
-            lead.setComentario(request.getComentario());
-        }
+        actualizarComentariosDeTipificacion(lead, etapaActual, codigoTipificacionPrevio, request.getComentario());
 
         // Atribucion de venta (merito de VENTA): el responsable y la fecha se resuelven por
         // comportamientos de la subtipificacion; no por codigos de matriz.
@@ -3252,6 +3250,7 @@ public class LeadService {
                 )
                 .orElseThrow(() -> new NotFoundException(Subtipificacion.class, request.getCodigoSubtipificacion()));
 
+        actualizarComentariosDeTipificacion(lead, etapaActual, lead.getCodigoTipificacion(), request.getComentario());
         Etapa etapaDestino = subtipificacion.getEtapaCambio();
         ResultadoTipificacion resultado = resolverResultadoTipificacion(
                 tipificacion,
@@ -3335,6 +3334,39 @@ public class LeadService {
         return tieneComportamiento(subtipificacion, COMPORTAMIENTO_CIERRE_BAJA_POSTVENTA)
                 || (codigoEquals(tipificacion.getCodigo(), "BAJA")
                 && codigoEquals(subtipificacion.getCodigo(), "FINALIZADA"));
+    }
+
+    /**
+     * Persiste el comentario global y, adicionalmente, el ultimo comentario de la fase que se
+     * estaba gestionando antes de aplicar la nueva tipificacion. El codigo previo es importante
+     * para distinguir una gestion de VALIDACIONES de una de SEGUIMIENTO cuando el comentario
+     * mueve el lead hacia PROGRAMADO o INSTALADO.
+     */
+    private void actualizarComentariosDeTipificacion(
+            Lead lead,
+            Etapa etapaActual,
+            String codigoTipificacionPrevio,
+            String comentario
+    ) {
+        if (comentario == null || comentario.isBlank()) {
+            return;
+        }
+
+        lead.setComentario(comentario);
+        if (etapaActual == Etapa.PREVENTA) {
+            lead.setComentarioPreventa(comentario);
+            return;
+        }
+        if (etapaActual != Etapa.VENTA) {
+            return;
+        }
+
+        if (codigoEquals(codigoTipificacionPrevio, "PROGRAMADO")
+                || codigoEquals(codigoTipificacionPrevio, "INSTALADO")) {
+            lead.setComentarioSeguimiento(comentario);
+        } else {
+            lead.setComentarioValidaciones(comentario);
+        }
     }
 
     private boolean tieneComportamiento(
@@ -6554,12 +6586,31 @@ public class LeadService {
                 lead.isEsFullClaro(),
                 lead.isEsJalaCobertura(),
                 lead.isEsZonaPintada(),
-                lead.getEstadoExpediente()
+                lead.getEstadoExpediente(),
+                comentarioPreventaVisibleParaRol(lead),
+                comentarioValidacionesVisibleParaRol(lead),
+                comentarioSeguimientoVisibleParaRol(lead)
         );
     }
 
     private String comentarioVisibleParaRol(Lead lead) {
-        return ROLES_SIN_COMENTARIO_PREVIO.contains(currentUser.rolActivo()) ? null : lead.getComentario();
+        return puedeVerComentariosPrevios() ? lead.getComentario() : null;
+    }
+
+    private String comentarioPreventaVisibleParaRol(Lead lead) {
+        return puedeVerComentariosPrevios() ? lead.getComentarioPreventa() : null;
+    }
+
+    private String comentarioValidacionesVisibleParaRol(Lead lead) {
+        return puedeVerComentariosPrevios() ? lead.getComentarioValidaciones() : null;
+    }
+
+    private String comentarioSeguimientoVisibleParaRol(Lead lead) {
+        return puedeVerComentariosPrevios() ? lead.getComentarioSeguimiento() : null;
+    }
+
+    private boolean puedeVerComentariosPrevios() {
+        return !ROLES_SIN_COMENTARIO_PREVIO.contains(currentUser.rolActivo());
     }
 
     private FechaRelevanteVenta resolverFechaRelevanteVenta(

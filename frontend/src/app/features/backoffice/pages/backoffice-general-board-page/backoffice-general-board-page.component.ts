@@ -21,6 +21,7 @@ import { CurrentUserProviderScopeService } from '../../../../core/services/curre
 import { SessionService } from '../../../../core/services/session.service';
 import { MetricsPeriodo, PeriodSelectorComponent } from '../../../../shared/components/period-selector/period-selector.component';
 import { TipificationPaletteByCode, TipificationStackComponent } from '../../../../shared/components/tipification-stack/tipification-stack.component';
+import { LeadCommentsPopoverComponent } from '../../../../shared/components/lead-comments-popover/lead-comments-popover.component';
 import { TreeSelectComponent, TreeSelectGroup, TreeSelectSelection } from '../../../../shared/components/tree-select/tree-select.component';
 import {
   VentaDrawerMode,
@@ -86,6 +87,7 @@ const DEFAULT_PLAN_OFERTA_FILTERS: PlanOfertaFilterState = {
     ConfirmDialogModule,
     PeriodSelectorComponent,
     TipificationStackComponent,
+    LeadCommentsPopoverComponent,
     TreeSelectComponent,
     VentaDrawerV2Component
   ],
@@ -1736,6 +1738,15 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
 
   protected commentText(row: LeadBandejaVentaResponse): string {
     return (row.comentarioLead ?? '').trim();
+  }
+
+  protected hasComments(row: LeadBandejaVentaResponse): boolean {
+    return [
+      row.comentarioPreventa,
+      row.comentarioValidaciones,
+      row.comentarioSeguimiento,
+      row.comentarioLead
+    ].some((comment) => String(comment ?? '').trim().length > 0);
   }
 
   protected isConsulta(row: LeadBandejaVentaResponse): boolean {

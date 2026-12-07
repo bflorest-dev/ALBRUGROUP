@@ -1,12 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="e3f53acc-e56a-483a-9bd8-4a08f240b0f7" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/frontend/src/app/features/billing/pages/billing-workspace/billing-workspace.component.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/app/features/billing/pages/billing-workspace/billing-workspace.component.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/repository/ContratoRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/repository/ContratoRepository.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/service/ContratoService.java" beforeDir="false" afterPath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/service/ContratoService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/rrhh-service/src/test/java/pe/albrugroup/rrhh_service/service/ContratoServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/rrhh-service/src/test/java/pe/albrugroup/rrhh_service/service/ContratoServiceTest.java" afterDir="false" />
-    </list>
+    <list default="true" id="e3f53acc-e56a-483a-9bd8-4a08f240b0f7" name="Changes" comment="" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -15,10 +10,10 @@
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
-  <component name="ProjectColorInfo"><![CDATA[{
-  "associatedIndex": 3,
-  "fromUser": false
-}]]></component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 3,
+  &quot;fromUser&quot;: false
+}</component>
   <component name="ProjectId" id="3MwWMLz5yN8CtODOaY5XeLA8hsl" />
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
@@ -28,9 +23,11 @@
   "keyToString": {
     "ModuleVcsDetector.initialDetectionPerformed": "true",
     "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
     "codeWithMe.voiceChat.enabledByDefault": "false",
-    "git-widget-placeholder": "backend"
+    "git-widget-placeholder": "backend",
+    "nodejs_package_manager_path": "npm"
   }
 }]]></component>
   <component name="SharedIndexes">

@@ -1,0 +1,47 @@
+<button
+  type="button"
+  [class]="triggerClasses()"
+  [attr.aria-label]="triggerLabel"
+  [attr.aria-expanded]="popoverOpen()"
+  aria-haspopup="dialog"
+  (mouseenter)="onTriggerEnter($event, commentsPopover)"
+  (mouseleave)="onTriggerLeave(commentsPopover)"
+  (focus)="onTriggerFocus($event, commentsPopover)"
+  (blur)="onTriggerBlur(commentsPopover)"
+  (click)="onTriggerClick($event, commentsPopover)"
+>
+  <i class="pi pi-envelope" aria-hidden="true"></i>
+  @if (!compact) {
+    <span>{{ triggerLabel }}</span>
+  }
+</button>
+
+<p-popover
+  #commentsPopover
+  appendTo="body"
+  styleClass="lead-comments-popover"
+  (onShow)="onPopoverShow()"
+  (onHide)="onPopoverHide()"
+>
+  <section class="lead-comments-panel" aria-label="Comentarios por fase" (mouseenter)="onPanelEnter()" (mouseleave)="onPanelLeave(commentsPopover)">
+    <header class="lead-comments-panel__head">
+      <div>
+        <span>Historial resumido</span>
+        <strong>Comentarios por fase</strong>
+      </div>
+      <i class="pi pi-comments" aria-hidden="true"></i>
+    </header>
+
+    <div class="lead-comments-panel__list">
+      @for (comment of commentItems(); track comment.key) {
+        <article class="lead-comments-panel__item" [class.is-empty]="!comment.value">
+          <span class="lead-comments-panel__label">
+            <i [class]="'lead-comments-panel__dot lead-comments-panel__dot--' + comment.key" aria-hidden="true"></i>
+            {{ comment.label }}
+          </span>
+          <p>{{ comment.value || 'Sin comentario registrado' }}</p>
+        </article>
+      }
+    </div>
+  </section>
+</p-popover>
