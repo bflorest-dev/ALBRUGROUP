@@ -383,7 +383,7 @@
 }
 
 .date-cell {
-  grid-template-columns: 1.2rem minmax(0, 1fr);
+  grid-template-columns: 1.5rem minmax(0, 1fr);
   grid-template-rows: auto auto;
   position: relative;
 }
@@ -403,34 +403,47 @@
   grid-column: 1;
   grid-row: 1 / span 2;
   justify-content: center;
-  width: 1.2rem;
+  width: 1.5rem;
 }
 
 .pin-button {
   align-items: center;
-  border-radius: 0.28rem;
+  border: 1px solid transparent;
+  border-radius: 0.28rem !important;
+  box-sizing: border-box;
   display: inline-flex;
-  height: 1.45rem;
+  height: 1.5rem !important;
   justify-content: center;
-  width: 1.45rem;
+  min-height: 0;
+  padding: 0 !important;
+  width: 1.5rem !important;
 }
 
 .pin-button {
-  color: color-mix(in srgb, var(--board-muted) 78%, #ffffff 22%);
-  opacity: 0.72;
+  color: color-mix(in srgb, var(--board-signal) 48%, var(--board-muted) 52%);
+  opacity: 0.86;
   padding: 0;
-  transition: background-color 150ms ease-out, color 150ms ease-out, scale 150ms ease-out;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, scale 150ms ease-out;
+}
+
+:host ::ng-deep .pin-button .pi-thumbtack {
+  -webkit-text-stroke: 0.16px currentColor;
 }
 
 .pin-button:hover,
 .pin-button:focus-visible,
 .pin-button--active {
+  background: transparent !important;
   color: var(--board-signal);
   opacity: 1;
 }
 
 .pin-button--active {
-  background: color-mix(in srgb, var(--board-signal) 12%, transparent);
+  border-color: transparent;
+}
+
+:host ::ng-deep .pin-button--active .pi-thumbtack {
+  -webkit-text-stroke-width: 0.42px;
 }
 
 .pin-button:focus-visible {
