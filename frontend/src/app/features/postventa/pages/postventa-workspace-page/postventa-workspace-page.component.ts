@@ -10,6 +10,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
+import { LeadCommentsPopoverComponent } from '../../../../shared/components/lead-comments-popover/lead-comments-popover.component';
 import { MetricsPeriodo, PeriodSelectorComponent } from '../../../../shared/components/period-selector/period-selector.component';
 import { TreeSelectComponent, TreeSelectSelection } from '../../../../shared/components/tree-select/tree-select.component';
 import { MetricsRango } from '../../../../shared/utils/metrics-period';
@@ -31,6 +32,7 @@ import { VisualLeadPostventa, semColor, semAbrev, semLabel, shortName } from '..
     TagModule,
     ToastModule,
     TooltipModule,
+    LeadCommentsPopoverComponent,
     PeriodSelectorComponent,
     TreeSelectComponent,
     PostventaGestionDrawerComponent
@@ -51,6 +53,15 @@ export class PostventaWorkspacePageComponent implements OnInit {
 
   protected isClaroProvider(provider?: string | null): boolean {
     return provider?.trim().toUpperCase() === 'CLARO';
+  }
+
+  protected hasComments(row: VisualLeadPostventa): boolean {
+    return [
+      row.comentarioPreventa,
+      row.comentarioValidaciones,
+      row.comentarioSeguimiento,
+      row.comentario
+    ].some((comment) => String(comment ?? '').trim().length > 0);
   }
 
   ngOnInit(): void {

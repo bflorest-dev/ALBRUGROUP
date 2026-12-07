@@ -32,6 +32,12 @@ public class LeadPostventaBandejaResponse {
     private String numeroDocumento;
     private String customerId;
     private String lead;
+    private String codigoTipificacionActual;
+    private String codigoSubtipificacionActual;
+    private String comentario;
+    private String comentarioPreventa;
+    private String comentarioValidaciones;
+    private String comentarioSeguimiento;
     private String nombreCliente;
     private String telefonoRegistro;
     private String nombreAsesorVentas;

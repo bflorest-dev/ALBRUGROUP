@@ -3,6 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
+import { LeadCommentsPopoverComponent } from '../../../../shared/components/lead-comments-popover/lead-comments-popover.component';
 import { SubtipificacionResponse } from '../../../../shared/models/preventa/preventa.models';
 import { PostventaWorkspaceFacade } from '../../facades/postventa-workspace.facade';
 
@@ -10,7 +11,7 @@ import { PostventaWorkspaceFacade } from '../../facades/postventa-workspace.faca
  *  Al tipificar, el facade libera el lead y recarga la bandeja. */
 @Component({
   selector: 'app-postventa-tipificacion-bar',
-  imports: [ReactiveFormsModule, ButtonModule, InputTextModule, SelectModule],
+  imports: [ReactiveFormsModule, ButtonModule, InputTextModule, SelectModule, LeadCommentsPopoverComponent],
   templateUrl: './postventa-tipificacion-bar.component.html',
   styleUrl: './postventa-tipificacion-bar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

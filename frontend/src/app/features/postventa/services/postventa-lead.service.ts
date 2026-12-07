@@ -36,6 +36,12 @@ export interface LeadPostventaBandejaResponse {
   numeroDocumento?: string | null;
   customerId?: string | null;
   lead?: string | null;
+  codigoTipificacionActual?: string | null;
+  codigoSubtipificacionActual?: string | null;
+  comentario?: string | null;
+  comentarioPreventa?: string | null;
+  comentarioValidaciones?: string | null;
+  comentarioSeguimiento?: string | null;
   nombreCliente?: string | null;
   telefonoRegistro?: string | null;
   nombreAsesorVentas?: string | null;

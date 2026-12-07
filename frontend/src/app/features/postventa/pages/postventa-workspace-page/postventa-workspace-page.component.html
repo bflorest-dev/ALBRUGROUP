@@ -235,7 +235,22 @@
             <!-- ÚLTIMA GESTIÓN -->
             <td class="col-gestion">
               <div class="cell-stack">
-                <strong>{{ shortName(row.ultimoGestor) }}</strong>
+                <div class="gestion-cell__line">
+                  @if (hasComments(row)) {
+                    <app-lead-comments-popover
+                      [compact]="true"
+                      triggerClass="postventa-comment-icon"
+                      triggerLabel="Ver comentarios del lead"
+                      [tipificacion]="row.codigoTipificacionActual"
+                      [subtipificacion]="row.codigoSubtipificacionActual"
+                      [comentarioPreventa]="row.comentarioPreventa"
+                      [comentarioValidaciones]="row.comentarioValidaciones"
+                      [comentarioSeguimiento]="row.comentarioSeguimiento"
+                      [legacyComment]="row.comentario"
+                    />
+                  }
+                  <strong>{{ shortName(row.ultimoGestor) }}</strong>
+                </div>
                 <span>{{ formatGestionDate(row.ultimaGestion) }}</span>
               </div>
             </td>

@@ -353,6 +353,28 @@
   white-space: nowrap;
 }
 
+.gestion-cell__line {
+  align-items: center;
+  display: inline-flex;
+  gap: .18rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.gestion-cell__line strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.postventa-comment-icon {
+  color: var(--board-signal);
+  flex: 0 0 auto;
+  min-height: 1.75rem;
+  min-width: 1.75rem;
+  padding-inline: .25rem;
+}
+
 .cell-stack .customer-id {
   font-family: 'Spline Sans Mono', ui-monospace, monospace;
   font-size: 0.67rem;

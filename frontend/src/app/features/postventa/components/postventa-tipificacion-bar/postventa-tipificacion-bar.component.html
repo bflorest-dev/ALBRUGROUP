@@ -34,7 +34,20 @@
     </ng-template>
   </p-select>
 
-  <input pInputText formControlName="comentario" placeholder="Comentario de la gestion" class="comment-input" />
+  <div class="comment-field">
+    <input pInputText formControlName="comentario" placeholder="Comentario de la gestion" class="comment-input" />
+    <app-lead-comments-popover
+      [compact]="true"
+      triggerClass="postventa-comment-trigger"
+      triggerLabel="Ver comentarios por fase"
+      [tipificacion]="facade.detail()?.tipificacionActual"
+      [subtipificacion]="facade.detail()?.subtipificacionActual"
+      [comentarioPreventa]="facade.detail()?.comentarioPreventa"
+      [comentarioValidaciones]="facade.detail()?.comentarioValidaciones"
+      [comentarioSeguimiento]="facade.detail()?.comentarioSeguimiento"
+      [legacyComment]="facade.detail()?.comentario"
+    />
+  </div>
 
   <button pButton type="submit" icon="pi pi-send" label="Tipificar gestion" [loading]="facade.saving()"></button>
 </form>
