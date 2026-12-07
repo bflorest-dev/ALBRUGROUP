@@ -20,16 +20,18 @@
   #commentsPopover
   appendTo="body"
   styleClass="lead-comments-popover"
-  (onShow)="onPopoverShow()"
+  (onShow)="onPopoverShow(commentsPopover)"
   (onHide)="onPopoverHide()"
 >
   <section class="lead-comments-panel" aria-label="Comentarios por fase" (mouseenter)="onPanelEnter()" (mouseleave)="onPanelLeave(commentsPopover)">
     <header class="lead-comments-panel__head">
-      <div>
-        <span>Historial resumido</span>
-        <strong>Comentarios por fase</strong>
+      <div class="lead-comments-panel__head-group">
+        <i class="pi pi-comments" aria-hidden="true"></i>
+        <div class="lead-comments-panel__heading">
+          <strong>{{ tipificacionLabel() }}</strong>
+          <span>{{ subtipificacionLabel() }}</span>
+        </div>
       </div>
-      <i class="pi pi-comments" aria-hidden="true"></i>
     </header>
 
     <div class="lead-comments-panel__list">

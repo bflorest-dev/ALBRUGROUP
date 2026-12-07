@@ -53,6 +53,11 @@ describe('AdminSidebarV2Component', () => {
   ];
 
   const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  const pointerEvent = (type: string, pointerType: 'mouse' | 'touch') => {
+    const event = new Event(type, { bubbles: true });
+    Object.defineProperty(event, 'pointerType', { value: pointerType });
+    return event;
+  };
 
   it('mantiene visible el extremo derecho después de cambiar de nivel', async () => {
     TestBed.configureTestingModule({
@@ -106,7 +111,7 @@ describe('AdminSidebarV2Component', () => {
     domainButtons[0].click();
     fixture.detectChanges();
 
-    domainButtons[1].dispatchEvent(new MouseEvent('mouseenter'));
+    domainButtons[1].dispatchEvent(pointerEvent('pointerenter', 'mouse'));
     fixture.detectChanges();
 
     const heading = fixture.nativeElement.querySelector('.admin-nav-v2__panel-header strong') as HTMLElement;
@@ -129,7 +134,7 @@ describe('AdminSidebarV2Component', () => {
     fixture.detectChanges();
 
     const domainButtons = fixture.nativeElement.querySelectorAll('.admin-nav-v2__domain') as NodeListOf<HTMLButtonElement>;
-    domainButtons[0].dispatchEvent(new MouseEvent('mouseenter'));
+    domainButtons[0].dispatchEvent(pointerEvent('pointerenter', 'mouse'));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.admin-nav-v2').classList).not.toContain('admin-nav-v2--open');
 
@@ -147,7 +152,7 @@ describe('AdminSidebarV2Component', () => {
     expect(fixture.nativeElement.querySelector('.admin-nav-v2').classList).not.toContain('admin-nav-v2--open');
 
     const rail = fixture.nativeElement.querySelector('.admin-nav-v2__rail') as HTMLElement;
-    rail.dispatchEvent(new MouseEvent('mouseenter'));
+    rail.dispatchEvent(pointerEvent('pointerenter', 'mouse'));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.admin-nav-v2').classList).not.toContain('admin-nav-v2--open');
 
@@ -158,7 +163,7 @@ describe('AdminSidebarV2Component', () => {
     expect(fixture.nativeElement.querySelector('.admin-nav-v2').classList).toContain('admin-nav-v2--open');
     expect(breadcrumbs.textContent).toContain('Plataformas');
 
-    domainButtons[1].dispatchEvent(new MouseEvent('mouseenter'));
+    domainButtons[1].dispatchEvent(pointerEvent('pointerenter', 'mouse'));
     fixture.detectChanges();
     expect(breadcrumbs.textContent).toContain('Plataformas');
   });
@@ -202,7 +207,7 @@ describe('AdminSidebarV2Component', () => {
 
     const backdrop = fixture.nativeElement.querySelector('.admin-nav-v2__focus-layer') as HTMLButtonElement;
     expect(backdrop.disabled).toBe(false);
-    backdrop.dispatchEvent(new MouseEvent('mouseenter'));
+    backdrop.dispatchEvent(pointerEvent('pointerenter', 'mouse'));
     await new Promise((resolve) => setTimeout(resolve, 200));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.admin-nav-v2').classList).not.toContain('admin-nav-v2--open');
@@ -213,6 +218,32 @@ describe('AdminSidebarV2Component', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.admin-nav-v2').classList).not.toContain('admin-nav-v2--open');
+  });
+
+  it('abre con toque y no lo cierra por una salida táctil del rail', async () => {
+    TestBed.configureTestingModule({
+      imports: [AdminSidebarV2Component],
+      providers: [provideRouter([])]
+    });
+
+    const fixture = TestBed.createComponent(AdminSidebarV2Component);
+    fixture.componentRef.setInput('items', multiDomainItems);
+    fixture.componentRef.setInput('domainDefinitions', multiDomains);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement.querySelector('.admin-nav-v2') as HTMLElement;
+    const domain = fixture.nativeElement.querySelector('.admin-nav-v2__domain') as HTMLButtonElement;
+    domain.dispatchEvent(pointerEvent('pointerenter', 'touch'));
+    fixture.detectChanges();
+    expect(root.classList).not.toContain('admin-nav-v2--open');
+
+    domain.click();
+    fixture.detectChanges();
+    root.dispatchEvent(pointerEvent('pointerleave', 'touch'));
+    await new Promise((resolve) => setTimeout(resolve, 220));
+    fixture.detectChanges();
+
+    expect(root.classList).toContain('admin-nav-v2--open');
   });
 
   it('abre la asistencia desde el indicador compacto y retransmite la acción elegida', async () => {

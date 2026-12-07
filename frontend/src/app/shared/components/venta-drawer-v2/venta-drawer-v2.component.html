@@ -484,11 +484,13 @@
                 <label><span>Subtipificación</span><p-select formControlName="codigoSubtipificacion" [options]="subtipificaciones" optionLabel="codigo" optionValue="codigo" placeholder="Seleccionar" appendTo="body" (onChange)="subtipificacionSelected.emit($event.value)" /></label>
                 <div class="venta-v2__comment">
                   <label for="venta-v2-comment-input"><span>Comentario <small>(opcional)</small></span></label>
-                  <div class="venta-v2__comment-row">
+                  <div class="venta-v2__comment-field">
                     <input id="venta-v2-comment-input" pInputText formControlName="comentario" placeholder="Agrega contexto útil para la siguiente gestión" />
                     <app-lead-comments-popover
                       [compact]="true"
                       triggerLabel="Ver comentarios por fase"
+                      [tipificacion]="detail?.tipificacionActual"
+                      [subtipificacion]="detail?.subtipificacionActual"
                       [comentarioPreventa]="detail?.comentarioPreventa"
                       [comentarioValidaciones]="detail?.comentarioValidaciones"
                       [comentarioSeguimiento]="detail?.comentarioSeguimiento"

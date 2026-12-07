@@ -4,8 +4,8 @@
   [class.admin-nav-v2--guided]="attendanceGuided()"
   [attr.inert]="drawerOverlayOpen() ? '' : null"
   [attr.aria-hidden]="drawerOverlayOpen() ? 'true' : null"
-  (mouseenter)="cancelClose()"
-  (mouseleave)="scheduleClose()"
+  (pointerenter)="cancelClose()"
+  (pointerleave)="scheduleClose($event)"
 >
   <button
     type="button"
@@ -13,15 +13,15 @@
     aria-label="Cerrar navegación"
     tabindex="-1"
     [disabled]="!isPanelOpen()"
-    (mouseenter)="scheduleClose()"
-    (mouseleave)="cancelClose()"
+    (pointerenter)="scheduleClose($event)"
+    (pointerleave)="cancelClose()"
     (click)="closeFromFocusLayer()"
   ></button>
 
   <aside
     class="admin-nav-v2__rail"
     [attr.aria-label]="'Navegación principal de ' + roleLabel()"
-    (mouseenter)="openRail()"
+    (pointerenter)="openRail($event)"
   >
     <button
       type="button"
@@ -45,8 +45,8 @@
           [attr.aria-controls]="'admin-context-panel'"
           [pTooltip]="domain.label"
           tooltipPosition="right"
-          (mouseenter)="openDomain(domain, $event)"
-          (mouseleave)="resumeRailOpenIntent()"
+          (pointerenter)="openDomain(domain, $event)"
+          (pointerleave)="resumeRailOpenIntent($event)"
           (focus)="openDomain(domain, $event)"
           (click)="selectDomain(domain, $event)"
         >

@@ -158,7 +158,7 @@ export class VentaDrawerV2Component implements OnChanges, OnDestroy {
   protected readonly editingSection = signal<EditableSection>(null);
   protected readonly planEditing = signal(false);
   protected readonly coordinatePasteMessage = signal<string | null>(null);
-  protected readonly historyFilter = signal<'TODO' | 'COMENTARIOS' | 'TIPIFICACION' | 'ASIGNACION'>('TODO');
+  protected readonly historyFilter = signal<'TODO' | 'COMENTARIOS' | 'TIPIFICACION' | 'ASIGNACION'>('COMENTARIOS');
   protected readonly sectionSaving = signal(false);
   protected readonly tecnologiaOptions: Tecnologia[] = ['HFC', 'FTTH', 'HIBRIDA'];
   protected readonly providerCopyState = signal<'idle' | 'success' | 'error'>('idle');
@@ -186,6 +186,7 @@ export class VentaDrawerV2Component implements OnChanges, OnDestroy {
         this.document.body.style.overflow = 'hidden';
         this.document.documentElement.style.overflow = 'hidden';
         this.activeTab.set('datos');
+        this.historyFilter.set('COMENTARIOS');
         this.summaryOpen.set(true);
         this.editingSection.set(null);
         this.planEditing.set(false);
@@ -222,6 +223,9 @@ export class VentaDrawerV2Component implements OnChanges, OnDestroy {
 
   protected setTab(tab: VentaDrawerTab): void {
     this.activeTab.set(tab);
+    if (tab === 'historial') {
+      this.historyFilter.set('COMENTARIOS');
+    }
     this.editingSection.set(null);
     this.planEditing.set(false);
     this.coordinatePasteMessage.set(null);

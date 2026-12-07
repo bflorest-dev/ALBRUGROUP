@@ -746,6 +746,16 @@ section:focus-visible {
   background: color-mix(in srgb, var(--admin-panel-bg-deep) 82%, #000000 18%);
 }
 
+@media (pointer: coarse) {
+  .admin-nav-v2__status,
+  .admin-nav-v2__profile-trigger,
+  .admin-nav-v2__close,
+  .admin-nav-v2__breadcrumbs button {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .admin-nav-v2__brand::after {
     animation: none;

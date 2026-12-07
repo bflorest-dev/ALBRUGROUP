@@ -280,8 +280,8 @@
 
     <section class="table-shell">
       <p-table
-        [value]="rows()"
-        dataKey="idLead"
+        [value]="displayRows()"
+        dataKey="boardRowKey"
         [loading]="loading()"
         [rowHover]="true"
         [scrollable]="true"
@@ -331,9 +331,34 @@
             <td [attr.colspan]="tableColumnCount()">{{ groupLabel(row) }}</td>
           </tr>
         }
-        <tr class="board-row" [class.board-row--consulta]="isConsulta(row)" tabindex="0" aria-label="Abrir detalle del lead" (click)="onRowClick(row)" (keydown.enter)="onRowClick(row)">
+        <tr
+          class="board-row"
+          [class.board-row--consulta]="isConsulta(row)"
+          [class.board-row--last-reviewed]="isLastReviewed(row)"
+          [class.board-row--shortcut]="isShortcutRow(row)"
+          tabindex="0"
+          [attr.aria-label]="rowAriaLabel(row)"
+          (click)="onRowClick(row)"
+          (keydown.enter)="onRowClick(row)"
+        >
           <td class="cell-date cell-ingreso">
             <div class="date-cell">
+              @if (isShortcutRow(row)) {
+                <div class="date-cell__shortcut-tools">
+                  <button
+                    pButton
+                    type="button"
+                    text
+                    icon="pi pi-thumbtack"
+                    [class.pin-button--active]="isPinned(row)"
+                    [attr.aria-label]="isPinned(row) ? 'Desanclar lead' : 'Anclar lead'"
+                    [attr.aria-pressed]="isPinned(row)"
+                    (click)="togglePinned(row, $event)"
+                    (keydown.enter)="$event.stopPropagation()"
+                    (keydown.space)="$event.stopPropagation()"
+                  ></button>
+                </div>
+              }
               <strong>{{ formatIngreso(row) }}</strong>
               <span>{{ formatIngresoTime(row) || 'VENTA' }}</span>
             </div>
@@ -407,6 +432,8 @@
                       triggerClass="comment-icon"
                       [compact]="true"
                       triggerLabel="Ver comentarios del lead"
+                      [tipificacion]="row.codigoTipificacionBandeja ?? row.codigoTipificacionActual"
+                      [subtipificacion]="row.codigoSubtipificacionBandeja ?? row.codigoSubtipificacionActual"
                       [comentarioPreventa]="row.comentarioPreventa"
                       [comentarioValidaciones]="row.comentarioValidaciones"
                       [comentarioSeguimiento]="row.comentarioSeguimiento"

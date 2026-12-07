@@ -132,16 +132,60 @@ app-venta-drawer-v2 {
   .venta-v2__dock label { min-width: 0; }
   .venta-v2__dock .venta-v2__comment { width: 100%; }
   .venta-v2__comment small { color: color-mix(in srgb, var(--venta-muted) 78%, white); font-size: inherit; font-weight: 500; }
-  .venta-v2__comment-row { align-items: stretch; display: grid; gap: .45rem; grid-template-columns: minmax(0, 1fr) auto; min-width: 0; }
-  .venta-v2__comment-row > input { min-width: 0; width: 100%; }
-  .venta-v2__comment-trigger { background: #fff; border-color: var(--venta-line); color: var(--venta-accent); }
-  .venta-v2__comment-trigger:hover { background: color-mix(in srgb, var(--venta-accent) 7%, #fff); border-color: color-mix(in srgb, var(--venta-accent) 42%, var(--venta-line)); }
+  .venta-v2__comment-field { min-width: 0; position: relative; }
+  .venta-v2__comment-field > input { min-width: 0; padding-inline-end: 3.35rem; width: 100%; }
+  .venta-v2__comment-field app-lead-comments-popover { display: block; inset-block: 1px; inset-inline-end: 1px; position: absolute; z-index: 2; }
+  .venta-v2__comment-field app-lead-comments-popover .venta-v2__comment-trigger {
+    align-items: center;
+    background: transparent;
+    block-size: 100%;
+    border: 0;
+    border-radius: 0 .32rem .32rem 0;
+    box-shadow: none;
+    color: var(--venta-accent);
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    min-block-size: 0;
+    min-inline-size: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0 .55rem;
+    transition: background-color 150ms ease-out, color 150ms ease-out;
+    width: 100%;
+  }
+  .venta-v2__comment-field app-lead-comments-popover .venta-v2__comment-trigger:hover,
+  .venta-v2__comment-field app-lead-comments-popover .venta-v2__comment-trigger[aria-expanded='true'] { background: color-mix(in srgb, var(--venta-accent) 8%, transparent); }
+  .venta-v2__comment-field app-lead-comments-popover .venta-v2__comment-trigger:focus-visible { outline: 2px solid color-mix(in srgb, var(--venta-accent) 74%, white); outline-offset: -2px; }
 }
 
 /* Comentarios por fase: panel legible para textos cortos o extensos. */
 .p-popover.lead-comments-popover {
   max-width: min(31rem, calc(100vw - 1.5rem));
   z-index: 1500 !important;
+}
+
+.p-popover.lead-comments-popover[data-comments-placement='left'] {
+  margin-block-start: 0;
+}
+
+.p-popover.lead-comments-popover[data-comments-placement='left']::before,
+.p-popover.lead-comments-popover[data-comments-placement='left']::after {
+  bottom: auto;
+  left: 100%;
+  margin-left: 0;
+  top: var(--comments-arrow-top, 50%);
+  transform: translateY(-50%);
+}
+
+.p-popover.lead-comments-popover[data-comments-placement='left']::before {
+  border-color: transparent transparent transparent rgba(255, 255, 255, .14);
+  border-width: .48rem 0 .48rem .48rem;
+}
+
+.p-popover.lead-comments-popover[data-comments-placement='left']::after {
+  border-color: transparent transparent transparent #171b22;
+  border-width: .36rem 0 .36rem .36rem;
+  margin-left: -1px;
 }
 
 .lead-comments-popover .p-popover-content { padding: 0; }
@@ -160,18 +204,19 @@ app-venta-drawer-v2 {
 }
 
 .lead-comments-panel__head {
-  align-items: center;
   border-bottom: 1px solid rgba(255, 255, 255, .15);
   display: flex;
-  gap: .75rem;
-  justify-content: space-between;
-  padding: .75rem .85rem .65rem;
+  justify-content: center;
+  padding: .5rem .85rem .48rem;
 }
 
-.lead-comments-panel__head > div { display: grid; gap: .18rem; min-width: 0; }
-.lead-comments-panel__head span { color: rgba(255, 255, 255, .62); font-size: .63rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.lead-comments-panel__head strong { color: #fff; font-size: .78rem; }
-.lead-comments-panel__head > i { color: #7f7dff; font-size: .95rem; }
+.lead-comments-panel__head-group { align-items: center; display: grid; gap: .5rem; grid-template-columns: auto minmax(0, 1fr); max-width: 100%; min-width: 0; text-align: start; }
+.lead-comments-panel__heading { display: grid; gap: .06rem; min-width: 0; max-width: 100%; }
+.lead-comments-panel__head span,
+.lead-comments-panel__head strong { overflow-wrap: anywhere; }
+.lead-comments-panel__head span { color: rgba(255, 255, 255, .68); font-size: .7rem; font-weight: 650; line-height: 1.2; }
+.lead-comments-panel__head strong { color: #fff; font-size: .8rem; line-height: 1.2; }
+.lead-comments-panel__head-group > i { color: #7f7dff; font-size: .98rem; }
 
 .lead-comments-panel__list { display: grid; gap: .5rem; padding: .7rem .85rem .85rem; }
 .lead-comments-panel__item { display: grid; gap: .28rem; min-inline-size: 0; }

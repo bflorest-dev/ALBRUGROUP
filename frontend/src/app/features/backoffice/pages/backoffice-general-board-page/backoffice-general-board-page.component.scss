@@ -382,6 +382,66 @@
   text-align: center;
 }
 
+.date-cell {
+  grid-template-columns: 1.2rem minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  position: relative;
+}
+
+.date-cell > strong,
+.date-cell > span {
+  grid-column: 2;
+}
+
+.cell-ingreso {
+  position: relative;
+}
+
+.date-cell__shortcut-tools {
+  align-items: center;
+  display: inline-flex;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  justify-content: center;
+  width: 1.2rem;
+}
+
+.pin-button {
+  align-items: center;
+  border-radius: 0.28rem;
+  display: inline-flex;
+  height: 1.45rem;
+  justify-content: center;
+  width: 1.45rem;
+}
+
+.pin-button {
+  color: color-mix(in srgb, var(--board-muted) 78%, #ffffff 22%);
+  opacity: 0.72;
+  padding: 0;
+  transition: background-color 150ms ease-out, color 150ms ease-out, scale 150ms ease-out;
+}
+
+.pin-button:hover,
+.pin-button:focus-visible,
+.pin-button--active {
+  color: var(--board-signal);
+  opacity: 1;
+}
+
+.pin-button--active {
+  background: color-mix(in srgb, var(--board-signal) 12%, transparent);
+}
+
+.pin-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--board-signal) 70%, #ffffff 30%);
+  outline-offset: 2px;
+}
+
+.pin-button:active {
+  scale: 0.94;
+}
+
 .client-cell {
   display: grid;
   gap: 0.1rem;
@@ -562,6 +622,26 @@ app-tipification-stack {
 
 .board-row--consulta:hover > td {
   opacity: 1;
+}
+
+.board-row--last-reviewed > td {
+  background: color-mix(in srgb, var(--board-signal) 14%, #ffffff 86%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--board-signal) 24%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--board-signal) 24%, transparent);
+  opacity: 1;
+}
+
+.board-row--last-reviewed:hover > td {
+  background: color-mix(in srgb, var(--board-signal) 19%, #ffffff 81%);
+}
+
+.board-row--shortcut > td {
+  background: color-mix(in srgb, var(--board-signal) 8%, #ffffff 92%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--board-signal) 18%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--board-signal) 18%, transparent);
+  opacity: 1;
+}
+
+.board-row--shortcut:hover > td {
+  background: color-mix(in srgb, var(--board-signal) 13%, #ffffff 87%);
 }
 
 .board-row:focus-visible > td {

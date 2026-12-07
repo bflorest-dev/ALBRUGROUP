@@ -194,6 +194,7 @@ export class AdminSidebarV2Component implements OnDestroy {
       this.closePanel();
       return;
     }
+    if (event?.type === 'pointerenter' && !this.isMousePointerEvent(event)) return;
     this.rememberRailTrigger(event);
     this.cancelClose();
     const committedDomainId = this.committedDomainId();
@@ -204,7 +205,7 @@ export class AdminSidebarV2Component implements OnDestroy {
       this.showDomain(domain, path);
     };
 
-    if (event?.type === 'mouseenter' && !this.isPanelOpen()) {
+    if (event?.type === 'pointerenter' && !this.isPanelOpen()) {
       this.scheduleHoverOpen(showDomain);
       return;
     }
@@ -223,11 +224,12 @@ export class AdminSidebarV2Component implements OnDestroy {
     this.confirmPanelSelection();
   }
 
-  protected openRail(): void {
+  protected openRail(event?: Event): void {
     if (this.drawerOverlayOpen()) {
       this.closePanel();
       return;
     }
+    if (event?.type === 'pointerenter' && !this.isMousePointerEvent(event)) return;
     this.cancelClose();
     if (this.isPanelOpen()) return;
 
@@ -244,11 +246,12 @@ export class AdminSidebarV2Component implements OnDestroy {
     });
   }
 
-  protected resumeRailOpenIntent(): void {
+  protected resumeRailOpenIntent(event?: Event): void {
     if (this.drawerOverlayOpen()) {
       this.cancelHoverOpen();
       return;
     }
+    if (event && !this.isMousePointerEvent(event)) return;
     if (!this.isPanelOpen()) this.openRail();
   }
 
@@ -342,7 +345,8 @@ export class AdminSidebarV2Component implements OnDestroy {
     this.navigationDismissed.emit();
   }
 
-  protected scheduleClose(): void {
+  protected scheduleClose(event?: Event): void {
+    if (event && !this.isMousePointerEvent(event)) return;
     if (this.attendanceGuided() || this.overlayMode() || this.drawerOverlayOpen()) return;
     this.cancelHoverOpen();
     this.cancelClose();
@@ -491,6 +495,11 @@ export class AdminSidebarV2Component implements OnDestroy {
       clearTimeout(this.hoverOpenTimer);
       this.hoverOpenTimer = undefined;
     }
+  }
+
+  private isMousePointerEvent(event: Event): boolean {
+    if (event.type === 'mouseenter' || event.type === 'mouseleave') return true;
+    return event.type.startsWith('pointer') && (event as PointerEvent).pointerType === 'mouse';
   }
 
   private confirmPanelSelection(): void {

@@ -61,6 +61,11 @@ type SortDirection = 'asc' | 'desc';
 type GroupMode = 'SIN_AGRUPAR' | 'ESTADO' | 'PLAN' | 'TIPIFICACION' | 'SUBTIPIFICACION' | 'ULTIMO_GESTOR' | 'ASESOR_PREVENTA' | 'DEPARTAMENTO' | 'PROVINCIA' | 'DISTRITO';
 type FilterColumn = 'NINGUNO' | 'DEPARTAMENTO' | 'ESTADO' | 'PLAN' | 'ULTIMO_GESTOR';
 type Option<T extends string = string> = { label: string; value: T };
+type ShortcutKind = 'LAST_REVIEWED' | 'PINNED';
+type BoardTableRow = LeadBandejaVentaResponse & {
+  boardRowKey: string;
+  shortcutKind?: ShortcutKind;
+};
 
 const DEFAULT_PLAN_OFERTA_FILTERS: PlanOfertaFilterState = {
   tienePrecioPromocional: true,
@@ -114,9 +119,29 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
   private static readonly DEFAULT_DIRECTION: SortDirection = 'desc';
   private static readonly SEARCH_DEBOUNCE_MS = 320;
   private static readonly REALTIME_RELOAD_DEBOUNCE_MS = 600;
+  private static readonly LAST_REVIEWED_STORAGE_KEY = 'backoffice.general.last-reviewed-lead';
+  private static readonly PINNED_STORAGE_KEY = 'backoffice.general.pinned-lead';
 
   protected readonly pageSize = 15;
   protected readonly rows = signal<LeadBandejaVentaResponse[]>([]);
+  private readonly shortcutRows = signal<Map<number, LeadBandejaVentaResponse>>(new Map());
+  protected readonly lastReviewedLeadId = signal<number | null>(this.readStoredLeadId(BackofficeGeneralBoardPageComponent.LAST_REVIEWED_STORAGE_KEY));
+  protected readonly pinnedLeadId = signal<number | null>(this.readStoredLeadId(BackofficeGeneralBoardPageComponent.PINNED_STORAGE_KEY));
+  protected readonly displayRows = computed<BoardTableRow[]>(() => {
+    const currentRows = this.rows();
+    const cachedShortcuts = this.shortcutRows();
+    const displayed: BoardTableRow[] = [];
+    const addShortcut = (idLead: number | null, kind: ShortcutKind) => {
+      if (!idLead) return;
+      const row = cachedShortcuts.get(idLead) ?? currentRows.find((item) => item.idLead === idLead);
+      if (row) displayed.push(this.asBoardTableRow(row, `shortcut:${kind}:${idLead}`, kind));
+    };
+
+    const shortcutId = this.pinnedLeadId() ?? this.lastReviewedLeadId();
+    addShortcut(shortcutId, this.pinnedLeadId() ? 'PINNED' : 'LAST_REVIEWED');
+    displayed.push(...currentRows.map((row) => this.asBoardTableRow(row, `normal:${row.idLead}`)));
+    return displayed;
+  });
   protected readonly total = signal(0);
   protected readonly page = signal(0);
   protected readonly loading = signal(false);
@@ -192,6 +217,7 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
   } | null>(null);
   protected readonly consultaFromConflict = signal(false);
   private selectedLeadId = signal<number | null>(null);
+  private activeLeadRow = signal<LeadBandejaVentaResponse | null>(null);
   private failedDetailRow = signal<LeadBandejaVentaResponse | null>(null);
   private planOfertaLoadSequence = 0;
   private pendingPostventaConfirmation: ((confirmed: boolean) => void) | null = null;
@@ -513,6 +539,7 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
     await this.providerScope.load();
     await this.loadCatalogo();
     await Promise.all([this.loadRows(), this.loadDepartamentos(), this.loadFilterCatalogs()]);
+    await this.hydrateStoredShortcuts();
     this.startRealtime();
   }
 
@@ -579,6 +606,7 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
     this.actionMessage.set(null);
     this.releaseError.set(null);
     this.selectedLeadId.set(row.idLead);
+    this.activeLeadRow.set(row);
     this.detail.set(null);
     this.drawerMode.set('consulta');
     this.eventos.set([]);
@@ -694,9 +722,139 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
       }
     }
 
+    this.rememberLastReviewedLead();
     this.resetDrawer();
     void this.loadRows();
     return true;
+  }
+
+  private rememberLastReviewedLead(): void {
+    const idLead = this.selectedLeadId();
+    const detail = this.detail();
+    if (!idLead || !detail) return;
+    const previousId = this.lastReviewedLeadId();
+    const currentRow = this.rows().find((row) => row.idLead === idLead) ?? this.activeLeadRow();
+    const shortcutRow = this.mergeDetailIntoRow(currentRow ?? { idLead }, detail);
+    this.lastReviewedLeadId.set(idLead);
+    this.persistStoredLeadId(BackofficeGeneralBoardPageComponent.LAST_REVIEWED_STORAGE_KEY, idLead);
+    this.setShortcutRow(shortcutRow);
+    this.removeShortcutRowIfUnused(previousId);
+    void this.refreshShortcutRow(idLead, shortcutRow);
+  }
+
+  private asBoardTableRow(row: LeadBandejaVentaResponse, boardRowKey: string, shortcutKind?: ShortcutKind): BoardTableRow {
+    return shortcutKind ? { ...row, boardRowKey, shortcutKind } : { ...row, boardRowKey };
+  }
+
+  private async hydrateStoredShortcuts(): Promise<void> {
+    const ids = [...new Set([this.lastReviewedLeadId(), this.pinnedLeadId()].filter((id): id is number => id !== null))];
+    await Promise.all(ids.map((idLead) => this.refreshShortcutRow(
+      idLead,
+      this.rows().find((row) => row.idLead === idLead) ?? { idLead }
+    )));
+  }
+
+  private async refreshShortcutRow(idLead: number, fallback: LeadBandejaVentaResponse): Promise<void> {
+    try {
+      const detail = await firstValueFrom(this.leadService.obtenerDetalleConsulta(idLead));
+      if (this.isShortcutTracked(idLead)) {
+        this.setShortcutRow(this.mergeDetailIntoRow(fallback, detail));
+      }
+    } catch {
+      this.setShortcutRow(fallback);
+    }
+  }
+
+  private mergeDetailIntoRow(fallback: LeadBandejaVentaResponse, detail: LeadDetalleResponse): LeadBandejaVentaResponse {
+    return {
+      ...fallback,
+      idLead: fallback.idLead,
+      prefijo: detail.prefijo ?? fallback.prefijo,
+      lead: detail.lead ?? fallback.lead,
+      usermeta: detail.usermeta ?? fallback.usermeta,
+      etapaActual: detail.etapa ?? fallback.etapaActual,
+      estadoSeguimiento: detail.estadoSeguimiento ?? fallback.estadoSeguimiento,
+      tipoDocumento: detail.tipoDocumento ?? fallback.tipoDocumento,
+      numeroDocumento: detail.numeroDocumentoTitularServicio ?? detail.numeroDocumento ?? fallback.numeroDocumento,
+      nombreCliente: detail.nombreTitular ?? fallback.nombreCliente,
+      departamentoGrupo: detail.departamentoDomicilio ?? fallback.departamentoGrupo,
+      origen: detail.origen ?? fallback.origen,
+      codigoTipificacionActual: detail.tipificacionActual ?? fallback.codigoTipificacionActual,
+      codigoSubtipificacionActual: detail.subtipificacionActual ?? fallback.codigoSubtipificacionActual,
+      codigoTipificacionBandeja: detail.tipificacionActual ?? fallback.codigoTipificacionBandeja,
+      codigoSubtipificacionBandeja: detail.subtipificacionActual ?? fallback.codigoSubtipificacionBandeja,
+      proveedor: detail.plan?.nombreProveedor
+        ?? detail.nombreProveedorPlan
+        ?? detail.nombreProveedorCampana
+        ?? detail.nombreProveedorEquipo
+        ?? fallback.proveedor,
+      plan: detail.plan?.nombre ?? detail.nombrePlan ?? fallback.plan,
+      precioPlan: detail.plan?.precio ?? detail.precioPlan ?? fallback.precioPlan,
+      precioFinal: detail.precioFinal ?? fallback.precioFinal,
+      precioAdicionales: detail.precioAdicionales ?? fallback.precioAdicionales,
+      createdAt: detail.lastEntryAt ?? fallback.createdAt,
+      lastEntryAt: detail.lastEntryAt ?? fallback.lastEntryAt,
+      fechaIngresoEtapa: detail.fechaIngresoEtapa ?? fallback.fechaIngresoEtapa,
+      sec: detail.sec ?? fallback.sec,
+      sot: detail.sot ?? fallback.sot,
+      customerId: detail.customerId ?? fallback.customerId,
+      requiereSecSotVenta: detail.requiereSecSotVenta ?? fallback.requiereSecSotVenta,
+      nombreAsesorUltimaGestion: detail.nombreAsesorAsignado ?? fallback.nombreAsesorUltimaGestion,
+      fechaProgramacion: detail.fechaProgramacion ?? fallback.fechaProgramacion,
+      horaProgramada: detail.horaProgramada ?? fallback.horaProgramada,
+      fechaRechazo: detail.fechaRechazo ?? fallback.fechaRechazo,
+      fechaRelevante: detail.fechaRelevante ?? fallback.fechaRelevante,
+      horaRelevante: detail.horaRelevante ?? fallback.horaRelevante,
+      fechaRelevanteAt: detail.fechaRelevanteAt ?? fallback.fechaRelevanteAt,
+      tipoFechaRelevante: detail.tipoFechaRelevante ?? fallback.tipoFechaRelevante,
+      comentarioLead: detail.comentario ?? fallback.comentarioLead,
+      comentarioTipificacion: detail.comentario ?? fallback.comentarioTipificacion,
+      comentarioPreventa: detail.comentarioPreventa ?? fallback.comentarioPreventa,
+      comentarioValidaciones: detail.comentarioValidaciones ?? fallback.comentarioValidaciones,
+      comentarioSeguimiento: detail.comentarioSeguimiento ?? fallback.comentarioSeguimiento
+    };
+  }
+
+  private setShortcutRow(row: LeadBandejaVentaResponse): void {
+    this.shortcutRows.update((current) => {
+      const next = new Map(current);
+      next.set(row.idLead, row);
+      return next;
+    });
+  }
+
+  private removeShortcutRowIfUnused(idLead: number | null): void {
+    if (!idLead || this.isShortcutTracked(idLead)) return;
+    this.shortcutRows.update((current) => {
+      if (!current.has(idLead)) return current;
+      const next = new Map(current);
+      next.delete(idLead);
+      return next;
+    });
+  }
+
+  private isShortcutTracked(idLead: number): boolean {
+    return this.lastReviewedLeadId() === idLead || this.pinnedLeadId() === idLead;
+  }
+
+  private readStoredLeadId(key: string): number | null {
+    if (typeof window === 'undefined') return null;
+    try {
+      const value = Number(window.sessionStorage.getItem(key));
+      return Number.isInteger(value) && value > 0 ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private persistStoredLeadId(key: string, idLead: number | null): void {
+    if (typeof window === 'undefined') return;
+    try {
+      if (idLead) window.sessionStorage.setItem(key, String(idLead));
+      else window.sessionStorage.removeItem(key);
+    } catch {
+      // El indicador sigue funcionando en memoria si el navegador bloquea sessionStorage.
+    }
   }
 
   private resetDrawer(): void {
@@ -704,6 +862,7 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
     this.drawerMode.set('consulta');
     this.detail.set(null);
     this.selectedLeadId.set(null);
+    this.activeLeadRow.set(null);
     this.assignmentHeld = false;
     this.releaseError.set(null);
     this.actionMessage.set(null);
@@ -1736,10 +1895,6 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
     return `${this.formatInstantDate(value)} ${this.formatInstantTime(value)}`;
   }
 
-  protected commentText(row: LeadBandejaVentaResponse): string {
-    return (row.comentarioLead ?? '').trim();
-  }
-
   protected hasComments(row: LeadBandejaVentaResponse): boolean {
     return [
       row.comentarioPreventa,
@@ -1747,6 +1902,39 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
       row.comentarioSeguimiento,
       row.comentarioLead
     ].some((comment) => String(comment ?? '').trim().length > 0);
+  }
+
+  protected isLastReviewed(row: LeadBandejaVentaResponse): boolean {
+    return this.lastReviewedLeadId() === row.idLead;
+  }
+
+  protected isPinned(row: LeadBandejaVentaResponse): boolean {
+    return this.pinnedLeadId() === row.idLead;
+  }
+
+  protected isShortcutRow(row: BoardTableRow): boolean {
+    return row.shortcutKind !== undefined;
+  }
+
+  protected rowAriaLabel(row: BoardTableRow): string {
+    const labels = [
+      this.isLastReviewed(row) ? 'Último lead revisado' : '',
+      this.isShortcutRow(row) && this.isPinned(row) ? 'Lead anclado' : '',
+    ].filter(Boolean);
+    return `${labels.length ? `${labels.join('. ')}. ` : ''}Abrir detalle del lead`;
+  }
+
+  protected togglePinned(row: LeadBandejaVentaResponse, event: Event): void {
+    event.stopPropagation();
+    const previousId = this.pinnedLeadId();
+    const nextId = previousId === row.idLead ? null : row.idLead;
+    this.pinnedLeadId.set(nextId);
+    this.persistStoredLeadId(BackofficeGeneralBoardPageComponent.PINNED_STORAGE_KEY, nextId);
+    if (nextId) {
+      this.setShortcutRow(row);
+      void this.refreshShortcutRow(nextId, row);
+    }
+    this.removeShortcutRowIfUnused(previousId);
   }
 
   protected isConsulta(row: LeadBandejaVentaResponse): boolean {
@@ -1795,11 +1983,13 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
     }
   }
 
-  protected showGroupHeader(index: number, row: LeadBandejaVentaResponse): boolean {
+  protected showGroupHeader(index: number, row: BoardTableRow): boolean {
     if (this.groupBy() === 'SIN_AGRUPAR') {
       return false;
     }
-    const previous = this.rows()[index - 1];
+    if (this.isShortcutRow(row)) return false;
+    const previous = this.displayRows()[index - 1];
+    if (!previous || this.isShortcutRow(previous)) return true;
     return !previous || this.groupLabel(previous) !== this.groupLabel(row);
   }
 
