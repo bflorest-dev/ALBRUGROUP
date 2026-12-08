@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+  OnDestroy,
   computed,
   effect,
   inject,
@@ -28,7 +29,8 @@ let nextSidebarAttendanceId = 0;
   styleUrl: './sidebar-attendance-picker.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class SidebarAttendancePickerComponent {
+export class SidebarAttendancePickerComponent implements OnDestroy {
+  private readonly confirmationLockMs = 5000;
   protected readonly menuId = `sidebar-attendance-menu-${nextSidebarAttendanceId++}`;
   readonly statusLabel = input('OFFLINE');
   readonly statusColor = input('#8f96ad');
@@ -52,8 +54,11 @@ export class SidebarAttendancePickerComponent {
 
   protected readonly isOpen = signal(false);
   protected readonly pendingConfirmation = signal<AttendanceActionOption | null>(null);
+  protected readonly confirmationSecondsRemaining = signal(0);
   private readonly lunchAcknowledged = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private confirmationTimerId: number | null = null;
+  private confirmationUnlockAt = 0;
 
   protected readonly showLunchWait = computed(() => this.lunchWaitVisible() && !this.lunchAcknowledged());
   protected readonly lunchDurationLabel = computed(() => {
@@ -104,6 +109,7 @@ export class SidebarAttendancePickerComponent {
   close(): void {
     this.isOpen.set(false);
     this.pendingConfirmation.set(null);
+    this.clearConfirmationTimer();
   }
 
   protected toggleOpen(): void {
@@ -119,6 +125,7 @@ export class SidebarAttendancePickerComponent {
 
     if (action.actionId === 'REGISTRAR_SALIDA') {
       this.pendingConfirmation.set(action);
+      this.startConfirmationTimer();
       window.setTimeout(() => {
         this.host.nativeElement
           .querySelector<HTMLElement>('.sidebar-attendance__confirm-cancel')
@@ -132,12 +139,13 @@ export class SidebarAttendancePickerComponent {
 
   protected confirmPendingAction(): void {
     const actionId = this.pendingConfirmation()?.actionId;
-    if (actionId) this.confirmAction(actionId);
+    if (actionId && this.confirmationSecondsRemaining() === 0) this.confirmAction(actionId);
   }
 
   protected cancelPendingAction(): void {
     const actionKey = this.pendingConfirmation()?.key;
     this.pendingConfirmation.set(null);
+    this.clearConfirmationTimer();
 
     if (actionKey) {
       window.setTimeout(() => {
@@ -167,7 +175,38 @@ export class SidebarAttendancePickerComponent {
 
   private confirmAction(actionId: AttendanceActionId): void {
     this.pendingConfirmation.set(null);
+    this.clearConfirmationTimer();
     this.isOpen.set(false);
     this.actionSelected.emit(actionId);
+  }
+
+  ngOnDestroy(): void {
+    this.clearConfirmationTimer();
+  }
+
+  private startConfirmationTimer(): void {
+    this.clearConfirmationTimer();
+    this.confirmationUnlockAt = performance.now() + this.confirmationLockMs;
+    this.confirmationSecondsRemaining.set(Math.ceil(this.confirmationLockMs / 1000));
+    this.confirmationTimerId = window.setInterval(() => {
+      const secondsRemaining = Math.max(
+        0,
+        Math.ceil((this.confirmationUnlockAt - performance.now()) / 1000)
+      );
+      this.confirmationSecondsRemaining.set(secondsRemaining);
+
+      if (secondsRemaining === 0) {
+        this.clearConfirmationTimer();
+      }
+    }, 100);
+  }
+
+  private clearConfirmationTimer(): void {
+    if (this.confirmationTimerId !== null) {
+      window.clearInterval(this.confirmationTimerId);
+      this.confirmationTimerId = null;
+    }
+    this.confirmationUnlockAt = 0;
+    this.confirmationSecondsRemaining.set(0);
   }
 }

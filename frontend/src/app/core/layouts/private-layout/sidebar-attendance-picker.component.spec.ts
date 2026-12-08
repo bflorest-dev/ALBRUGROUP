@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { AttendanceActionOption } from '../../../shared/models/schedule/estado-asistencia';
 import { SidebarAttendancePickerComponent } from './sidebar-attendance-picker.component';
 
@@ -74,6 +74,41 @@ describe('SidebarAttendancePickerComponent', () => {
     fixture.componentInstance['confirmPendingAction']();
     expect(emitted).toEqual(['REGISTRAR_SALIDA']);
   });
+
+  it('bloquea la confirmación durante cinco segundos y luego la habilita', fakeAsync(() => {
+    const fixture = createFixture();
+    const emitted: string[] = [];
+    fixture.componentInstance.actionSelected.subscribe((action) => emitted.push(action));
+
+    fixture.componentInstance.open();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('[data-action-key="offline"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const confirmButton = fixture.nativeElement.querySelector(
+      '.sidebar-attendance__confirm-submit'
+    ) as HTMLButtonElement;
+    expect(confirmButton.disabled).toBe(true);
+    expect(confirmButton.textContent?.trim()).toBe('5');
+    expect(confirmButton.querySelector('.ti-clock')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.sidebar-attendance__confirm-status').textContent).toContain(
+      'Espera 5 segundos'
+    );
+
+    fixture.componentInstance['confirmPendingAction']();
+    expect(emitted).toEqual([]);
+
+    tick(5000);
+    fixture.detectChanges();
+    expect(confirmButton.disabled).toBe(false);
+    expect(confirmButton.textContent).toContain('Confirmar salida');
+    expect(fixture.nativeElement.querySelector('.sidebar-attendance__confirm-status').textContent).toContain(
+      'Ya puedes confirmar'
+    );
+
+    confirmButton.click();
+    expect(emitted).toEqual(['REGISTRAR_SALIDA']);
+  }));
 
   it('cancela la confirmación con Escape sin cerrar el selector', () => {
     const fixture = createFixture();

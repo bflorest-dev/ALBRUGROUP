@@ -52,7 +52,7 @@
           role="alertdialog"
           aria-modal="true"
           [attr.aria-labelledby]="menuId + '-confirm-title'"
-          [attr.aria-describedby]="menuId + '-confirm-description'"
+          [attr.aria-describedby]="menuId + '-confirm-description ' + menuId + '-confirm-status'"
         >
           <header class="sidebar-attendance__confirm-header">
             <button type="button" class="sidebar-attendance__confirm-back" (click)="cancelPendingAction()">
@@ -76,13 +76,46 @@
             </span>
           </div>
 
+          <span
+            [id]="menuId + '-confirm-status'"
+            class="sidebar-attendance__confirm-status"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            @if (confirmationSecondsRemaining() > 0) {
+              Espera {{ confirmationSecondsRemaining() }} segundos para confirmar la salida.
+            } @else {
+              Ya puedes confirmar la salida.
+            }
+          </span>
+
           <div class="sidebar-attendance__confirm-actions">
-            <button type="button" class="sidebar-attendance__confirm-cancel" (click)="cancelPendingAction()">
+            <button
+              type="button"
+              class="sidebar-attendance__confirm-cancel"
+              aria-label="Cancelar y seguir trabajando"
+              (click)="cancelPendingAction()"
+            >
               Cancelar
             </button>
-            <button type="button" class="sidebar-attendance__confirm-submit" (click)="confirmPendingAction()">
-              <i class="ti ti-logout-2" aria-hidden="true"></i>
-              Confirmar salida
+            <button
+              type="button"
+              class="sidebar-attendance__confirm-submit"
+              [class.is-waiting]="confirmationSecondsRemaining() > 0"
+              [disabled]="confirmationSecondsRemaining() > 0"
+              [attr.aria-label]="confirmationSecondsRemaining() > 0
+                ? 'Confirmar salida. Disponible en ' + confirmationSecondsRemaining() + ' segundos.'
+                : 'Confirmar salida'"
+              (click)="confirmPendingAction()"
+            >
+              @if (confirmationSecondsRemaining() > 0) {
+                <i class="ti ti-clock" aria-hidden="true"></i>
+                {{ confirmationSecondsRemaining() }}
+              } @else {
+                <i class="ti ti-logout-2" aria-hidden="true"></i>
+                Confirmar salida
+              }
             </button>
           </div>
         </div>

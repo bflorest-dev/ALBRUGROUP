@@ -411,6 +411,19 @@
   line-height: 1.4;
 }
 
+.sidebar-attendance__confirm-status {
+  border: 0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
 .sidebar-attendance__confirm-actions {
   display: grid;
   gap: .4rem;
@@ -433,23 +446,50 @@
 }
 
 .sidebar-attendance__confirm-cancel {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, .18);
-  color: var(--admin-panel-ink);
+  background: var(--admin-signal);
+  border: 1px solid color-mix(in srgb, var(--admin-signal) 78%, #ffffff);
+  color: #231608;
+  font-weight: 750;
 }
 
 .sidebar-attendance__confirm-cancel:hover {
-  background: rgba(255, 255, 255, .08);
+  background: color-mix(in srgb, var(--admin-signal) 82%, #ffffff 18%);
 }
 
 .sidebar-attendance__confirm-submit {
-  background: #d94b4b;
-  border: 1px solid #e45a5a;
-  color: #ffffff;
+  background: transparent;
+  border: 1px solid rgba(255, 207, 207, .34);
+  color: #ffd1d1;
 }
 
-.sidebar-attendance__confirm-submit:hover {
-  background: #c94040;
+.sidebar-attendance__confirm-submit.is-waiting {
+  font-family: 'Spline Sans Mono', ui-monospace, monospace;
+  font-size: .95rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: .03em;
+}
+
+.sidebar-attendance__confirm-submit.is-waiting i {
+  font-size: .8rem;
+}
+
+.sidebar-attendance__confirm-submit:not(:disabled):hover {
+  background: rgba(217, 75, 75, .12);
+  border-color: #e45a5a;
+}
+
+.sidebar-attendance__confirm-submit:disabled {
+  background: rgba(255, 255, 255, .04);
+  border-color: rgba(255, 255, 255, .14);
+  color: var(--admin-panel-muted);
+  cursor: wait;
+  opacity: .82;
+}
+
+.sidebar-attendance__confirm-actions button:focus-visible {
+  outline: 2px solid var(--admin-signal);
+  outline-offset: 2px;
 }
 
 .sidebar-attendance__lunch {
