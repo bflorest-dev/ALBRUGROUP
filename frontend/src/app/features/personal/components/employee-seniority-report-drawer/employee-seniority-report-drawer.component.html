@@ -1,0 +1,77 @@
+@if (visible()) {
+  <button class="report-scrim" type="button" aria-label="Cerrar reporte de antigüedad" (click)="requestClose()"></button>
+  <aside class="report-drawer" role="dialog" aria-modal="true" aria-labelledby="seniority-report-title" [attr.data-theme]="theme()">
+    <header>
+      <div>
+        <span class="eyebrow">REPORTE DE PERSONAL</span>
+        <h2 id="seniority-report-title">Reporte de antigüedad</h2>
+        <p>Empleados activos ordenados desde su primer contrato.</p>
+      </div>
+      <button class="close-button" type="button" aria-label="Cerrar" (click)="requestClose()">
+        <i class="ti ti-x" aria-hidden="true"></i>
+      </button>
+    </header>
+
+    <div class="drawer-content" [attr.aria-busy]="loading()">
+      @if (loading()) {
+        <div class="loading-state" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <p>Cargando empleados…</p>
+        </div>
+      } @else if (errorMessage()) {
+        <div class="error-state" role="alert">
+          <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+          <p>{{ errorMessage() }}</p>
+          <button class="btn-secondary" type="button" (click)="loadReport()">Reintentar</button>
+        </div>
+      } @else if (!report().length) {
+        <div class="empty-state">
+          <i class="ti ti-users" aria-hidden="true"></i>
+          <p>No hay empleados activos para mostrar.</p>
+        </div>
+      } @else {
+        <div class="report-meta">
+          <span><strong>{{ report().length }}</strong> empleados activos</span>
+          <span>·</span>
+          <span>Más antiguos primero</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">Empleados activos ordenados por fecha de primer contrato</caption>
+            <thead>
+              <tr>
+                <th scope="col">Primer contrato</th>
+                <th scope="col">Empleado</th>
+                <th scope="col">Documento</th>
+                <th scope="col">Rol principal</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of report(); track row.idEmpleado) {
+                <tr>
+                  <td class="date-cell">{{ formatDate(row.fechaPrimerContrato) }}</td>
+                  <td class="employee-cell"><strong>{{ display(row.apellidos) }}, {{ display(row.nombres) }}</strong></td>
+                  <td><span class="document-type">{{ display(row.tipoDocumento) }}</span><span class="document-number">{{ display(row.numeroDocumento) }}</span></td>
+                  <td>{{ display(row.rolPrincipal) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    <footer class="drawer-footer">
+      <button class="btn-secondary" type="button" (click)="requestClose()">Cerrar</button>
+      <button class="btn-primary" type="button" [disabled]="loading() || exporting() || !report().length" (click)="downloadExcel()">
+        @if (exporting()) {
+          <span class="btn-spinner" aria-hidden="true"></span>
+          Preparando…
+        } @else {
+          <i class="ti ti-file-spreadsheet" aria-hidden="true"></i>
+          Descargar Excel
+        }
+      </button>
+    </footer>
+  </aside>
+}

@@ -62,6 +62,7 @@ export class AttendanceReportDrawerComponent {
   private readonly eligibleRows = computed(() => {
     return this.employees().filter((row) => {
       if (row.employee.estadoOperativo !== 'ACTIVO') return false;
+      if (row.employee.reportable === false) return false;
       if (EXCLUDED_ROLES.has(row.primaryRole)) return false;
       const fullNameUpper = `${row.employee.nombres} ${row.employee.apellidos}`.toUpperCase();
       if (EXCLUDED_NAMES.has(fullNameUpper)) return false;

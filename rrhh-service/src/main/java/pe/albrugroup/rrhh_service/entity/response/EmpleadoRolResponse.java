@@ -27,4 +27,5 @@ public class EmpleadoRolResponse {
     private PuestoTrabajo puestoTrabajo;
     private EstadoOperativo estadoOperativo;
     private String empresaContratista;
+    private Boolean reportable;
 }

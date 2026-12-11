@@ -806,7 +806,8 @@ export class PersonalWorkspaceFacade implements OnDestroy {
         categoriaPersonal: employment?.categoriaPersonal,
         puestoTrabajo: employment?.puestoTrabajo ?? 'SIN_CONTRATO',
         estadoOperativo: employee.estadoOperativo === 'INACTIVO' ? 'INACTIVO' : 'ACTIVO',
-        empresaContratista: employee.empresaContratista ?? null
+        empresaContratista: employee.empresaContratista ?? null,
+        reportable: employment?.reportable !== false
       };
     });
   }

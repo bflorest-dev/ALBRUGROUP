@@ -1,6 +1,7 @@
 package pe.albrugroup.rrhh_service.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -19,6 +20,7 @@ import pe.albrugroup.rrhh_service.entity.request.contrato.CerrarContratoRequest;
 import pe.albrugroup.rrhh_service.entity.request.empleado.*;
 import pe.albrugroup.rrhh_service.entity.Contrato;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoReporteAsistenciaResponse;
+import pe.albrugroup.rrhh_service.entity.response.EmpleadoAntiguedadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoIdentidadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoRolResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoResponse;
@@ -49,15 +51,20 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Comparator;
+import java.util.HashMap;
 
 @Service @Transactional
 @RequiredArgsConstructor
 public class EmpleadoService implements IEmpleado {
+
+    private static final Set<String> ROLES_NO_REPORTABLES = Set.of("OJT", "FREELANCE", "MONITOR");
 
     private final EmpleadoRepository repository;
     private final ContratoRepository contratoRepository;
@@ -71,6 +78,10 @@ public class EmpleadoService implements IEmpleado {
     private final EmpresaContratistaContext empresaContratistaContext;
     private final PersonaRepository personaRepository;
     private final PersonaMapper personaMapper;
+
+    /** Reutiliza la lista oficial de perfiles de prueba ya usada por planilla. */
+    @Value("${billing.planilla.empleados-excluidos:}")
+    private String empleadosExcluidosReportes;
 
     private static final Set<String> EMPLEADO_SORT_FIELDS = Set.of(
             "id",
@@ -386,9 +397,9 @@ public class EmpleadoService implements IEmpleado {
             if (empleadoIds.isEmpty()) {
                 return List.of();
             }
-            return empleadoRolMapper.toResponseList(
+            return marcarReportabilidad(empleadoRolMapper.toResponseList(
                     contratoRepository.findEmpleadosActivosByIds(EstadoOperativo.ACTIVO, LocalDate.now(), empleadoIds)
-            );
+            ));
         }
 
         List<EmpleadoRolProjection> raw;
@@ -401,7 +412,7 @@ public class EmpleadoService implements IEmpleado {
         } else {
             raw = contratoRepository.findEmpleadosActivos(EstadoOperativo.ACTIVO, LocalDate.now());
         }
-        return empleadoRolMapper.toResponseList(filtrarPorEmpresaScope(raw));
+        return marcarReportabilidad(empleadoRolMapper.toResponseList(filtrarPorEmpresaScope(raw)));
     }
 
     @Override
@@ -442,9 +453,9 @@ public class EmpleadoService implements IEmpleado {
             if (empleadoIds.isEmpty()) {
                 return List.of();
             }
-            return empleadoRolMapper.toResponseList(
+            return marcarReportabilidad(empleadoRolMapper.toResponseList(
                     contratoRepository.findEmpleadosConContratoEnRangoByIds(desde, hasta, empleadoIds)
-            );
+            ));
         }
 
         List<EmpleadoRolProjection> raw;
@@ -457,7 +468,7 @@ public class EmpleadoService implements IEmpleado {
         } else {
             raw = contratoRepository.findEmpleadosConContratoEnRango(desde, hasta);
         }
-        return empleadoRolMapper.toResponseList(filtrarPorEmpresaScope(raw));
+        return marcarReportabilidad(empleadoRolMapper.toResponseList(filtrarPorEmpresaScope(raw)));
     }
 
     @Override
@@ -485,8 +496,7 @@ public class EmpleadoService implements IEmpleado {
         LocalDate desde = periodo.atDay(1);
         LocalDate hasta = periodo.atEndOfMonth();
 
-        Set<PuestoTrabajo> puestosExcluidos = EnumSet.of(PuestoTrabajo.OJT, PuestoTrabajo.FREELANCE);
-        Set<Long> empleadosSistema = Set.of(950001L, 950007L);
+        Set<Long> empleadosNoReportables = idsEmpleadosExcluidosReportes();
 
         List<Contrato> contratos = contratoRepository.findContratosSolapadosConPeriodo(desde, hasta);
 
@@ -496,9 +506,9 @@ public class EmpleadoService implements IEmpleado {
         Map<Long, List<Contrato>> porEmpleado = new LinkedHashMap<>();
         for (Contrato c : contratos) {
             PuestoTrabajo puesto = c.getPuestoTrabajo();
-            if (puesto != null && puestosExcluidos.contains(puesto)) continue;
+            if (puesto != null && ROLES_NO_REPORTABLES.contains(puesto.name())) continue;
             Long idEmp = c.getEmpleado().getId();
-            if (empleadosSistema.contains(idEmp)) continue;
+            if (empleadosNoReportables.contains(idEmp)) continue;
             if (empresaScope != null) {
                 var ec = c.getEmpleado().getEmpresaContratista();
                 if (ec == null || !empresaScope.equals(ec.getId())) continue;
@@ -540,7 +550,7 @@ public class EmpleadoService implements IEmpleado {
             } catch (Exception ignored) {
             }
 
-            if (rolPrincipal != null && Set.of("FREELANCE", "OJT").contains(rolPrincipal)) continue;
+            if (esRolNoReportable(rolPrincipal)) continue;
 
             resultado.add(EmpleadoReporteAsistenciaResponse.builder()
                     .idEmpleado(idEmp)
@@ -556,6 +566,92 @@ public class EmpleadoService implements IEmpleado {
         }
 
         return resultado;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EmpleadoAntiguedadResponse> listarReporteAntiguedad(String authHeader) {
+        LocalDate hoy = LocalDate.now();
+        Set<Long> empleadosNoReportables = idsEmpleadosExcluidosReportes();
+        List<EmpleadoRolProjection> activos = filtrarPorEmpresaScope(
+                contratoRepository.findEmpleadosActivos(EstadoOperativo.ACTIVO, hoy));
+
+        Map<Long, EmpleadoRolProjection> unicos = new LinkedHashMap<>();
+        activos.forEach(item -> unicos.putIfAbsent(item.getIdEmpleado(), item));
+
+        Map<Long, Empleado> empleados = new HashMap<>();
+        repository.findAllById(unicos.keySet()).forEach(empleado -> empleados.put(empleado.getId(), empleado));
+
+        List<EmpleadoAntiguedadResponse> resultado = new ArrayList<>();
+        for (Long idEmpleado : unicos.keySet()) {
+            if (empleadosNoReportables.contains(idEmpleado)) {
+                continue;
+            }
+            Empleado empleado = empleados.get(idEmpleado);
+            if (empleado == null) {
+                continue;
+            }
+
+            String rolPrincipal = null;
+            try {
+                UsuarioResponse usuario = authServiceClient.getUsuarioPorEmpleadoId(authHeader, idEmpleado);
+                if (usuario != null) {
+                    rolPrincipal = usuario.getRolPrincipal();
+                }
+            } catch (Exception ignored) {
+                // El reporte sigue siendo útil aunque Auth no tenga rol para un empleado.
+            }
+
+            if (esRolNoReportable(rolPrincipal)) {
+                continue;
+            }
+
+            resultado.add(EmpleadoAntiguedadResponse.builder()
+                    .idEmpleado(idEmpleado)
+                    .fechaPrimerContrato(contratoRepository.findPrimerInicioContratoByEmpleadoId(idEmpleado).orElse(null))
+                    .nombres(empleado.getNombres())
+                    .apellidos(empleado.getApellidos())
+                    .tipoDocumento(empleado.getTipoDocumento())
+                    .numeroDocumento(empleado.getNumeroDocumento())
+                    .rolPrincipal(rolPrincipal)
+                    .build());
+        }
+
+        Comparator<EmpleadoAntiguedadResponse> porAntiguedad = Comparator
+                .comparing(EmpleadoAntiguedadResponse::getFechaPrimerContrato,
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(EmpleadoAntiguedadResponse::getApellidos,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                .thenComparing(EmpleadoAntiguedadResponse::getNombres,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                .thenComparing(EmpleadoAntiguedadResponse::getNumeroDocumento,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+        resultado.sort(porAntiguedad);
+        return resultado;
+    }
+
+    private boolean esRolNoReportable(String rol) {
+        return rol != null && ROLES_NO_REPORTABLES.contains(rol.trim().toUpperCase(Locale.ROOT));
+    }
+
+    private List<EmpleadoRolResponse> marcarReportabilidad(List<EmpleadoRolResponse> empleados) {
+        Set<Long> empleadosNoReportables = idsEmpleadosExcluidosReportes();
+        empleados.forEach(empleado -> empleado.setReportable(
+                !empleadosNoReportables.contains(empleado.getIdEmpleado())
+                        && !esRolNoReportable(empleado.getPuestoTrabajo() == null
+                        ? null : empleado.getPuestoTrabajo().name())));
+        return empleados;
+    }
+
+    private Set<Long> idsEmpleadosExcluidosReportes() {
+        if (empleadosExcluidosReportes == null || empleadosExcluidosReportes.isBlank()) {
+            return Set.of();
+        }
+        return Arrays.stream(empleadosExcluidosReportes.split(","))
+                .map(String::trim)
+                .filter(valor -> !valor.isBlank())
+                .map(Long::valueOf)
+                .collect(java.util.stream.Collectors.toSet());
     }
 
     private void programarBajaPostCommit(String authHeader, Long idEmpleado, LocalDate fechaFin) {

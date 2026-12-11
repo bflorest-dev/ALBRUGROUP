@@ -9,4 +9,5 @@ export interface EmpleadoRolResponse {
   puestoTrabajo: string;
   estadoOperativo: 'ACTIVO' | 'INACTIVO';
   empresaContratista?: string | null;
+  reportable?: boolean;
 }

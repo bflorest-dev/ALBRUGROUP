@@ -28,7 +28,25 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
         <span>{{ theme() === 'light' ? 'Claro' : 'Oscuro' }}</span>
       </button>
       @if (canExportAttendance()) {
-        <button class="secondary-action" type="button" (click)="openReportDrawer()"><i class="ti ti-file-spreadsheet"></i>Reporte asistencias</button>
+        <div class="report-split" (click)="$event.stopPropagation()">
+          <button class="secondary-action report-split__main" [class.report-split__main--solo]="activeRole() !== 'ADMINISTRADOR'" type="button" (click)="openReportDrawer()">
+            <i class="ti ti-file-spreadsheet" aria-hidden="true"></i>
+            Reporte asistencias
+          </button>
+          @if (activeRole() === 'ADMINISTRADOR') {
+            <button class="secondary-action report-split__toggle" type="button" aria-label="Más reportes" [attr.aria-expanded]="reportMenuOpen()" aria-haspopup="menu" (click)="toggleReportMenu($event)">
+              <i class="ti ti-chevron-down" aria-hidden="true"></i>
+            </button>
+            @if (reportMenuOpen()) {
+              <div class="report-menu" role="menu" aria-label="Otros reportes">
+                <button type="button" role="menuitem" (click)="openSeniorityReportDrawer()">
+                  <i class="ti ti-calendar-stats" aria-hidden="true"></i>
+                  Reporte de antigüedad
+                </button>
+              </div>
+            }
+          }
+        </div>
       }
       <button class="primary-action" type="button" (click)="openCreation()"><i class="ti ti-plus"></i>Nuevo empleado</button>
     </div>
@@ -243,5 +261,10 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
     [theme]="theme()"
     [employees]="facade.allActiveRows()"
     (closed)="closeReportDrawer()"
+  />
+  <app-employee-seniority-report-drawer
+    [visible]="seniorityReportVisible()"
+    [theme]="theme()"
+    (closed)="closeSeniorityReportDrawer()"
   />
 </main>

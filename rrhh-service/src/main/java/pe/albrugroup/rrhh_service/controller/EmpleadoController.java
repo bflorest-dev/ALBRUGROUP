@@ -9,7 +9,9 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -29,15 +31,17 @@ import pe.albrugroup.rrhh_service.entity.request.empleado.DatosFinancierosReques
 import pe.albrugroup.rrhh_service.entity.request.empleado.DatosPersonalesRequest;
 import pe.albrugroup.rrhh_service.entity.request.empleado.RegistrarEmpleadoRequest;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoReporteAsistenciaResponse;
+import pe.albrugroup.rrhh_service.entity.response.EmpleadoAntiguedadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoIdentidadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoRolResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoResponse;
 import pe.albrugroup.rrhh_service.entity.response.PageResponse;
 import pe.albrugroup.rrhh_service.security.UserSession;
+import pe.albrugroup.rrhh_service.service.EmpleadoAntiguedadExcelService;
 import pe.albrugroup.rrhh_service.usecase.IEmpleado;
 
-import java.util.List;
 import java.time.LocalDate;
+import java.util.List;
 
 @RestController
 @Validated
@@ -47,6 +51,7 @@ import java.time.LocalDate;
 public class EmpleadoController {
 
     private final IEmpleado empleadoService;
+    private final EmpleadoAntiguedadExcelService empleadoAntiguedadExcelService;
 
     @PatchMapping("/{id}/lista-negra")
     @PreAuthorize("hasAuthority('BLACKLIST_EMPLEADO')")
@@ -270,5 +275,29 @@ public class EmpleadoController {
             @RequestHeader(value = "Authorization", required = false) String authHeader
     ) {
         return ResponseEntity.ok(empleadoService.listarEmpleadosReporteAsistencia(anio, mes, authHeader));
+    }
+
+    @Operation(summary = "Reporte de antigüedad",
+            description = "Lista empleados activos ordenados por la fecha de su primer contrato.")
+    @GetMapping("/reportes/antiguedad")
+    @PreAuthorize("hasAuthority('EXPORT_REPORTE_ASISTENCIA')")
+    public ResponseEntity<List<EmpleadoAntiguedadResponse>> listarReporteAntiguedad(
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        return ResponseEntity.ok(empleadoService.listarReporteAntiguedad(authHeader));
+    }
+
+    @Operation(summary = "Exportar reporte de antigüedad",
+            description = "Descarga en Excel los empleados activos ordenados por su primer contrato.")
+    @GetMapping("/reportes/antiguedad/export-excel")
+    @PreAuthorize("hasAuthority('EXPORT_REPORTE_ASISTENCIA')")
+    public ResponseEntity<byte[]> exportarReporteAntiguedad(
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        String filename = "reporte-antiguedad-" + LocalDate.now() + ".xlsx";
+        byte[] body = empleadoAntiguedadExcelService.generarExcel(authHeader);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(body);
     }
 }

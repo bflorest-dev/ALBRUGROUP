@@ -1,11 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { SessionService } from '../../../../core/services/session.service';
 import { TokenService } from '../../../../core/services/token.service';
 import { formatLabel } from '../../../../shared/utils/display-label';
 import { AttendanceReportDrawerComponent } from '../../components/attendance-report-drawer/attendance-report-drawer.component';
+import { EmployeeSeniorityReportDrawerComponent } from '../../components/employee-seniority-report-drawer/employee-seniority-report-drawer.component';
 import { EmployeeWorkspaceDrawerComponent } from '../../components/employee-workspace-drawer/employee-workspace-drawer.component';
 import { PersonalCreationDrawerComponent } from '../../components/personal-creation-drawer/personal-creation-drawer.component';
 import {
@@ -17,7 +18,7 @@ import {
 
 @Component({
   selector: 'app-personal-workspace-page',
-  imports: [FormsModule, NgTemplateOutlet, AttendanceReportDrawerComponent, EmployeeWorkspaceDrawerComponent, PersonalCreationDrawerComponent],
+  imports: [FormsModule, NgTemplateOutlet, AttendanceReportDrawerComponent, EmployeeSeniorityReportDrawerComponent, EmployeeWorkspaceDrawerComponent, PersonalCreationDrawerComponent],
   providers: [PersonalWorkspaceFacade],
   templateUrl: './personal-workspace-page.component.html',
   styleUrl: './personal-workspace-page.component.scss',
@@ -36,6 +37,8 @@ export class PersonalWorkspacePageComponent {
   protected readonly expandedTeams = signal(new Set<string>());
   protected readonly creationVisible = signal(false);
   protected readonly reportDrawerVisible = signal(false);
+  protected readonly reportMenuOpen = signal(false);
+  protected readonly seniorityReportVisible = signal(false);
   protected readonly canExportAttendance = computed(() => this.tokenService.hasPermission('EXPORT_REPORTE_ASISTENCIA'));
   protected readonly rolePickerVisible = signal(false);
   protected readonly rolePickerSearch = signal('');
@@ -204,11 +207,36 @@ export class PersonalWorkspacePageComponent {
   }
 
   protected openReportDrawer(): void {
+    this.reportMenuOpen.set(false);
     this.reportDrawerVisible.set(true);
   }
 
   protected closeReportDrawer(): void {
     this.reportDrawerVisible.set(false);
+  }
+
+  protected openSeniorityReportDrawer(): void {
+    this.reportMenuOpen.set(false);
+    this.seniorityReportVisible.set(true);
+  }
+
+  protected closeSeniorityReportDrawer(): void {
+    this.seniorityReportVisible.set(false);
+  }
+
+  protected toggleReportMenu(event: MouseEvent): void {
+    event.stopPropagation();
+    this.reportMenuOpen.update((open) => !open);
+  }
+
+  @HostListener('document:click')
+  protected closeReportMenu(): void {
+    this.reportMenuOpen.set(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  protected closeReportMenuWithEscape(): void {
+    this.reportMenuOpen.set(false);
   }
 
   private toggled(current: Set<string>, key: string): Set<string> {

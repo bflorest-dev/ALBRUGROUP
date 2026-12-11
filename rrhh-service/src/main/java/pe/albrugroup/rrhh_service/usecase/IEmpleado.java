@@ -10,6 +10,7 @@ import pe.albrugroup.rrhh_service.entity.request.PageRequest;
 import pe.albrugroup.rrhh_service.entity.request.contrato.CerrarContratoRequest;
 import pe.albrugroup.rrhh_service.entity.request.empleado.*;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoReporteAsistenciaResponse;
+import pe.albrugroup.rrhh_service.entity.response.EmpleadoAntiguedadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoIdentidadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoRolResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoResponse;
@@ -47,4 +48,5 @@ public interface IEmpleado {
                                                          List<Long> empleadoIds);
     List<EmpleadoRolResponse> listarPersonalRecruitment();
     List<EmpleadoReporteAsistenciaResponse> listarEmpleadosReporteAsistencia(int anio, int mes, String authHeader);
+    List<EmpleadoAntiguedadResponse> listarReporteAntiguedad(String authHeader);
 }

@@ -622,3 +622,19 @@
 @media(max-width:640px){
   .role-filter { display: none; }
 }
+
+.report-split { position: relative; display: inline-flex; align-items: stretch; }
+.report-split__main { border-radius: 8px 0 0 8px; }
+.report-split__main--solo { border-radius: 8px; }
+.report-split__toggle { width: 38px; justify-content: center; padding: 0; margin-left: -1px; border-radius: 0 8px 8px 0; }
+.report-split__toggle i { font-size: 15px; }
+.report-menu { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; min-width: 220px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 16px 30px -18px rgba(20,24,32,.55); }
+.report-menu button { width: 100%; display: flex; align-items: center; gap: 9px; border: 0; border-radius: 7px; padding: 10px 11px; background: transparent; color: var(--ink); font: 600 12px 'Archivo'; text-align: left; }
+.report-menu button:hover { background: var(--signal-wash); color: var(--signal); }
+.report-menu button i { color: var(--signal); font-size: 16px; }
+@media(max-width:640px){
+  .report-split { width: 100%; }
+  .report-split__main { flex: 1; justify-content: center; }
+  .report-menu { left: 0; right: 0; }
+  .head-actions>.primary-action { margin-top: 9px; }
+}
