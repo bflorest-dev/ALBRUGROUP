@@ -100,6 +100,11 @@ p {
   gap: 0.45rem;
 }
 
+// Ancla del globo de cambio de dominio: el globo es absolute y sale a la derecha de la tarjeta.
+.auth-field-anchor {
+  position: relative;
+}
+
 .auth-field span {
   color: rgba(255, 255, 255, 0.75);
   font-size: 0.86rem;

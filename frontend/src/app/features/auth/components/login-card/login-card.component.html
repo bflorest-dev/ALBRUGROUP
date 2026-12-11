@@ -21,13 +21,18 @@
   </div>
 
   <form [formGroup]="loginForm" (ngSubmit)="formSubmit.emit()" class="auth-form">
-    <label class="auth-field">
-      <span>Username</span>
-      <p-iconfield iconPosition="left">
-        <p-inputicon class="pi pi-user" />
-        <input pInputText type="text" formControlName="username" autocomplete="username" placeholder="usuario@dominio-de-tu-empresa" />
-      </p-iconfield>
-    </label>
+    <div class="auth-field-anchor">
+      <label class="auth-field">
+        <span>Username</span>
+        <p-iconfield iconPosition="left">
+          <p-inputicon class="pi pi-user" />
+          <input pInputText type="text" formControlName="username" autocomplete="username" placeholder="usuario@dominio-de-tu-empresa" />
+        </p-iconfield>
+      </label>
+      @if (domainBubble.failedUsername(); as failed) {
+        <app-domain-change-bubble [username]="failed" (usernameChange)="useUsername($event)" />
+      }
+    </div>
 
     <label class="auth-field">
       <span>Password</span>
@@ -44,7 +49,7 @@
       </p-iconfield>
     </label>
 
-    @if (errorMessage) {
+    @if (errorMessage && !esCambioDominio(errorMessage)) {
       <p-message severity="error" [text]="errorMessage" />
     }
 

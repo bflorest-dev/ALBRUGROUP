@@ -1,0 +1,170 @@
+// Globo flotante: se ancla al campo de usuario (padre con position: relative, .auth-field-anchor)
+// y se abre hacia la derecha, fuera de la tarjeta. Al ser absolute no altera el tamano del input
+// ni de la tarjeta.
+:host {
+  // Mismo tono que el resto del login: se deriva del acento del tema (dia naranja / noche azul).
+  --bubble-bg: color-mix(in srgb, rgb(var(--auth-accent-rgb, 217, 119, 69)) 24%, #141416);
+  --bubble-border: rgba(var(--auth-accent-rgb, 217, 119, 69), 0.55);
+  // Ancho del campo + padding de la tarjeta (2rem) + separacion.
+  --bubble-offset: calc(100% + 2rem + 1.1rem);
+
+  position: absolute;
+  z-index: 5;
+  // Alineado con el input (debajo del rotulo "Username").
+  top: 1.55rem;
+  left: var(--bubble-offset);
+  width: 18rem;
+  display: block;
+}
+
+.domain-bubble {
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem 0.9rem;
+  border: 1px solid var(--bubble-border);
+  border-radius: 1rem;
+  background: var(--bubble-bg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  color: rgba(255, 255, 255, 0.92);
+  // Despliegue hacia la derecha: se revela de izquierda a derecha desde la cola.
+  transform-origin: left 1.2rem;
+  animation: domain-bubble-unfold 340ms ease-in both;
+
+  // Cola del globo, apuntando al input a la izquierda.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0.95rem;
+    left: -7px;
+    width: 12px;
+    height: 12px;
+    background: var(--bubble-bg);
+    border-left: 1px solid var(--bubble-border);
+    border-bottom: 1px solid var(--bubble-border);
+    transform: rotate(45deg);
+    clip-path: polygon(0 0, 0 100%, 100% 100%);
+  }
+}
+
+.domain-bubble__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: rgba(var(--auth-accent-rgb, 217, 119, 69), 0.28);
+  color: #fff;
+  font-size: 0.95rem;
+}
+
+.domain-bubble__body {
+  min-width: 0;
+}
+
+.domain-bubble__title {
+  margin: 0.1rem 0 0.2rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #fff;
+}
+
+.domain-bubble__text,
+.domain-bubble__hint {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.domain-bubble__hint {
+  margin-top: 0.55rem;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.domain-bubble__options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+
+.domain-bubble__chip {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: 100%;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+
+  strong {
+    font-weight: 700;
+  }
+
+  &:hover,
+  &.is-picked {
+    background: rgba(var(--auth-accent-rgb, 217, 119, 69), 0.3);
+    border-color: var(--bubble-border);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgb(var(--auth-accent-rgb, 217, 119, 69));
+    outline-offset: 2px;
+  }
+}
+
+.domain-bubble__chip-prefix {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+@keyframes domain-bubble-unfold {
+  from {
+    opacity: 0;
+    clip-path: inset(-12px 100% -12px -12px round 1rem);
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(-40px -40px -40px -40px round 1rem);
+    transform: none;
+  }
+}
+
+// Sin espacio a la derecha de la tarjeta (tablet/movil): se muestra debajo del campo, en el flujo.
+@media (max-width: 1100px) {
+  :host {
+    position: static;
+    width: auto;
+    margin-top: 0.6rem;
+  }
+
+  .domain-bubble {
+    transform-origin: 1.6rem top;
+
+    &::before {
+      top: -7px;
+      left: 1.25rem;
+      border-bottom: 0;
+      border-top: 1px solid var(--bubble-border);
+      clip-path: polygon(0 0, 100% 0, 0 100%);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .domain-bubble {
+    animation: none;
+  }
+}

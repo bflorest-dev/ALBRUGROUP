@@ -1,0 +1,17 @@
+<div class="domain-bubble" role="alert">
+  <span class="domain-bubble__icon" aria-hidden="true"><i class="pi pi-at"></i></span>
+  <div class="domain-bubble__body">
+    <p class="domain-bubble__title">Tu usuario cambió de dominio</p>
+    <p class="domain-bubble__text">Ahora ingresas con el dominio de la empresa que te contrató.</p>
+    @if (prefix()) {
+      <div class="domain-bubble__options" role="group" aria-label="Elige el dominio de tu empresa">
+        @for (domain of domains(); track domain) {
+          <button type="button" class="domain-bubble__chip" [class.is-picked]="picked() === domain" (click)="pick(domain)">
+            <span class="domain-bubble__chip-prefix">{{ prefix() }}</span><strong>&#64;{{ domain }}</strong>
+          </button>
+        }
+      </div>
+      <p class="domain-bubble__hint">Elige el tuyo y vuelve a continuar.</p>
+    }
+  </div>
+</div>
