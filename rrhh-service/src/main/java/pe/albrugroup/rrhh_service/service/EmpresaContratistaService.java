@@ -33,9 +33,14 @@ public class EmpresaContratistaService implements IEmpresaContratista {
         if (repository.existsByNombreIgnoreCase(nombreNormalizado)) {
             throw new ConflictException("La empresa contratista ya existe", nombreNormalizado);
         }
+        String dominioNormalizado = request.getDominioUsuario().trim().toLowerCase();
+        if (repository.existsByDominioUsuarioIgnoreCase(dominioNormalizado)) {
+            throw new ConflictException("El dominio de usuario ya esta asignado a otra empresa", dominioNormalizado);
+        }
 
         EmpresaContratista empresaContratista = mapper.toEntity(request);
         empresaContratista.setNombre(nombreNormalizado);
+        empresaContratista.setDominioUsuario(dominioNormalizado);
         empresaContratista.setActivo(true);
 
         return mapper.toResponse(repository.save(empresaContratista));

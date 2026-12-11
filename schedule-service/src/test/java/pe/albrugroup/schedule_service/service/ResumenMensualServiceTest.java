@@ -112,6 +112,22 @@ class ResumenMensualServiceTest {
     }
 
     @Test
+    void mesEnCursoNoCuentaComoFaltaLosDiasFuturos() {
+        when(asistenciaRepository.findByIdEmpleadoAndFechaBetweenOrderByFechaAsc(eq(EMP), any(), any()))
+                .thenReturn(List.of());
+
+        ResumenMensualResponse r = service.obtenerBulk(List.of(EMP), 2026, 8).getFirst();
+        List<String> estados = r.getEstadosDiarios();
+
+        assertThat(r.getDiasLaborables()).isEqualTo(31);
+        assertThat(r.getDiasFalta()).isEqualTo(12);
+        assertThat(estados).hasSize(31);
+        assertThat(estados.get(11)).isEqualTo("F");
+        assertThat(estados.get(12)).isEqualTo("ND");
+        assertThat(estados.get(30)).isEqualTo("ND");
+    }
+
+    @Test
     void mesConSnapshotDevuelveElSnapshotSinRecalcular() {
         ResumenAsistenciaMensual snapshot = ResumenAsistenciaMensual.builder()
                 .idEmpleado(EMP).anio(ANIO).mes(JULIO)

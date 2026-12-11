@@ -3,6 +3,8 @@ package pe.albrugroup.billing_service.controller;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,17 +38,28 @@ public class PlanillaController {
     public PlanillaGeneralResponse calcular(
             @RequestParam @Min(2000) Integer anio,
             @RequestParam @Min(1) @Max(12) Integer mes,
+            @RequestParam @Positive Long idEmpresaContratista,
             @RequestParam(defaultValue = "false") boolean proyeccion
     ) {
-        return planillaService.calcular(anio, mes, proyeccion);
+        return planillaService.calcular(anio, mes, idEmpresaContratista, proyeccion);
     }
 
     @GetMapping("/planillas")
     public PlanillaGeneralResponse obtener(
             @RequestParam @Min(2000) Integer anio,
+            @RequestParam @Min(1) @Max(12) Integer mes,
+            @RequestParam @Positive Long idEmpresaContratista
+    ) {
+        return planillaService.obtener(anio, mes, idEmpresaContratista);
+    }
+
+    /** Todas las planillas del periodo (una por empresa contratista). */
+    @GetMapping("/planillas/periodo")
+    public List<PlanillaGeneralResponse> listarPeriodo(
+            @RequestParam @Min(2000) Integer anio,
             @RequestParam @Min(1) @Max(12) Integer mes
     ) {
-        return planillaService.obtener(anio, mes);
+        return planillaService.listarPeriodo(anio, mes);
     }
 
     @PostMapping("/planillas/{id}/aprobar")

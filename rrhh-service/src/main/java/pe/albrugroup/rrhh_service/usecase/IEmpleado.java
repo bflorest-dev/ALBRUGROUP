@@ -13,6 +13,7 @@ import pe.albrugroup.rrhh_service.entity.response.EmpleadoReporteAsistenciaRespo
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoIdentidadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoRolResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoResponse;
+import pe.albrugroup.rrhh_service.entity.response.PersonaResponse;
 import pe.albrugroup.rrhh_service.entity.response.PageResponse;
 
 import java.util.List;
@@ -25,13 +26,15 @@ public interface IEmpleado {
                                                 PageRequest pageRequest);
     PageResponse<EmpleadoResponse> getEmpleadoUniversal(String dato, PageRequest pageRequest);
     EmpleadoResponse getEmpleadoDocumento(String documento);
+    EmpleadoResponse getEmpleado(Long idEmpleado);
+    PersonaResponse getPersonaPorDocumento(String documento);
     EmpleadoResponse registrarEmpleado(RegistrarEmpleadoRequest nuevoEmpleado, Long responsableId);
     void registrarEmpleados(List<RegistrarEmpleadoRequest> nuevosEmpleados, Long responsableId);
     EmpleadoResponse actualizarDatosPersonales(Long idEmpleado, DatosPersonalesRequest datosPersonales, String authHeader);
     EmpleadoResponse actualizarContactoUbicacion(Long idEmpleado, DatosContactoUbicacionRequest datosContactoUbicacion);
     EmpleadoResponse actualizarDatosFinancieros(Long idEmpleado, DatosFinancierosRequest datosFinancieros);
     EmpleadoResponse actualizarContactoCorporativo(Long idEmpleado, DatosContactoCorporativoRequest datosCorporativos);
-    EmpleadoResponse listaNegraEmpleado(Long idEmpleado, Long responsableId);
+    EmpleadoResponse listaNegraEmpleado(Long idEmpleado, Long responsableId, String authHeader);
     EmpleadoResponse darDeBajaEmpleado(Long idEmpleado, CerrarContratoRequest request, String authHeader);
     List<EmpleadoRolResponse> listarEmpleadosLight(List<CategoriaPersonal> categoriasPersonal,
                                                    List<PuestoTrabajo> puestosTrabajo,

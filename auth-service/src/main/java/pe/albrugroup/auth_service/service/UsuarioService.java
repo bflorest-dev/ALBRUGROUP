@@ -34,6 +34,11 @@ import java.util.Set;
 @Transactional
 public class UsuarioService implements IUsuario {
 
+    /** Aviso para quien ingresa con el username anterior al dominio por empresa (auth V69, reworks/62). */
+    public static final String MENSAJE_USERNAME_CAMBIO_DOMINIO =
+            "Tu usuario cambio al dominio de tu empresa (@albru.pe, @runa.pe o @lybtel.pe). "
+                    + "Ingresa con el dominio de la empresa que te contrato.";
+
     private static final int PASSWORD_LENGTH = 10;
     private static final String ROL_ADMINISTRADOR = "ADMINISTRADOR";
 
@@ -53,11 +58,12 @@ public class UsuarioService implements IUsuario {
 
     private void registrarUsuario(RegistrarUsuarioRequest request) {
         String email = request.getEmail().trim();
-        if (usuarioRepository.existsByEmail(email)) {
-            throw new ConflictException("El email ya existe: " + email);
+        if (request.getDominioUsuario() == null || request.getDominioUsuario().isBlank()) {
+            throw new UnprocessableEntityException("Falta el dominio de usuario de la empresa contratista");
         }
 
-        String username = usernameGenerator(request.getNombres(), request.getApellidos(), request.getDni());
+        String username = usernameGenerator(request.getNombres(), request.getApellidos(), request.getDni(),
+                request.getDominioUsuario());
         validarUsernameDisponible(username, null);
         String plainPassword = passwordGenerator();
 
@@ -79,10 +85,12 @@ public class UsuarioService implements IUsuario {
     }
 
     private void actualizarIdentidad(Usuario usuario, RegistrarUsuarioRequest request) {
-        String nuevoUsername = usernameGenerator(request.getNombres(), request.getApellidos(), request.getDni());
+        String dominio = (request.getDominioUsuario() == null || request.getDominioUsuario().isBlank())
+                ? dominioDe(usuario.getUsername())
+                : request.getDominioUsuario();
+        String nuevoUsername = usernameGenerator(request.getNombres(), request.getApellidos(), request.getDni(), dominio);
         String nuevoEmail = request.getEmail().trim();
         validarUsernameDisponible(nuevoUsername, usuario.getUsername());
-        validarEmailDisponible(nuevoEmail, usuario.getEmail());
 
         boolean cambioUsername = !nuevoUsername.equalsIgnoreCase(usuario.getUsername());
         boolean sincronizaFechaIngreso = usuario.getFechaIngresoEmpleado() == null
@@ -116,7 +124,9 @@ public class UsuarioService implements IUsuario {
     public CredencialesResponse forgotPassword(ForgotPasswordRequest request) {
         Usuario usuario = usuarioRepository.findByUsernameAndEmailAndDni(
                         request.getUsername().trim(), request.getEmail().trim(), request.getDni().trim())
-                .orElseThrow(() -> new NotFoundException("No se encontraron datos coincidentes para recuperar acceso"));
+                .orElseThrow(() -> new NotFoundException(usernameMigrado(request.getUsername())
+                        ? MENSAJE_USERNAME_CAMBIO_DOMINIO
+                        : "No se encontraron datos coincidentes para recuperar acceso"));
         if (!Boolean.TRUE.equals(usuario.getActivo())) {
             throw new NotFoundException("No se encontraron datos coincidentes para recuperar acceso");
         }
@@ -133,7 +143,9 @@ public class UsuarioService implements IUsuario {
     @Transactional(readOnly = true)
     public EstadoAccesoResponse getEstadoAcceso(String username) {
         Usuario usuario = usuarioRepository.findByUsername(username.trim())
-                .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
+                .orElseThrow(() -> new NotFoundException(usernameMigrado(username)
+                        ? MENSAJE_USERNAME_CAMBIO_DOMINIO
+                        : "Usuario no encontrado"));
         return EstadoAccesoResponse.builder()
                 .activo(usuario.getActivo())
                 .passwordInicializada(usuario.getPasswordInicializada())
@@ -207,16 +219,22 @@ public class UsuarioService implements IUsuario {
         }
     }
 
-    private void validarEmailDisponible(String nuevoEmail, String emailActual) {
-        if (usuarioRepository.existsByEmail(nuevoEmail) && !nuevoEmail.equalsIgnoreCase(emailActual)) {
-            throw new ConflictException("El email ya existe: " + nuevoEmail);
-        }
-    }
-
-    private String usernameGenerator(String nombres, String apellidos, String dni) {
+    /**
+     * Username = inicial del nombre + DNI + inicial del apellido + "@" + dominio de la empresa
+     * del empleo. Es unico por (persona, empresa): una persona con dos empleos tiene dos usernames.
+     */
+    static String usernameGenerator(String nombres, String apellidos, String dni, String dominio) {
         String first = nombres.trim().substring(0, 1).toUpperCase();
         String last = apellidos.trim().substring(0, 1).toUpperCase();
-        return first + dni.trim() + last + "@albru.pe";
+        return first + dni.trim() + last + "@" + dominio.trim().toLowerCase();
+    }
+
+    private static String dominioDe(String username) {
+        int arroba = username == null ? -1 : username.indexOf('@');
+        if (arroba < 0 || arroba == username.length() - 1) {
+            throw new UnprocessableEntityException("Falta el dominio de usuario de la empresa contratista");
+        }
+        return username.substring(arroba + 1);
     }
 
     private String passwordGenerator() {
@@ -231,5 +249,9 @@ public class UsuarioService implements IUsuario {
 
     private String construirNombreCompleto(String nombres, String apellidos) {
         return (nombres.trim() + " " + apellidos.trim()).trim();
+    }
+
+    private boolean usernameMigrado(String username) {
+        return username != null && usuarioRepository.existeUsernameMigradoPorDominio(username.trim());
     }
 }

@@ -50,9 +50,11 @@ public class EmpleadoController {
 
     @PatchMapping("/{id}/lista-negra")
     @PreAuthorize("hasAuthority('BLACKLIST_EMPLEADO')")
+    @Operation(summary = "Lista negra", description = "Marca a la PERSONA en lista negra y da de baja todos sus empleos activos.")
     public ResponseEntity<EmpleadoResponse> marcarListaNegra(@PathVariable @Positive Long id,
-                                                             @AuthenticationPrincipal UserSession user) {
-        var emplado = empleadoService.listaNegraEmpleado(id, user.empleadoId());
+                                                             @AuthenticationPrincipal UserSession user,
+                                                             @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        var emplado = empleadoService.listaNegraEmpleado(id, user.empleadoId(), authHeader);
         return ResponseEntity.ok(emplado);
     }
 
@@ -194,6 +196,13 @@ public class EmpleadoController {
             @Parameter(description = "Numero de documento del empleado", example = "12345678")
             @PathVariable @Positive String documento) {
         return ResponseEntity.ok(empleadoService.getEmpleadoDocumento(documento));
+    }
+
+    @Operation(summary = "Obtener empleo", description = "Devuelve el empleo con sus otros empleos (otras empresas) de la misma persona.")
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('READ_EMPLEADOS')")
+    public ResponseEntity<EmpleadoResponse> getEmpleado(@PathVariable @Positive Long id) {
+        return ResponseEntity.ok(empleadoService.getEmpleado(id));
     }
 
     @Operation(summary = "Registrar empleado",

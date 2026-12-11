@@ -17,8 +17,8 @@ import java.util.List;
 @Table(
         name = "planilla_general",
         uniqueConstraints = @UniqueConstraint(
-                name = "uk_planilla_general_periodo_tipo",
-                columnNames = {"anio", "mes", "tipo_planilla"}
+                name = "uk_planilla_general_periodo_tipo_empresa",
+                columnNames = {"anio", "mes", "tipo_planilla", "id_empresa_contratista"}
         )
 )
 public class PlanillaGeneral {
@@ -39,6 +39,14 @@ public class PlanillaGeneral {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Estado estado;
+
+    /** Una planilla por empresa contratista (reworks/62). */
+    @Column(name = "id_empresa_contratista", nullable = false)
+    private Long idEmpresaContratista;
+
+    /** Nombre de la empresa al calcular (snapshot para mostrar). */
+    @Column(name = "empresa_contratista")
+    private String empresaContratista;
 
     @Column(nullable = false, length = 3)
     private String moneda;

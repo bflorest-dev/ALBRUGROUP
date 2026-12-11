@@ -7,6 +7,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import pe.albrugroup.rrhh_service.entity.Empleado;
 import pe.albrugroup.rrhh_service.entity.EmpresaContratista;
+import pe.albrugroup.rrhh_service.entity.Persona;
 import pe.albrugroup.rrhh_service.entity.enums.Banco;
 import pe.albrugroup.rrhh_service.entity.enums.CategoriaPersonal;
 import pe.albrugroup.rrhh_service.entity.enums.Distrito;
@@ -21,6 +22,9 @@ import pe.albrugroup.rrhh_service.entity.response.EmpleadoReporteAsistenciaRespo
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoIdentidadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoRolResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoResponse;
+import pe.albrugroup.rrhh_service.entity.response.EmpleoResumenResponse;
+import pe.albrugroup.rrhh_service.entity.response.PersonaResponse;
+import pe.albrugroup.rrhh_service.exception.BadRequestException;
 import pe.albrugroup.rrhh_service.entity.response.PageResponse;
 import pe.albrugroup.rrhh_service.integration.auth.dto.UsuarioResponse;
 import pe.albrugroup.rrhh_service.exception.ConflictException;
@@ -32,6 +36,8 @@ import pe.albrugroup.rrhh_service.integration.auth.dto.RegistrarUsuarioRequest;
 import pe.albrugroup.rrhh_service.integration.schedule.ScheduleServiceClient;
 import pe.albrugroup.rrhh_service.repository.ContratoRepository;
 import pe.albrugroup.rrhh_service.repository.EmpresaContratistaRepository;
+import pe.albrugroup.rrhh_service.repository.PersonaRepository;
+import pe.albrugroup.rrhh_service.service.mapper.PersonaMapper;
 import pe.albrugroup.rrhh_service.security.EmpresaContratistaContext;
 import pe.albrugroup.rrhh_service.service.mapper.EmpleadoRolMapper;
 import pe.albrugroup.rrhh_service.service.mapper.EmpleadoMapper;
@@ -63,6 +69,8 @@ public class EmpleadoService implements IEmpleado {
     private final AuthServiceClient authServiceClient;
     private final ScheduleServiceClient scheduleServiceClient;
     private final EmpresaContratistaContext empresaContratistaContext;
+    private final PersonaRepository personaRepository;
+    private final PersonaMapper personaMapper;
 
     private static final Set<String> EMPLEADO_SORT_FIELDS = Set.of(
             "id",
@@ -76,6 +84,15 @@ public class EmpleadoService implements IEmpleado {
             "estadoOperativo"
     );
 
+    /** Campos de orden publicos que viven en Persona. */
+    private static final Map<String, String> EMPLEADO_SORT_ALIASES = Map.of(
+            "nombres", "persona.nombres",
+            "apellidos", "persona.apellidos",
+            "numeroDocumento", "persona.numeroDocumento",
+            "celularPersonal", "persona.celularPersonal",
+            "correoPersonal", "persona.correoPersonal"
+    );
+
     @Override
     public EmpleadoResponse darDeBajaEmpleado(Long idEmpleado, CerrarContratoRequest request, String authHeader) {
         Empleado empleado = repository.findById(idEmpleado)
@@ -83,26 +100,45 @@ public class EmpleadoService implements IEmpleado {
         if (empleado.getEstadoOperativo() == EstadoOperativo.INACTIVO) {
             throw new EmpleadoInactivoException(idEmpleado);
         }
-        LocalDate hoy = LocalDate.now();
-        ContratoFechaValidator.validarFechaCierre(null, request.getFechaFin());
-        contratoRepository.findContratoVigenteByEmpleadoId(idEmpleado, hoy)
-                .ifPresent(contrato -> {
-                    ContratoFechaValidator.validarFechaCierre(contrato.getFechaInicio(), request.getFechaFin());
-                    contrato.setFechaFin(request.getFechaFin());
-                });
-        empleado.setEstadoOperativo(EstadoOperativo.INACTIVO);
-        programarBajaPostCommit(authHeader, idEmpleado, request.getFechaFin());
+        cerrarEmpleo(empleado, request.getFechaFin(), authHeader);
         return mapper.toResponse(empleado);
     }
 
+    /** Cierra el contrato vigente de ESTE empleo, lo inactiva y notifica a auth/schedule post-commit. */
+    private void cerrarEmpleo(Empleado empleado, LocalDate fechaFin, String authHeader) {
+        Long idEmpleado = empleado.getId();
+        ContratoFechaValidator.validarFechaCierre(null, fechaFin);
+        contratoRepository.findContratoVigenteByEmpleadoId(idEmpleado, LocalDate.now())
+                .ifPresent(contrato -> {
+                    ContratoFechaValidator.validarFechaCierre(contrato.getFechaInicio(), fechaFin);
+                    contrato.setFechaFin(fechaFin);
+                });
+        empleado.setEstadoOperativo(EstadoOperativo.INACTIVO);
+        programarBajaPostCommit(authHeader, idEmpleado, fechaFin);
+    }
+
+    /**
+     * La lista negra es de la PERSONA: bloquea nuevas contrataciones en cualquier empresa
+     * y da de baja (hoy) todos sus empleos activos.
+     */
     @Override
-    public EmpleadoResponse listaNegraEmpleado(Long idEmpleado, Long responsableId) {
+    public EmpleadoResponse listaNegraEmpleado(Long idEmpleado, Long responsableId, String authHeader) {
         Empleado empleado = repository.findById(idEmpleado)
                 .orElseThrow(() -> new NotFoundException(Empleado.class, idEmpleado));
-        if(empleado.getListaNegra()) throw new UnprocessableEntityException("Se encuentra en la Lista Negra", idEmpleado);
-        empleado.setListaNegra(true);
+        Persona persona = empleado.getPersona();
+        if (Boolean.TRUE.equals(persona.getListaNegra())) {
+            throw new UnprocessableEntityException("Se encuentra en la Lista Negra", idEmpleado);
+        }
+        persona.setListaNegra(true);
         eventoService.registrarEventoListaNegra(empleado, responsableId);
-        return mapper.toResponse(empleado);
+
+        LocalDate hoy = LocalDate.now();
+        for (Empleado empleo : repository.findByPersonaIdOrderByIdAsc(persona.getId())) {
+            if (empleo.getEstadoOperativo() == EstadoOperativo.ACTIVO) {
+                cerrarEmpleo(empleo, hoy, authHeader);
+            }
+        }
+        return toResponseConEmpleos(empleado);
     }
 
     @Override @Transactional(readOnly = true)
@@ -114,19 +150,60 @@ public class EmpleadoService implements IEmpleado {
         EstadoOperativo estadoOperativo = estado != null ? estado : EstadoOperativo.ACTIVO;
         var empleados = repository
                 .getEmpleados(q, dni, celular, distrito, banco, empresaEfectiva, origen, estadoOperativo,
-                        paginationService.toPageable(pageRequest, EMPLEADO_SORT_FIELDS))
+                        paginationService.toPageable(pageRequest, EMPLEADO_SORT_FIELDS, EMPLEADO_SORT_ALIASES))
                 .map(mapper::toResponse);
         return PageResponse.from(empleados);
     }
     @Override @Transactional(readOnly = true)
     public EmpleadoResponse getEmpleadoDocumento(String documento) {
-        Empleado empleado = repository.findByNumeroDocumento(documento)
+        // Compatibilidad: una persona puede tener varios empleos. Se devuelve el activo
+        // (o el mas reciente). Reemplazado por GET /personas/por-documento (Fase 3 de reworks/62).
+        Persona persona = personaRepository.findByNumeroDocumento(normalizarTexto(documento))
                 .orElseThrow(() -> new NotFoundException(Empleado.class, documento));
-        return mapper.toResponse(empleado);
+        List<Empleado> empleos = repository.findByPersonaIdOrderByIdAsc(persona.getId());
+        Empleado empleado = empleos.stream()
+                .filter(e -> e.getEstadoOperativo() == EstadoOperativo.ACTIVO)
+                .findFirst()
+                .orElseGet(() -> empleos.isEmpty() ? null : empleos.getLast());
+        if (empleado == null) {
+            throw new NotFoundException(Empleado.class, documento);
+        }
+        return toResponseConEmpleos(empleado);
+    }
+
+    @Override @Transactional(readOnly = true)
+    public PersonaResponse getPersonaPorDocumento(String documento) {
+        Persona persona = personaRepository.findByNumeroDocumento(normalizarTexto(documento))
+                .orElseThrow(() -> new NotFoundException(Persona.class, documento));
+        PersonaResponse response = personaMapper.toResponse(persona);
+        response.setEmpleos(repository.findByPersonaIdOrderByIdAsc(persona.getId()).stream()
+                .map(mapper::toResumen)
+                .toList());
+        return response;
+    }
+
+    @Override @Transactional(readOnly = true)
+    public EmpleadoResponse getEmpleado(Long idEmpleado) {
+        Empleado empleado = repository.findById(idEmpleado)
+                .orElseThrow(() -> new NotFoundException(Empleado.class, idEmpleado));
+        return toResponseConEmpleos(empleado);
+    }
+
+    private EmpleadoResponse toResponseConEmpleos(Empleado empleado) {
+        EmpleadoResponse response = mapper.toResponse(empleado);
+        if (empleado.getPersona() != null && empleado.getPersona().getId() != null) {
+            List<EmpleoResumenResponse> otros = repository.findByPersonaIdOrderByIdAsc(empleado.getPersona().getId())
+                    .stream()
+                    .filter(e -> !e.getId().equals(empleado.getId()))
+                    .map(mapper::toResumen)
+                    .toList();
+            response.setOtrosEmpleos(otros);
+        }
+        return response;
     }
     @Override @Transactional(readOnly = true)
     public PageResponse<EmpleadoResponse> getEmpleadoUniversal(String dato, PageRequest pageRequest) {
-        var empleados = repository.busquedaUniversal(dato, paginationService.toPageable(pageRequest, EMPLEADO_SORT_FIELDS))
+        var empleados = repository.busquedaUniversal(dato, paginationService.toPageable(pageRequest, EMPLEADO_SORT_FIELDS, EMPLEADO_SORT_ALIASES))
                 .map(mapper::toResponse);
         return PageResponse.from(empleados);
     }
@@ -136,36 +213,63 @@ public class EmpleadoService implements IEmpleado {
         nuevosEmpleados.forEach(nuevoEmpleado -> registrarEmpleado(nuevoEmpleado, responsableId));
     }
     @Override
+    /**
+     * Registra un EMPLEO. Si el documento ya pertenece a una persona, se reutiliza
+     * (sus datos personales se actualizan con los del alta) y se crea el empleo en la
+     * empresa indicada. Una persona tiene a lo sumo un empleo por empresa.
+     */
     public EmpleadoResponse registrarEmpleado(RegistrarEmpleadoRequest nuevoEmpleado, Long responsableId) {
-        validarDatosUnicosEmpleado(nuevoEmpleado);
+        EmpresaContratista empresa = obtenerEmpresaContratistaRequerida(nuevoEmpleado.getIdEmpresaContratista());
+        String numeroDocumento = normalizarTexto(nuevoEmpleado.getNumeroDocumento());
+        if (numeroDocumento == null) {
+            throw new BadRequestException("El numero de documento es obligatorio");
+        }
+        nuevoEmpleado.setNumeroDocumento(numeroDocumento);
+
+        Persona persona = personaRepository.findByNumeroDocumento(numeroDocumento).orElse(null);
+        if (persona != null) {
+            if (Boolean.TRUE.equals(persona.getListaNegra())) {
+                throw new UnprocessableEntityException("La persona se encuentra en la Lista Negra", persona.getId());
+            }
+            repository.findByPersonaIdAndEmpresaContratistaId(persona.getId(), empresa.getId())
+                    .ifPresent(existente -> {
+                        throw new ConflictException(
+                                "La persona ya tiene un empleo en " + empresa.getNombre()
+                                        + ". Registre un nuevo contrato en ese empleo.",
+                                existente.getId()
+                        );
+                    });
+            validarContactoPersonalUnico(nuevoEmpleado.getCelularPersonal(), nuevoEmpleado.getCorreoPersonal(), persona.getId());
+            personaMapper.updateDesdeRegistro(nuevoEmpleado, persona);
+        } else {
+            validarContactoPersonalUnico(nuevoEmpleado.getCelularPersonal(), nuevoEmpleado.getCorreoPersonal(), null);
+            persona = personaMapper.toEntity(nuevoEmpleado);
+            persona.setListaNegra(false);
+            persona = personaRepository.save(persona);
+        }
+
         Empleado empleado = mapper.toEntity(nuevoEmpleado);
-        empleado.setEmpresaContratista(obtenerEmpresaContratista(nuevoEmpleado.getIdEmpresaContratista()));
+        empleado.setPersona(persona);
+        empleado.setEmpresaContratista(empresa);
         empleado.setEstadoOperativo(EstadoOperativo.INACTIVO);
-        empleado.setListaNegra(false);
         Empleado empleadoRegistrado = repository.save(empleado);
         eventoService.registrarEventoRegistro(empleadoRegistrado, responsableId);
-        return mapper.toResponse(empleadoRegistrado);
+        return toResponseConEmpleos(empleadoRegistrado);
     }
 
-    private void validarDatosUnicosEmpleado(RegistrarEmpleadoRequest nuevoEmpleado) {
+    /** Celular y correo personal son unicos por PERSONA (idPersonaPropia se excluye). */
+    private void validarContactoPersonalUnico(String celular, String correo, Long idPersonaPropia) {
         List<String> detalles = new ArrayList<>();
+        String celularPersonal = normalizarTexto(celular);
+        String correoPersonal = normalizarTexto(correo);
+        Long excluir = idPersonaPropia == null ? -1L : idPersonaPropia;
 
-        String numeroDocumento = normalizarTexto(nuevoEmpleado.getNumeroDocumento());
-        String celularPersonal = normalizarTexto(nuevoEmpleado.getCelularPersonal());
-        String correoPersonal = normalizarTexto(nuevoEmpleado.getCorreoPersonal());
-
-        if (numeroDocumento != null && repository.existsByNumeroDocumento(numeroDocumento)) {
-            detalles.add("El numero de documento ingresado ya esta registrado.");
-        }
-
-        if (celularPersonal != null && repository.existsByCelularPersonal(celularPersonal)) {
+        if (celularPersonal != null && personaRepository.existsByCelularPersonalAndIdNot(celularPersonal, excluir)) {
             detalles.add("El celular personal ingresado ya esta registrado.");
         }
-
-        if (correoPersonal != null && repository.existsByCorreoPersonalIgnoreCase(correoPersonal)) {
+        if (correoPersonal != null && personaRepository.existsByCorreoPersonalIgnoreCaseAndIdNot(correoPersonal, excluir)) {
             detalles.add("El correo personal ingresado ya esta registrado.");
         }
-
         if (!detalles.isEmpty()) {
             throw new ConflictException(
                     "No se pudo registrar el empleado porque hay datos repetidos",
@@ -173,6 +277,22 @@ public class EmpleadoService implements IEmpleado {
                     detalles
             );
         }
+    }
+
+    private void validarDocumentoUnico(String numeroDocumento, Long idPersonaPropia) {
+        String documento = normalizarTexto(numeroDocumento);
+        if (documento == null) {
+            return;
+        }
+        personaRepository.findByNumeroDocumento(documento)
+                .filter(otra -> !otra.getId().equals(idPersonaPropia))
+                .ifPresent(otra -> {
+                    throw new ConflictException(
+                            "No se pudo actualizar porque hay datos repetidos",
+                            null,
+                            List.of("El numero de documento ingresado ya esta registrado.")
+                    );
+                });
     }
 
     private String normalizarTexto(String value) {
@@ -190,9 +310,13 @@ public class EmpleadoService implements IEmpleado {
                                                       String authHeader) {
         Empleado empleado = repository.findById(idEmpleado)
                 .orElseThrow(() -> new NotFoundException(Empleado.class, idEmpleado));
-        mapper.updateDatosPersonales(datosPersonales, empleado);
-        programarSyncDatosPersonalesPostCommit(empleado, authHeader);
-        return mapper.toResponse(empleado);
+        Persona persona = empleado.getPersona();
+        validarDocumentoUnico(datosPersonales.getNumeroDocumento(), persona.getId());
+        personaMapper.updateDatosPersonales(datosPersonales, persona);
+        // Los datos personales son de la persona: se sincronizan TODOS sus empleos con auth.
+        repository.findByPersonaIdOrderByIdAsc(persona.getId())
+                .forEach(empleo -> programarSyncDatosPersonalesPostCommit(empleo, authHeader));
+        return toResponseConEmpleos(empleado);
     }
 
     private void programarSyncDatosPersonalesPostCommit(Empleado empleado, String authHeader) {
@@ -210,6 +334,7 @@ public class EmpleadoService implements IEmpleado {
                             .apellidos(empleado.getApellidos())
                             .dni(empleado.getNumeroDocumento())
                             .email(email)
+                            .dominioUsuario(empleado.getEmpresaContratista().getDominioUsuario())
                             .fechaIngresoEmpleado(contratoRepository
                                     .findPrimerInicioContratoByEmpleadoId(empleado.getId())
                                     .orElse(contratoVigente.getFechaInicio()))
@@ -227,8 +352,11 @@ public class EmpleadoService implements IEmpleado {
                                                         DatosContactoUbicacionRequest datosContactoUbicacion) {
         Empleado empleado = repository.findById(idEmpleado)
                 .orElseThrow(() -> new NotFoundException(Empleado.class, idEmpleado));
-        mapper.updateDatosContactoUbicacion(datosContactoUbicacion, empleado);
-        return mapper.toResponse(empleado);
+        Persona persona = empleado.getPersona();
+        validarContactoPersonalUnico(datosContactoUbicacion.getCelularPersonal(),
+                datosContactoUbicacion.getCorreoPersonal(), persona.getId());
+        personaMapper.updateDatosContactoUbicacion(datosContactoUbicacion, persona);
+        return toResponseConEmpleos(empleado);
     }
     @Override
     public EmpleadoResponse actualizarDatosFinancieros(Long idEmpleado,
@@ -236,8 +364,8 @@ public class EmpleadoService implements IEmpleado {
         Empleado empleado = repository.findById(idEmpleado)
                 .orElseThrow(() -> new NotFoundException(Empleado.class, idEmpleado));
         mapper.updateDatosFinancieros(datosFinancieros, empleado);
-        empleado.setEmpresaContratista(obtenerEmpresaContratista(datosFinancieros.getIdEmpresaContratista()));
-        return mapper.toResponse(empleado);
+        cambiarEmpresaSiCorresponde(empleado, datosFinancieros.getIdEmpresaContratista());
+        return toResponseConEmpleos(empleado);
     }
     @Override
     public EmpleadoResponse actualizarContactoCorporativo(Long idEmpleado, DatosContactoCorporativoRequest datosCorporativos) {
@@ -440,12 +568,36 @@ public class EmpleadoService implements IEmpleado {
         });
     }
 
-    private EmpresaContratista obtenerEmpresaContratista(Long idEmpresaContratista) {
+    private EmpresaContratista obtenerEmpresaContratistaRequerida(Long idEmpresaContratista) {
         if (idEmpresaContratista == null) {
-            return null;
+            throw new BadRequestException("La empresa contratista es obligatoria");
         }
         return empresaContratistaRepository.findById(idEmpresaContratista)
                 .orElseThrow(() -> new NotFoundException(EmpresaContratista.class, idEmpresaContratista));
+    }
+
+    /**
+     * La empresa define el empleo (y el dominio de su usuario). Solo se corrige mientras el
+     * empleo no tenga contratos; con contratos, cambiar de empresa es crear un empleo nuevo.
+     */
+    private void cambiarEmpresaSiCorresponde(Empleado empleado, Long idEmpresaNueva) {
+        if (idEmpresaNueva == null || idEmpresaNueva.equals(empleado.getEmpresaContratista().getId())) {
+            return;
+        }
+        if (contratoRepository.existsByEmpleadoId(empleado.getId())) {
+            throw new ConflictException(
+                    "No se puede cambiar la empresa de un empleo con contratos. "
+                            + "Registre un nuevo empleo en la otra empresa.",
+                    empleado.getId()
+            );
+        }
+        EmpresaContratista nueva = obtenerEmpresaContratistaRequerida(idEmpresaNueva);
+        repository.findByPersonaIdAndEmpresaContratistaId(empleado.getPersona().getId(), nueva.getId())
+                .ifPresent(existente -> {
+                    throw new ConflictException(
+                            "La persona ya tiene un empleo en " + nueva.getNombre(), existente.getId());
+                });
+        empleado.setEmpresaContratista(nueva);
     }
 
     private Long resolverEmpresaEfectiva(Long idEmpresaContratistaParam) {

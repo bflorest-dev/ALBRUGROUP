@@ -15,6 +15,7 @@ public class EmpresaContratistaResponse {
     private Long id;
     private String nombre;
     private Boolean activo;
+    private String dominioUsuario;
     private Instant createdAt;
     private Instant updatedAt;
 }

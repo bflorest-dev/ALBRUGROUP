@@ -24,12 +24,13 @@ public class RrhhPlanillaClient {
         this.internalSecret = internalSecret;
     }
 
-    public List<EmpleadoPlanillaDto> obtenerEmpleadosConContratos(Integer anio, Integer mes) {
+    public List<EmpleadoPlanillaDto> obtenerEmpleadosConContratos(Integer anio, Integer mes, Long idEmpresaContratista) {
         return restClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .path("/contratos/internal/billing/periodo")
                         .queryParam("anio", anio)
                         .queryParam("mes", mes)
+                        .queryParam("idEmpresaContratista", idEmpresaContratista)
                         .build())
                 .header("X-Internal-Secret", internalSecret)
                 .retrieve()
@@ -43,6 +44,8 @@ public class RrhhPlanillaClient {
             String tipoDocumento,
             String numeroDocumento,
             LocalDate primerContratoInicio,
+            Long idEmpresaContratista,
+            String empresaContratista,
             List<ContratoPlanillaDto> contratos
     ) {
     }

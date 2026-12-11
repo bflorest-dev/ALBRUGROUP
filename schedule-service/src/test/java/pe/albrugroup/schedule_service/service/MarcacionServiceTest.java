@@ -31,6 +31,7 @@ import pe.albrugroup.schedule_service.entity.enums.TipoRegistroMarcacion;
 import pe.albrugroup.schedule_service.entity.request.asistencia.CorregirMarcacionesRequest;
 import pe.albrugroup.schedule_service.entity.request.asistencia.CrearMarcacionAdministrativaRequest;
 import pe.albrugroup.schedule_service.entity.request.asistencia.MarcacionPatchRequest;
+import pe.albrugroup.schedule_service.entity.request.asistencia.ReabrirSalidaMarcacionRequest;
 import pe.albrugroup.schedule_service.entity.response.asistencia.DetalleDiaResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.IntervaloPresenciaResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.PresenciaGapResponse;
@@ -1010,6 +1011,40 @@ class MarcacionServiceTest {
         verify(presenciaTramoService).registrarCierreManual(EMP, DIA,
                 LocalDateTime.of(DIA, LocalTime.of(16, 30)),
                 LocalDateTime.of(DIA, LocalTime.of(17, 0)));
+    }
+
+    @Test
+    void reabreUnaSalidaManualOfflineYReabreLaPresencia() {
+        reloj(18, 0);
+        when(currentUser.roles()).thenReturn(List.of("ADMINISTRADOR"));
+        LocalDateTime salida = LocalDateTime.of(DIA, LocalTime.of(17, 0));
+        Asistencia asistencia = asistenciaOnline(LocalDateTime.of(DIA, LocalTime.of(8, 0)), 0);
+        asistencia.setFechaHoraSalida(salida);
+        asistencia.setSalidaForzada(false);
+        asistencia.setEstadoActual(EstadoAsistencia.OFFLINE);
+        asistencia.setMinutosTrabajados(480);
+        almacen.set(asistencia);
+
+        service.reabrirSalidaAdministrativa(EMP, DIA,
+                new ReabrirSalidaMarcacionRequest("Salida registrada por error"));
+
+        assertThat(asistencia.getFechaHoraSalida()).isNull();
+        assertThat(asistencia.getSalidaForzada()).isNull();
+        assertThat(asistencia.getEstadoActual()).isEqualTo(EstadoAsistencia.ONLINE);
+        assertThat(asistencia.getMinutosTrabajados()).isZero();
+        assertThat(asistencia.getMinutosBalance()).isEqualTo(-480);
+        assertThat(asistencia.getComentarioMarcacion()).isEqualTo("Salida registrada por error");
+        verify(presenciaTramoService).reabrirCierreManual(EMP, DIA, salida);
+        verify(resumenMensualService).recalcularSiCorresponde(EMP, DIA);
+    }
+
+    @Test
+    void rrhhNoPuedeReabrirUnaSalidaAdministrativa() {
+        when(currentUser.roles()).thenReturn(List.of("RRHH"));
+
+        assertThatThrownBy(() -> service.reabrirSalidaAdministrativa(EMP, DIA, null))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("ADMINISTRADOR");
     }
 
     @Test

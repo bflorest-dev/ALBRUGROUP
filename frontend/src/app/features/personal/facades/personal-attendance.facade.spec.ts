@@ -13,6 +13,7 @@ function day(overrides: Partial<CumplimientoDetalleDiaResponse>): CumplimientoDe
     fecha: '2026-09-01',
     laborable: true,
     tipoDiaNoLaborable: null,
+    motivoDiaNoLaborable: null,
     horaEntradaEstablecida: '09:00:00',
     horaEntradaAsistencia: '09:10:00',
     horaSalidaEstablecida: '18:00:00',
@@ -188,6 +189,34 @@ describe('PersonalAttendanceFacade', () => {
     await facade.createMarcacionAdministrativa(date, request);
 
     expect(crearMarcacionAdministrativa).toHaveBeenCalledWith(42, date, request);
+    expect(facade.editingDay()).toBeNull();
+    expect(facade.expandedDay()).toBeNull();
+  });
+
+  it('usa el endpoint de reapertura solo cuando el editor marca la salida para eliminar', async () => {
+    const date = '2026-09-01';
+    const getCumplimientoDetalle = vi.fn(() => of({ empleados: [{ idEmpleado: 42, dias: [day({ fecha: date })] }] }));
+    const reabrirSalidaMarcacion = vi.fn(() => of({ idEmpleado: 42, fecha: date } as ReporteDiaResponse));
+    const corregirMarcaciones = vi.fn(() => of({ idEmpleado: 42, fecha: date } as ReporteDiaResponse));
+    const facade = setup(
+      { getCumplimientoDetalle },
+      { getReporteDia: vi.fn(), reabrirSalidaMarcacion, corregirMarcaciones }
+    );
+
+    await facade.initialize(42);
+    facade.expandedDay.set(date);
+    facade.editingDay.set(date);
+
+    await facade.saveMarcaciones(date, {
+      marcaciones: [],
+      comentario: 'Salida registrada por error',
+      reabrirSalida: true
+    });
+
+    expect(reabrirSalidaMarcacion).toHaveBeenCalledWith(42, date, {
+      comentario: 'Salida registrada por error'
+    });
+    expect(corregirMarcaciones).not.toHaveBeenCalled();
     expect(facade.editingDay()).toBeNull();
     expect(facade.expandedDay()).toBeNull();
   });

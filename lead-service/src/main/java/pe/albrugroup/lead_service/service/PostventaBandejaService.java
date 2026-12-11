@@ -112,8 +112,11 @@ public class PostventaBandejaService {
         }
 
         String buscarNorm = normalizarBusqueda(buscar);
-        LocalDate desde = fechaDesde != null ? fechaDesde : FECHA_MIN;
-        LocalDate hasta = fechaHasta != null ? fechaHasta : FECHA_MAX;
+        // Una búsqueda concreta tiene prioridad sobre el periodo temporal de la bandeja. El
+        // backend también protege esta regla para consumidores que llamen al endpoint directamente.
+        boolean busquedaActiva = !buscarNorm.isBlank();
+        LocalDate desde = busquedaActiva ? FECHA_MIN : (fechaDesde != null ? fechaDesde : FECHA_MIN);
+        LocalDate hasta = busquedaActiva ? FECHA_MAX : (fechaHasta != null ? fechaHasta : FECHA_MAX);
 
         Page<CalendarioFacturacionPostventa> calendarios = listarCalendarios(
                 mesCorteBase, numeroCorteBase, buscarNorm, desde, hasta, pageable, scope

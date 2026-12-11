@@ -87,4 +87,28 @@ class PresenciaTramoServiceTest {
 
         verify(presenciaTramoRepository, org.mockito.Mockito.never()).save(any(PresenciaTramo.class));
     }
+
+    @Test
+    void reabreElCierreManualExactoDeUnaSalidaOffline() {
+        LocalDate fecha = LocalDate.of(2026, 8, 10);
+        LocalDateTime salida = LocalDateTime.of(fecha, java.time.LocalTime.of(17, 0));
+        PresenciaTramo objetivo = PresenciaTramo.builder()
+                .id(13L).idEmpleado(21L).fecha(fecha)
+                .inicio(LocalDateTime.of(fecha, java.time.LocalTime.of(8, 0)))
+                .fin(salida)
+                .origenInicio(OrigenPresencia.ONLINE_ENDPOINT)
+                .origenFin(OrigenPresencia.CIERRE_MANUAL)
+                .estadoAlDesconectar("OFFLINE")
+                .build();
+        when(presenciaTramoRepository.findByIdEmpleadoAndFechaOrderByInicioAsc(21L, fecha))
+                .thenReturn(List.of(objetivo));
+
+        PresenciaTramoService service = new PresenciaTramoService(presenciaTramoRepository, asistenciaRepository);
+        service.reabrirCierreManual(21L, fecha, salida);
+
+        assertThat(objetivo.getFin()).isNull();
+        assertThat(objetivo.getOrigenFin()).isNull();
+        assertThat(objetivo.getEstadoAlDesconectar()).isNull();
+        verify(presenciaTramoRepository).save(objetivo);
+    }
 }

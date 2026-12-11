@@ -15,6 +15,9 @@ public class EmpresaContratista {
     private Long id;
     private String nombre;
     private Boolean activo;
+    /** Dominio del username de los empleos de esta empresa, ej. "runa.pe". */
+    @Column(name = "dominio_usuario", nullable = false, unique = true, length = 100)
+    private String dominioUsuario;
 
     @CreationTimestamp @Column(updatable = false)
     private Instant createdAt;

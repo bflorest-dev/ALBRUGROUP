@@ -32,14 +32,36 @@
       <span>Primero se guarda la persona. Luego puedes completar contrato, usuario, roles y horario desde su expediente en PERSONAL.</span>
     </div>
 
+    @if (personaExistente; as persona) {
+      <div class="persona-note" [class.persona-note--blocked]="altaBloqueada()" role="status">
+        <i class="ti" [class.ti-alert-triangle]="altaBloqueada()" [class.ti-user-check]="!altaBloqueada()" aria-hidden="true"></i>
+        <div>
+          @if (persona.listaNegra) {
+            <strong>Esta persona está en lista negra.</strong> No se puede registrar un nuevo empleo.
+          } @else if (empleoEnEmpresaSeleccionada(); as empleo) {
+            <strong>Ya tiene un empleo en {{ empleo.empresaContratista }} ({{ toLabel(empleo.estadoOperativo) }}).</strong>
+            Registra un nuevo contrato en ese empleo desde su expediente, en vez de darlo de alta otra vez.
+          } @else {
+            <strong>Persona ya registrada ({{ persona.nombres }} {{ persona.apellidos }}).</strong>
+            Se precargaron sus datos personales y se creará un nuevo empleo en la empresa elegida. Los cambios a sus datos personales afectan a todos sus empleos.
+          }
+          <div class="persona-empleos">
+            @for (empleo of persona.empleos; track empleo.idEmpleado) {
+              <span class="persona-empleo" [class.persona-empleo--inactive]="empleo.estadoOperativo !== 'ACTIVO'">{{ empleo.empresaContratista }} · {{ toLabel(empleo.estadoOperativo) }}</span>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
     <form [formGroup]="empleadoForm" class="form-grid">
-      <label class="form-field form-field--wide"><span>Empresa contratista <small>(opcional)</small></span><select formControlName="idEmpresaContratista"><option [value]="''">No aplica</option>@for (empresa of empresasContratistas; track empresa.id) { <option [value]="empresa.id">{{ empresa.nombre.toLocaleUpperCase('es-PE') }}</option> }</select></label>
+      <label class="form-field form-field--wide"><span>Empresa contratista</span><select formControlName="idEmpresaContratista" [class.invalid]="isInvalid('idEmpresaContratista')"><option [value]="''" disabled>Selecciona la empresa</option>@for (empresa of empresasContratistas; track empresa.id) { <option [value]="empresa.id">{{ empresa.nombre.toLocaleUpperCase('es-PE') }}</option> }</select></label>
 
       <label class="form-field"><span>Nombres</span><input appNormalizeText="personName" type="text" formControlName="nombres" [class.invalid]="isInvalid('nombres')" /></label>
       <label class="form-field"><span>Apellidos</span><input appNormalizeText="personName" type="text" formControlName="apellidos" [class.invalid]="isInvalid('apellidos')" /></label>
       <label class="form-field"><span>Tipo de documento</span><select formControlName="tipoDocumento">@for (option of documentoOptions; track option) { <option [value]="option">{{ toLabel(option) }}</option> }</select></label>
 
-      <label class="form-field"><span>Número de documento</span><input type="text" formControlName="numeroDocumento" [class.invalid]="isInvalid('numeroDocumento')" /></label>
+      <label class="form-field"><span>Número de documento</span><input type="text" formControlName="numeroDocumento" [class.invalid]="isInvalid('numeroDocumento')" (blur)="documentoBlur.emit()" />@if (isBuscandoPersona) { <small class="lookup-hint">Buscando persona…</small> }</label>
       <label class="form-field"><span>Nacionalidad</span><select formControlName="nacionalidad">@for (option of nacionalidadOptions; track option) { <option [value]="option">{{ toLabel(option) }}</option> }</select></label>
       <label class="form-field"><span>Fecha de nacimiento</span><input type="date" formControlName="fechaNacimiento" [class.invalid]="isInvalid('fechaNacimiento')" /></label>
 
@@ -69,7 +91,7 @@
 
     <div class="form-actions form-actions--end">
       <button class="secondary-button" type="button" (click)="closed.emit()">Cancelar</button>
-      <button class="primary-button" type="button" [disabled]="isSubmitting" (click)="submitted.emit()"><i class="ti ti-user-plus" aria-hidden="true"></i>{{ isSubmitting ? 'Creando empleado…' : 'Crear empleado' }}</button>
+      <button class="primary-button" type="button" [disabled]="isSubmitting || altaBloqueada()" (click)="submitted.emit()"><i class="ti ti-user-plus" aria-hidden="true"></i>{{ isSubmitting ? 'Creando empleado…' : 'Crear empleado' }}</button>
     </div>
   </section>
 }

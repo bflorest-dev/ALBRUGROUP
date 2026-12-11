@@ -69,7 +69,8 @@ class AjusteJornadaServiceTest {
                 notifier,
                 currentUser,
                 properties,
-                clock
+                clock,
+                mock(CruceEmpleosValidator.class)
         );
         lenient().when(currentUser.empleadoID()).thenReturn(99L);
         lenient().when(ajusteRepository.save(any(AjusteJornada.class))).thenAnswer(invocation -> {

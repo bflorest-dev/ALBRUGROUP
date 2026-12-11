@@ -30,8 +30,10 @@ import pe.albrugroup.auth_service.entity.request.LogoutRequest;
 import pe.albrugroup.auth_service.entity.request.RefreshTokenRequest;
 import pe.albrugroup.auth_service.entity.request.RegistrarUsuarioRequest;
 import pe.albrugroup.auth_service.exception.NotFoundException;
+import pe.albrugroup.auth_service.service.UsuarioService;
 import pe.albrugroup.auth_service.exception.ForbiddenException;
 import pe.albrugroup.auth_service.security.CustomUserDetails;
+import pe.albrugroup.auth_service.repository.UsuarioRepository;
 import pe.albrugroup.auth_service.security.JWTUtil;
 import pe.albrugroup.auth_service.service.RefreshTokenService;
 import pe.albrugroup.auth_service.service.RolService;
@@ -53,6 +55,8 @@ public class AuthController {
     private final JWTUtil jwtUtil;
     private final RefreshTokenService refreshTokenService;
     private final RolService rolService;
+    private final UsuarioRepository usuarioRepository;
+
 
     @PostMapping("/login")
     @Operation(summary = "Iniciar sesion", description = "Autentica al usuario y retorna el JWT con su contexto de acceso.")
@@ -96,10 +100,13 @@ public class AuthController {
             return ResponseEntity.ok(response);
         } catch (BadCredentialsException e) {
             log.error("Credenciales invalidas para: {}", request.getUsername());
+            String mensaje = usuarioRepository.existeUsernameMigradoPorDominio(request.getUsername().trim())
+                    ? UsuarioService.MENSAJE_USERNAME_CAMBIO_DOMINIO
+                    : "Credenciales invalidas";
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                     "status", HttpStatus.UNAUTHORIZED.value(),
                     "error", HttpStatus.UNAUTHORIZED.getReasonPhrase(),
-                    "message", "Credenciales invalidas"
+                    "message", mensaje
             ));
         } catch (DisabledException e) {
             log.warn("Login rechazado para usuario inactivo: {}", request.getUsername());

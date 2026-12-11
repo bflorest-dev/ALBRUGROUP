@@ -141,6 +141,9 @@ export type PlanillaGeneralResponse = {
   anio: number;
   mes: number;
   tipoPlanilla: string;
+  /** Una planilla por empresa contratista. */
+  idEmpresaContratista: number;
+  empresaContratista: string | null;
   estado: BillingEstado;
   moneda: string;
   versionCalculo: number;
@@ -263,14 +266,21 @@ export class BillingService {
   private readonly http = inject(HttpClient);
   private readonly billingUrl = `${API_CONSTANTS.gatewayBaseUrl}/billing`;
 
-  obtenerPlanilla(anio: number, mes: number): Observable<PlanillaGeneralResponse> {
+  obtenerPlanilla(anio: number, mes: number, idEmpresaContratista: number): Observable<PlanillaGeneralResponse> {
     return this.http.get<PlanillaGeneralResponse>(`${this.billingUrl}/planillas`, {
+      params: this.periodParams(anio, mes).set('idEmpresaContratista', idEmpresaContratista)
+    });
+  }
+
+  /** Las planillas del periodo, una por empresa (para el estado de cada pestaña). */
+  listarPlanillasPeriodo(anio: number, mes: number): Observable<PlanillaGeneralResponse[]> {
+    return this.http.get<PlanillaGeneralResponse[]>(`${this.billingUrl}/planillas/periodo`, {
       params: this.periodParams(anio, mes)
     });
   }
 
-  calcularPlanilla(anio: number, mes: number, proyeccion = false): Observable<PlanillaGeneralResponse> {
-    let params = this.periodParams(anio, mes);
+  calcularPlanilla(anio: number, mes: number, idEmpresaContratista: number, proyeccion = false): Observable<PlanillaGeneralResponse> {
+    let params = this.periodParams(anio, mes).set('idEmpresaContratista', idEmpresaContratista);
     if (proyeccion) params = params.set('proyeccion', 'true');
     return this.http.post<PlanillaGeneralResponse>(`${this.billingUrl}/planillas/calcular`, null, { params });
   }

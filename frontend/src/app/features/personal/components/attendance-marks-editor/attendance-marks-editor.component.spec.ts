@@ -25,6 +25,9 @@ describe('AttendanceMarksEditorComponent', () => {
     }],
     tieneHorario: true,
     jornadaCerrada: false,
+    marcacionEditadaAdministrativamente: false,
+    marcacionEditadaPor: null,
+    marcacionEditadaAt: null,
     comentarioMarcacion: null,
     tramos: [],
     sesiones: [],
@@ -78,7 +81,41 @@ describe('AttendanceMarksEditorComponent', () => {
         entrada: '2026-09-03T06:53:00',
         salida: '2026-09-03T17:00:00',
         comentario: null
+      }],
+      reabrirSalida: false
+    });
+  });
+
+  it('marca la salida para reabrirla y espera al guardado para emitir la corrección', () => {
+    const emitted = vi.fn();
+    fixture.componentInstance.guardar.subscribe(emitted);
+    fixture.componentRef.setInput('reporte', {
+      ...reporteJornadaAbierta,
+      marcaciones: [{
+        ...reporteJornadaAbierta.marcaciones[0],
+        entradaReal: '2026-09-03T06:53:00',
+        salidaReal: '2026-09-03T17:00:00',
+        abierta: false,
+        salidaForzada: false
       }]
+    });
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const removeButton = root.querySelector<HTMLButtonElement>('.mark-row__remove-exit');
+    expect(removeButton).not.toBeNull();
+    removeButton?.click();
+    fixture.detectChanges();
+
+    expect(root.querySelector<HTMLInputElement>('input[aria-label="Salida de Marcación principal"]')?.value).toBe('');
+    expect(emitted).not.toHaveBeenCalled();
+
+    root.querySelector<HTMLButtonElement>('.marks-editor__save')?.click();
+
+    expect(emitted).toHaveBeenCalledWith({
+      marcaciones: [],
+      comentario: null,
+      reabrirSalida: true
     });
   });
 

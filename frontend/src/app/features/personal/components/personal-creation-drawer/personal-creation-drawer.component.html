@@ -25,6 +25,9 @@
         [distritoOptions]="facade.distritoOptions"
         [bancoOptions]="facade.bancoOptions"
         [parentescoOptions]="facade.parentescoOptions"
+        [personaExistente]="facade.personaExistente()"
+        [isBuscandoPersona]="facade.isBuscandoPersona()"
+        (documentoBlur)="facade.buscarPersonaPorDocumento()"
         (submitted)="facade.submitIdentityOnly()"
         (closed)="close()"
       />

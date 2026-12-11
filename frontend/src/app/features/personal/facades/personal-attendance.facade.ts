@@ -7,8 +7,8 @@ import { RrhhAsistenciaService } from '../../rrhh/asistencia/services/rrhh-asist
 import { CumplimientoDetalleDiaResponse } from '../../../shared/models/schedule/cumplimiento-response';
 import { ReporteDiaResponse } from '../../../shared/models/schedule/reporte-dia-response';
 import {
-  CorregirMarcacionesRequest,
-  CrearMarcacionAdministrativaRequest
+  CrearMarcacionAdministrativaRequest,
+  GuardarMarcacionesRequest
 } from '../../../shared/models/schedule/marcacion-editable-response';
 import { formatApiErrorMessage } from '../../../shared/utils/api-error.utils';
 import { TokenService } from '../../../core/services/token.service';
@@ -233,14 +233,20 @@ export class PersonalAttendanceFacade {
     this.dayError.set('');
   }
 
-  async saveMarcaciones(date: string, request: CorregirMarcacionesRequest): Promise<void> {
+  async saveMarcaciones(date: string, request: GuardarMarcacionesRequest): Promise<void> {
     if (!this.employeeId || this.editingDay() !== date) return;
     this.dayError.set('');
     this.isLoadingDay.set(true);
     const employeeId = this.employeeId;
     try {
+      const { reabrirSalida, ...patchRequest } = request;
       const report = await firstValueFrom(
-        this.attendanceService.corregirMarcaciones(employeeId, date, request).pipe(timeout(REQUEST_TIMEOUT_MS))
+        (reabrirSalida === true
+          ? this.attendanceService.reabrirSalidaMarcacion(employeeId, date, {
+            comentario: request.comentario
+          })
+          : this.attendanceService.corregirMarcaciones(employeeId, date, patchRequest)
+        ).pipe(timeout(REQUEST_TIMEOUT_MS))
       );
       this.dayReports.update((reports) => ({ ...reports, [date]: report }));
       this.editingDay.set(null);

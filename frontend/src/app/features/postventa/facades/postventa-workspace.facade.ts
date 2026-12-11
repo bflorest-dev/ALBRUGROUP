@@ -340,7 +340,13 @@ export class PostventaWorkspaceFacade {
     }
     try {
       const usandoCorte = this.corteActivo();
-      const range = usandoCorte ? null : resolveMetricsRange(this.periodo(), this.dia(), this.hasta());
+      const busquedaActiva = Boolean(this.searchActive());
+      // Una búsqueda concreta debe encontrar el lead aunque su fecha de instalación quede
+      // fuera del periodo visual seleccionado. Los cortes y semáforos siguen siendo filtros
+      // explícitos y se conservan.
+      const range = usandoCorte || busquedaActiva
+        ? null
+        : resolveMetricsRange(this.periodo(), this.dia(), this.hasta());
       const semaforoQuery = this.buildSemaforoQuery();
       const query = {
         pageNumber,

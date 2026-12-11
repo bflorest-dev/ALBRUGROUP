@@ -21,6 +21,6 @@ public interface IContrato {
 
     ContratoResponse registrarContrato(Long idEmpleado, RegistrarContratoRequest nuevoContrato, String authHeader, Long responsableId);
     void registrarContratos(List<Long> idEmpleados, List<RegistrarContratoRequest> nuevosContratosVigentes, String authHeader, Long responsableId);
-    List<EmpleadoPlanillaResponse> listarEmpleadosPlanilla(YearMonth periodo);
+    List<EmpleadoPlanillaResponse> listarEmpleadosPlanilla(YearMonth periodo, Long idEmpresaContratista);
     EmpleadoBancoResponse obtenerDatosBancarios(Long idEmpleado);
 }

@@ -330,6 +330,38 @@
   }
 }
 
+// Selector de planilla por empresa: decide que planilla se consulta, calcula y aprueba.
+.company-filter-bar--planilla {
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--billing-line);
+  border-radius: 8px;
+
+  .company-tab {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 6px 14px;
+    font-size: 12.5px;
+
+    &:disabled { cursor: default; opacity: .6; }
+  }
+}
+
+.company-filter-label {
+  margin-right: 4px;
+  color: var(--billing-muted);
+  font: 600 11px 'Archivo', sans-serif;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.company-tab-estado {
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: .75;
+}
+
 .billing-table-scroll {
   border-bottom: 1px solid var(--billing-line);
   display: flex;

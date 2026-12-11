@@ -70,8 +70,34 @@
               formControlName="numeroDocumento"
               [class.p-invalid]="isInvalid(empleadoForm, 'numeroDocumento')"
               [attr.title]="isInvalid(empleadoForm, 'numeroDocumento') ? 'Campo obligatorio.' : null"
+              (blur)="documentoBlur.emit()"
             />
+            @if (isBuscandoPersona) {
+              <small class="persona-lookup-hint">Buscando persona…</small>
+            }
           </label>
+
+          @if (personaExistente; as persona) {
+            <div class="field field--wide persona-existente" role="status">
+              @if (persona.listaNegra) {
+                <p-message severity="error"
+                           text="Esta persona está en lista negra. No se puede registrar un nuevo empleo." />
+              } @else if (empleoEnEmpresaSeleccionada(); as empleo) {
+                <p-message severity="warn"
+                           [text]="'Ya tiene un empleo en ' + empleo.empresaContratista + ' (' + toLabel(empleo.estadoOperativo) + '). Registra un nuevo contrato en ese empleo en vez de darlo de alta otra vez.'" />
+              } @else {
+                <p-message severity="info"
+                           text="Persona ya registrada: se precargaron sus datos personales y se creará un nuevo empleo en la empresa elegida. Los cambios a sus datos personales afectan a todos sus empleos." />
+              }
+              <div class="persona-empleos">
+                <span>Empleos registrados:</span>
+                @for (empleo of persona.empleos; track empleo.idEmpleado) {
+                  <p-tag [value]="empleo.empresaContratista + ' · ' + toLabel(empleo.estadoOperativo)"
+                         [severity]="empleo.estadoOperativo === 'ACTIVO' ? 'success' : 'secondary'" />
+                }
+              </div>
+            </div>
+          }
 
           <label class="field">
             <span>Nacionalidad</span>

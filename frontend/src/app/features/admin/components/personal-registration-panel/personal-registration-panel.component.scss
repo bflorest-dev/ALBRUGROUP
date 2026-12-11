@@ -368,3 +368,22 @@
     }
   }
 }
+
+// Alta con DNI existente (reworks/62)
+.persona-lookup-hint {
+  color: var(--p-text-muted-color, #64748b);
+  font-size: 0.75rem;
+}
+
+.persona-existente {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.persona-empleos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+}

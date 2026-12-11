@@ -441,6 +441,8 @@
       [isPersonalReviewVisible]="facade.isPersonalReviewVisible()"
       [personalReviewSummary]="facade.personalReviewSummary()"
       [empresasContratistas]="facade.empresasContratistas()"
+      [personaExistente]="facade.personaExistente()"
+      [isBuscandoPersona]="facade.isBuscandoPersona()"
       [documentoOptions]="facade.documentoOptions"
       [nacionalidadOptions]="facade.nacionalidadOptions"
       [estadoCivilOptions]="facade.estadoCivilOptions"
@@ -464,6 +466,7 @@
       (cancelPersonalReview)="facade.cancelPersonalReview()"
       (confirmPersonalReview)="facade.confirmPersonalReview()"
       (resetFlow)="facade.resetFlow()"
+      (documentoBlur)="facade.buscarPersonaPorDocumento()"
     />
 
   </div>

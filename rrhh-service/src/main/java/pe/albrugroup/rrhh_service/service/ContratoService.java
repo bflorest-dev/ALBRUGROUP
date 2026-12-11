@@ -144,12 +144,17 @@ public class ContratoService implements IContrato {
         Contrato contratoGuardado = contratoRepository.save(contrato);
         scheduleServiceClient.sincronizarContrato(
                 idEmpleado,
+                idPersonaDe(contrato),
                 contrato.getId(),
                 request.getModalidad(),
                 request.getFechaInicio(),
                 request.getFechaFin()
         );
         return mapper.toResponse(contratoGuardado);
+    }
+
+    private static Long idPersonaDe(Contrato contrato) {
+        return contrato.getEmpleado() == null ? null : contrato.getEmpleado().getIdPersona();
     }
 
     private boolean esContratoVigente(Contrato contrato, LocalDate hoy) {
@@ -207,6 +212,7 @@ public class ContratoService implements IContrato {
         ContratoResponse contratoResponse = mapper.toResponse(contratoGuardado);
         scheduleServiceClient.sincronizarContrato(
                 idEmpleado,
+                idPersonaDe(contrato),
                 contrato.getId(),
                 nuevoContrato.getModalidad(),
                 nuevoContrato.getFechaInicio(),
@@ -331,11 +337,14 @@ public class ContratoService implements IContrato {
 
     @Override
     @Transactional(readOnly = true)
-    public List<EmpleadoPlanillaResponse> listarEmpleadosPlanilla(YearMonth periodo) {
+    public List<EmpleadoPlanillaResponse> listarEmpleadosPlanilla(YearMonth periodo, Long idEmpresaContratista) {
         List<Contrato> contratos = contratoRepository.findContratosSolapadosConPeriodo(periodo.atDay(1), periodo.atEndOfMonth());
         Set<Long> idsExcluidos = idsEmpleadosExcluidosPlanilla();
+        // Cada empleo (empleado) pertenece a una sola empresa: la planilla se calcula por empresa.
         Map<Long, List<Contrato>> porEmpleado = contratos.stream()
                 .filter(contrato -> !idsExcluidos.contains(contrato.getEmpleado().getId()))
+                .filter(contrato -> idEmpresaContratista == null
+                        || idEmpresaContratista.equals(contrato.getEmpleado().getEmpresaContratista().getId()))
                 .collect(java.util.stream.Collectors.groupingBy(
                         contrato -> contrato.getEmpleado().getId(),
                         LinkedHashMap::new,
@@ -364,6 +373,8 @@ public class ContratoService implements IContrato {
                             empleado.getTipoDocumento() == null ? null : empleado.getTipoDocumento().name(),
                             empleado.getNumeroDocumento(),
                             primerContrato,
+                            empleado.getEmpresaContratista().getId(),
+                            empleado.getEmpresaContratista().getNombre(),
                             tramos
                     );
                 })
@@ -406,6 +417,7 @@ public class ContratoService implements IContrato {
                 .apellidos(empleado.getApellidos())
                 .dni(empleado.getNumeroDocumento())
                 .email(email)
+                .dominioUsuario(empleado.getEmpresaContratista().getDominioUsuario())
                 .fechaIngresoEmpleado(fechaIngresoEmpleado)
                 .build();
 

@@ -10,6 +10,7 @@ import java.util.List;
 public interface EmpresaContratistaRepository extends JpaRepository<EmpresaContratista, Long> {
 
     boolean existsByNombreIgnoreCase(String nombre);
+    boolean existsByDominioUsuarioIgnoreCase(String dominioUsuario);
 
     List<EmpresaContratista> findByActivoOrderByNombreAsc(Boolean activo);
 }

@@ -55,6 +55,26 @@
             <div class="employee-data-overview">
               <section class="data-section">
                 <div class="data-section__heading">
+                  <h4>Empleos de la persona</h4>
+                  <span class="read-only-tag">Solo lectura</span>
+                </div>
+                <div class="employment-list">
+                  <span class="employment-chip employment-chip--current">
+                    {{ displayValue(employee.empresaContratista) }}<small>Este empleo · {{ label(employee.estadoOperativo) }}</small>
+                  </span>
+                  @for (otro of employee.otrosEmpleos ?? []; track otro.idEmpleado) {
+                    <span class="employment-chip" [class.employment-chip--inactive]="otro.estadoOperativo !== 'ACTIVO'">
+                      {{ otro.empresaContratista }}<small>{{ label(otro.estadoOperativo) }}</small>
+                    </span>
+                  }
+                </div>
+                @if (employee.otrosEmpleos?.length) {
+                  <p class="employment-note">Identidad, contacto personal y domicilio son de la persona y se comparten entre sus empleos. Cuenta bancaria y contacto corporativo son propios de cada empleo.</p>
+                }
+              </section>
+
+              <section class="data-section">
+                <div class="data-section__heading">
                   <h4>Identidad</h4>
                   @if (canEditEmployeeData()) { <button class="section-edit-button" type="button" (click)="openDataEditor('personal')"><i class="ti ti-pencil" aria-hidden="true"></i>Editar</button> }
                 </div>
@@ -142,7 +162,7 @@
         <section class="drawer-subview">
           <div class="subview-heading">
             <button class="back-button" type="button" (click)="closeDataEditor()"><i class="ti ti-arrow-left" aria-hidden="true"></i>Volver</button>
-            <div><h3>{{ editDataSection() === 'personal' ? 'Editar identidad' : editDataSection() === 'contacto-ubicacion' ? 'Editar contacto y domicilio' : editDataSection() === 'corporativo' ? 'Editar contacto corporativo' : 'Editar información financiera' }}</h3><p>Actualiza únicamente esta sección. El resto de los datos permanece sin cambios.</p></div>
+            <div><h3>{{ editDataSection() === 'personal' ? 'Editar identidad' : editDataSection() === 'contacto-ubicacion' ? 'Editar contacto y domicilio' : editDataSection() === 'corporativo' ? 'Editar contacto corporativo' : 'Editar información financiera' }}</h3><p>Actualiza únicamente esta sección. El resto de los datos permanece sin cambios.</p>@if ((editDataSection() === 'personal' || editDataSection() === 'contacto-ubicacion') && employeeDetails()?.otrosEmpleos?.length) {<p class="employment-warning"><i class="ti ti-alert-triangle" aria-hidden="true"></i>Estos datos son de la persona: el cambio se aplica también a sus otros {{ employeeDetails()?.otrosEmpleos?.length }} empleo(s).</p>}</div>
           </div>
           @if (editDataSection() === 'personal') {
             <form class="form-grid" [formGroup]="personalForm">
@@ -259,12 +279,12 @@
               <details #contractorMenu class="contract-select">
                 <summary class="contract-select__summary" aria-haspopup="listbox"><span class="contract-select__trigger"><strong>{{ selectedContractorLabel() }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span></summary>
                 <div class="contract-select__menu" role="listbox" aria-label="Empresa contratista">
-                  <button type="button" role="option" class="contract-select__option" [class.active]="financialForm.controls.idEmpresaContratista.value === 0" [attr.aria-selected]="financialForm.controls.idEmpresaContratista.value === 0" (click)="selectContractorOption(0, contractorMenu)"><span>Sin empresa contratista</span>@if (financialForm.controls.idEmpresaContratista.value === 0) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
                   @for (company of contractorOptions(); track company.id) {
                     <button type="button" role="option" class="contract-select__option" [class.active]="financialForm.controls.idEmpresaContratista.value === company.id" [attr.aria-selected]="financialForm.controls.idEmpresaContratista.value === company.id" (click)="selectContractorOption(company.id, contractorMenu)"><span>{{ company.nombre.toLocaleUpperCase('es-PE') }}</span>@if (financialForm.controls.idEmpresaContratista.value === company.id) { <i class="ti ti-check" aria-hidden="true"></i> }</button>
                   }
                 </div>
               </details>
+              <small class="field-hint">La empresa solo puede cambiarse mientras el empleo no tenga contratos. Si la persona pasa a otra empresa, se le registra un nuevo empleo allí.</small>
             </div>
             </form>
           }
@@ -879,9 +899,12 @@
               />
             }
           </div>
+          @if (!contract() && upcomingContract(); as nextContract) {
+            <p class="pending-copy">Su contrato empieza el {{ nextContract.fechaInicio }}. Puedes dejar el horario listo desde esa fecha.</p>
+          }
           @if (isLoadingEmployment()) {
             <p class="muted">Consultando horario vigente…</p>
-          } @else if (!contract() && !canEditSchedule()) {
+          } @else if (!scheduleContract() && !canEditSchedule()) {
             <p class="pending-copy">Registra un contrato antes de asignar el horario base.</p>
           } @else if (!schedule()) {
             <div class="schedule-empty-state" role="status" aria-label="No hay un Horario Base asignado">
@@ -1074,7 +1097,7 @@
           <button type="button" class="primary-button push-right" [disabled]="scheduleFacade.isApplyingCorrection()" (click)="applyScheduleCorrection('custom')">{{ scheduleFacade.isApplyingCorrection() ? 'Aplicando…' : 'Aplicar fecha' }}</button>
         } @else {
           <button type="button" class="ghost-button" [disabled]="scheduleFacade.isSaving()" (click)="closeScheduleEditor()">Cancelar</button>
-          <button type="button" class="primary-button push-right" [disabled]="scheduleFacade.isSaving() || (!contract() && !canEditSchedule()) || !scheduleFacade.canMutateOperationalData()" (click)="saveSchedule()">{{ scheduleFacade.isSaving() ? 'Guardando…' : (scheduleFacade.isCreatingFutureSchedule() ? 'Guardar horario futuro' : (schedule() ? 'Guardar horario' : 'Asignar horario')) }}</button>
+          <button type="button" class="primary-button push-right" [disabled]="scheduleFacade.isSaving() || (!scheduleContract() && !canEditSchedule()) || !scheduleFacade.canMutateOperationalData()" (click)="saveSchedule()">{{ scheduleFacade.isSaving() ? 'Guardando…' : (scheduleFacade.isCreatingFutureSchedule() ? 'Guardar horario futuro' : (schedule() ? 'Guardar horario' : 'Asignar horario')) }}</button>
           }
       } @else if (adjustmentSubview(); as adjustmentView) {
         <button type="button" class="ghost-button" [disabled]="isSavingAdjustment()" (click)="closeDayAdjustment()">Cancelar</button>
@@ -1130,12 +1153,12 @@
           <app-schedule-footer-actions
             data-schedule-selection-preserve
             [canReprogram]="scheduleFacade.canMutateOperationalData() && (!selectedScheduleDay() || selectedScheduleDay()!.fecha >= today() || scheduleFacade.canApplyRetroactiveCorrection())"
-            [canAdd]="!!contract() && scheduleFacade.canMutateOperationalData()"
+            [canAdd]="!!scheduleContract() && scheduleFacade.canMutateOperationalData()"
             (reprogramRequested)="openSelectedDayEditor()"
             (addRequested)="openFutureSchedule()"
           />
         } @else {
-          <button type="button" class="primary-button push-right" [disabled]="!contract() || !scheduleFacade.canMutateOperationalData()" (click)="openScheduleEditor()">Asignar horario base</button>
+          <button type="button" class="primary-button push-right" [disabled]="!scheduleContract() || !scheduleFacade.canMutateOperationalData()" (click)="openScheduleEditor()">Asignar horario base</button>
         }
       } @else if (section() === 'roles' && canManageRoles()) {
         <button type="button" class="ghost-button" (click)="openRoleHistory()"><i class="ti ti-history"></i>Ver historial</button>

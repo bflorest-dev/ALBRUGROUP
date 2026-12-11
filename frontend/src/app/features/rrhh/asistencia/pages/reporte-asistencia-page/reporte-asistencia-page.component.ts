@@ -4,6 +4,21 @@ import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ReporteAsistenciaService, FilaReporteAsistencia } from '../../services/reporte-asistencia.service';
 
+type HoraEntradaFiltro = 'actual' | 'todas' | number;
+
+interface HoraEntradaOption {
+  hora: number;
+  label: string;
+  cantidad: number;
+}
+
+interface GrupoHoraEntrada {
+  hora: number | null;
+  label: string;
+  rango: string;
+  filas: FilaReporteAsistencia[];
+}
+
 @Component({
   selector: 'app-reporte-asistencia-page',
   standalone: true,
@@ -27,6 +42,9 @@ export class ReporteAsistenciaPageComponent {
   protected readonly empresaFiltro = signal<string | null>(null);
   protected readonly busqueda = signal('');
   protected readonly rolFiltro = signal<string | null>(null);
+  protected readonly horaEntradaFiltro = signal<HoraEntradaFiltro>('actual');
+  protected readonly horaActual = signal(new Date().getHours());
+  protected readonly vistaTabla = signal<'completa' | 'operativa'>('completa');
 
   protected readonly empresasDisponibles = computed<string[]>(() => {
     const unique = new Set<string>();
@@ -46,16 +64,69 @@ export class ReporteAsistenciaPageComponent {
     return Array.from(unique).sort((a, b) => a.localeCompare(b));
   });
 
+  protected readonly horaEntradaOptions = computed<HoraEntradaOption[]>(() => {
+    const empresa = this.empresaFiltro();
+    const rol = this.rolFiltro();
+    const q = this.busqueda().trim().toLowerCase();
+    const porHora = new Map<number, number>();
+    for (const fila of this.filas()) {
+      if (empresa && (fila.empleado.empresaContratista ?? '').toUpperCase() !== empresa) continue;
+      if (rol && fila.empleado.rolPrincipal !== rol) continue;
+      if (q && !fila.empleado.nombreCompleto.toLowerCase().includes(q)) continue;
+      const hora = this.horaDeEntrada(fila);
+      if (hora !== null) porHora.set(hora, (porHora.get(hora) ?? 0) + 1);
+    }
+    return [...porHora.entries()]
+      .sort(([horaA], [horaB]) => horaA - horaB)
+      .map(([hora, cantidad]) => ({ hora, label: this.formatHoraEntrada(hora), cantidad }));
+  });
+
+  protected readonly horaEntradaActualDisponible = computed(() =>
+    this.horaEntradaOptions().some(option => option.hora === this.horaActual())
+  );
+
+  protected readonly horaEntradaEfectiva = computed<number | null>(() => {
+    const filtro = this.horaEntradaFiltro();
+    if (filtro === 'todas') return null;
+    if (filtro === 'actual') return this.horaEntradaActualDisponible() ? this.horaActual() : null;
+    return filtro;
+  });
+
   protected readonly filasFiltradas = computed<FilaReporteAsistencia[]>(() => {
     const empresa = this.empresaFiltro();
     const rol = this.rolFiltro();
     const q = this.busqueda().trim().toLowerCase();
+    const hora = this.horaEntradaEfectiva();
     return this.filas().filter(f => {
       if (empresa && (f.empleado.empresaContratista ?? '').toUpperCase() !== empresa) return false;
       if (rol && f.empleado.rolPrincipal !== rol) return false;
       if (q && !f.empleado.nombreCompleto.toLowerCase().includes(q)) return false;
+      if (hora !== null && this.horaDeEntrada(f) !== hora) return false;
       return true;
     });
+  });
+
+  protected readonly gruposHoraEntrada = computed<GrupoHoraEntrada[]>(() => {
+    const porHora = new Map<number | null, FilaReporteAsistencia[]>();
+    for (const fila of this.filasFiltradas()) {
+      const hora = this.horaDeEntrada(fila);
+      const grupo = porHora.get(hora);
+      if (grupo) grupo.push(fila);
+      else porHora.set(hora, [fila]);
+    }
+
+    return [...porHora.entries()]
+      .sort(([horaA], [horaB]) => {
+        if (horaA === null) return 1;
+        if (horaB === null) return -1;
+        return horaA - horaB;
+      })
+      .map(([hora, filas]) => ({
+        hora,
+        label: hora === null ? 'Sin horario de hoy' : this.formatHoraEntrada(hora),
+        rango: hora === null ? 'No hay entrada programada' : this.formatRangoHora(hora),
+        filas
+      }));
   });
 
   protected readonly diasDelMes = computed(() => {
@@ -92,6 +163,7 @@ export class ReporteAsistenciaPageComponent {
   }
 
   protected cargar(): void {
+    this.horaActual.set(new Date().getHours());
     this.loading.set(true);
     this.service.cargar(this.anio(), this.mes()).pipe(
       finalize(() => this.loading.set(false))
@@ -114,6 +186,7 @@ export class ReporteAsistenciaPageComponent {
       case 'T': case 'TC': case 'TJ': return 'T';
       case 'F': return 'F';
       case 'NL': return 'D';
+      case 'ND': return 'ND';
       default: return '';
     }
   }
@@ -125,6 +198,7 @@ export class ReporteAsistenciaPageComponent {
       case 'T': case 'TC': case 'TJ': return 'st-t';
       case 'F': return 'st-f';
       case 'NL': return 'st-d';
+      case 'ND': return 'st-nd';
       default: return '';
     }
   }
@@ -153,8 +227,55 @@ export class ReporteAsistenciaPageComponent {
     this.rolFiltro.set(null);
   }
 
+  protected setHoraEntradaFiltro(value: HoraEntradaFiltro): void {
+    this.horaEntradaFiltro.set(value);
+  }
+
+  protected isTodasLasHorasActive(): boolean {
+    return this.horaEntradaFiltro() === 'todas'
+      || (this.horaEntradaFiltro() === 'actual' && !this.horaEntradaActualDisponible());
+  }
+
+  protected isHoraEntradaActive(hora: number): boolean {
+    const filtro = this.horaEntradaFiltro();
+    return filtro === hora
+      || (filtro === 'actual' && this.horaEntradaActualDisponible() && this.horaActual() === hora);
+  }
+
   protected formatRol(rol: string): string {
     return rol.toLowerCase().split('_').map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+  }
+
+  protected formatNombreCorto(nombreCompleto: string): string {
+    const palabras = nombreCompleto.trim().split(/\s+/).filter(Boolean);
+    if (palabras.length <= 2) return palabras.join(' ');
+    return `${palabras[0]} ${palabras[2]}`;
+  }
+
+  protected setVistaTabla(vista: 'completa' | 'operativa'): void {
+    this.vistaTabla.set(vista);
+  }
+
+  protected formatHoraEntrada(hora: number): string {
+    const meridiano = hora < 12 ? 'AM' : 'PM';
+    const horaVisible = hora % 12 || 12;
+    return `${horaVisible} ${meridiano}`;
+  }
+
+  protected formatRangoHora(hora: number): string {
+    const siguiente = (hora + 1) % 24;
+    return `${this.padHora(hora)}:00–${this.padHora(siguiente)}:00`;
+  }
+
+  private horaDeEntrada(fila: FilaReporteAsistencia): number | null {
+    const valor = fila.empleado.horaEntradaProgramada;
+    if (!valor) return null;
+    const hora = Number(valor.split(':')[0]);
+    return Number.isInteger(hora) && hora >= 0 && hora <= 23 ? hora : null;
+  }
+
+  private padHora(hora: number): string {
+    return String(hora).padStart(2, '0');
   }
 
   protected cambiarMes(delta: number): void {

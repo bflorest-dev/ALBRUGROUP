@@ -34,6 +34,8 @@ import pe.albrugroup.schedule_service.repository.ExcepcionHorarioRepository;
 import pe.albrugroup.schedule_service.repository.AsistenciaRepository;
 import pe.albrugroup.schedule_service.repository.AjusteJornadaRepository;
 import pe.albrugroup.schedule_service.repository.HorarioRepository;
+import pe.albrugroup.schedule_service.repository.EmpleadoPersonaRepository;
+import pe.albrugroup.schedule_service.entity.EmpleadoPersona;
 import pe.albrugroup.schedule_service.service.mapper.HorarioMapper;
 import pe.albrugroup.schedule_service.usecase.IHorario;
 
@@ -58,6 +60,8 @@ public class HorarioService implements IHorario {
     private final AttendanceRealtimeNotifier attendanceRealtimeNotifier;
     private final MarcacionService marcacionService;
     private final JornadaEfectivaResolver jornadaResolver;
+    private final CruceEmpleosValidator cruceEmpleosValidator;
+    private final EmpleadoPersonaRepository empleadoPersonaRepository;
 
     @Override
     @Transactional
@@ -66,6 +70,8 @@ public class HorarioService implements IHorario {
         validarDiasDuplicados(request.getDetalles().stream().map(detalle -> detalle.getDia()).toList());
         normalizarAlmuerzoPorModalidad(request.getModalidad(), request.getDetalles());
         validarDescansoPrincipal(request.getDetalles());
+        cruceEmpleosValidator.validarHorarioBase(
+                request.getIdEmpleado(), request.getFechaInicio(), null, request.getDetalles());
         HorarioResponse horarioCorregido = resolverSolapamientosParaRegistro(request);
         if (horarioCorregido != null) {
             return horarioCorregido;
@@ -227,6 +233,8 @@ public class HorarioService implements IHorario {
         validarDiasDuplicados(request.getDetalles().stream().map(detalle -> detalle.getDia()).toList());
         normalizarAlmuerzoPorModalidad(request.getModalidad(), request.getDetalles());
         validarDescansoPrincipal(request.getDetalles());
+        cruceEmpleosValidator.validarHorarioBase(
+                actual.getIdEmpleado(), request.getFechaInicio(), null, request.getDetalles());
 
         Horario nuevo = Horario.builder()
                 .idEmpleado(actual.getIdEmpleado())
@@ -282,6 +290,8 @@ public class HorarioService implements IHorario {
         validarDiasDuplicados(request.getDetalles().stream().map(detalle -> detalle.getDia()).toList());
         normalizarAlmuerzoPorModalidad(request.getModalidad(), request.getDetalles());
         validarDescansoPrincipal(request.getDetalles());
+        cruceEmpleosValidator.validarHorarioBase(
+                horario.getIdEmpleado(), fechaAplicada, horario.getFechaFin(), request.getDetalles());
         reprogramarFechaInicioSiCorresponde(horario, request.getFechaInicio(), correccionRetroactiva);
 
         horario.setCompensable(request.getCompensable());
@@ -470,6 +480,7 @@ public class HorarioService implements IHorario {
         validarCambioCompleto(request);
         validarCambioCompletoNoPisaDiaLiberado(horario, request);
         validarFechaDentroDeVigencia(horario, request.getFecha());
+        validarCruceExcepcion(horario, request);
         excepcionHorarioRepository.findByHorarioIdAndFecha(idHorario, request.getFecha())
                 .ifPresent(value -> {
                     throw new ConflictException("Ya existe una excepcion para esta fecha", request.getFecha());
@@ -497,6 +508,7 @@ public class HorarioService implements IHorario {
         validarCambioCompleto(request);
         validarCambioCompletoNoPisaDiaLiberado(horario, request);
         validarFechaDentroDeVigencia(horario, request.getFecha());
+        validarCruceExcepcion(horario, request);
         ExcepcionHorario excepcion = getExcepcionById(idHorario, idExcepcion);
 
         excepcionHorarioRepository.findByHorarioIdAndFecha(idHorario, request.getFecha())
@@ -538,6 +550,15 @@ public class HorarioService implements IHorario {
             throw new BadRequestException(
                     "Este día es un descanso o día liberado. Para registrar trabajo usa 'Habilitar jornada en día libre' (jornada extraordinaria), que conserva el día liberado y lo paga como horas extra");
         }
+    }
+
+    /** Una excepcion con horas (cambio completo, ampliacion, compensacion) no puede cruzarse con otro empleo. */
+    private void validarCruceExcepcion(Horario horario, RegistrarExcepcionHorarioRequest request) {
+        if (request.getTipo() == TipoExcepcionHorario.DIA_LIBRE || Boolean.FALSE.equals(request.getLaborable())) {
+            return;
+        }
+        cruceEmpleosValidator.validarJornadaPuntual(
+                horario.getIdEmpleado(), request.getFecha(), request.getHoraEntrada(), request.getHoraSalida());
     }
 
     private void validarCambioCompleto(RegistrarExcepcionHorarioRequest request) {
@@ -676,6 +697,13 @@ public class HorarioService implements IHorario {
     public void sincronizarContrato(Long idEmpleado, SincronizarContratoHorarioRequest request) {
         if (request.getFechaFin() != null && request.getFechaFin().isBefore(request.getFechaInicio())) {
             throw new BadRequestException("La fechaFin no puede ser anterior a fechaInicio");
+        }
+
+        if (request.getIdPersona() != null) {
+            EmpleadoPersona mapa = empleadoPersonaRepository.findById(idEmpleado)
+                    .orElseGet(() -> EmpleadoPersona.builder().idEmpleado(idEmpleado).build());
+            mapa.setIdPersona(request.getIdPersona());
+            empleadoPersonaRepository.save(mapa);
         }
 
         PoliticaModalidad nuevaPolitica = politicaModalidadService.getPolitica(request.getModalidad());

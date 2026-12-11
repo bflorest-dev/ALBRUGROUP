@@ -19,7 +19,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByUsername(String username);
     boolean existsByUsername(String username);
     Optional<Usuario> findByEmail(String email);
-    boolean existsByEmail(String email);
+    /** True si el username fue reemplazado por el de dominio de empresa (V69). */
+    @org.springframework.data.jpa.repository.Query(value = """
+            SELECT EXISTS (SELECT 1 FROM usuario_username_dominio_migracion
+                            WHERE LOWER(username_anterior) = LOWER(:username))
+            """, nativeQuery = true)
+    boolean existeUsernameMigradoPorDominio(@org.springframework.data.repository.query.Param("username") String username);
     Optional<Usuario> findByEmpleadoId(Long empleadoId);
     Optional<Usuario> findByUsernameAndEmailAndDni(String username, String email, String dni);
     List<Usuario> findDistinctByRolesNombreAndActivoTrue(String rolNombre);

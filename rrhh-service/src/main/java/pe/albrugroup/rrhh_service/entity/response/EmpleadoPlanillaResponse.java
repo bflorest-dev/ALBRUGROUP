@@ -10,6 +10,8 @@ public record EmpleadoPlanillaResponse(
         String tipoDocumento,
         String numeroDocumento,
         LocalDate primerContratoInicio,
+        Long idEmpresaContratista,
+        String empresaContratista,
         List<ContratoPlanillaResponse> contratos
 ) {
 }

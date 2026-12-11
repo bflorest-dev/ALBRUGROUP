@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import pe.albrugroup.rrhh_service.entity.Empleado;
 import pe.albrugroup.rrhh_service.entity.EmpresaContratista;
+import pe.albrugroup.rrhh_service.entity.Persona;
 import pe.albrugroup.rrhh_service.entity.enums.Banco;
 import pe.albrugroup.rrhh_service.entity.enums.Compania;
 import pe.albrugroup.rrhh_service.entity.enums.Distrito;
@@ -18,6 +19,7 @@ import pe.albrugroup.rrhh_service.entity.enums.Origen;
 import pe.albrugroup.rrhh_service.entity.enums.Parentesco;
 import pe.albrugroup.rrhh_service.repository.EmpleadoRepository;
 import pe.albrugroup.rrhh_service.repository.EmpresaContratistaRepository;
+import pe.albrugroup.rrhh_service.repository.PersonaRepository;
 
 import java.time.LocalDate;
 
@@ -53,19 +55,21 @@ public class DataLoader {
 
     private final EmpresaContratistaRepository empresaContratistaRepository;
     private final EmpleadoRepository empleadoRepository;
+    private final PersonaRepository personaRepository;
 
     @PostConstruct
     public void loadData() {
         log.info("Cargando empresas contratistas iniciales...");
-        crearEmpresaContratista("Albru");
-        crearEmpresaContratista("Lybitel");
-        crearEmpresaContratista("Runa");
+        crearEmpresaContratista("Albru", "albru.pe");
+        crearEmpresaContratista("Lybtel", "lybtel.pe");
+        crearEmpresaContratista("Runa", "runa.pe");
         crearOActualizarEmpleadoAdmin();
         log.info("Empresas contratistas iniciales cargadas");
     }
 
-    private void crearEmpresaContratista(String nombre) {
-        if (empresaContratistaRepository.existsByNombreIgnoreCase(nombre)) {
+    private void crearEmpresaContratista(String nombre, String dominioUsuario) {
+        if (empresaContratistaRepository.existsByNombreIgnoreCase(nombre)
+                || empresaContratistaRepository.existsByDominioUsuarioIgnoreCase(dominioUsuario)) {
             return;
         }
 
@@ -73,6 +77,7 @@ public class DataLoader {
                 EmpresaContratista.builder()
                         .nombre(nombre)
                         .activo(true)
+                        .dominioUsuario(dominioUsuario)
                         .build()
         );
     }
@@ -83,24 +88,31 @@ public class DataLoader {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Empresa contratista seed no encontrada: " + ADMIN_EMPRESA_CONTRATISTA));
 
-        Empleado adminEmpleado = empleadoRepository.findByNumeroDocumento(ADMIN_NUMERO_DOCUMENTO)
+        Persona adminPersona = personaRepository.findByNumeroDocumento(ADMIN_NUMERO_DOCUMENTO)
+                .orElseGet(Persona::new);
+        adminPersona.setNombres(ADMIN_NOMBRES);
+        adminPersona.setApellidos(ADMIN_APELLIDOS);
+        adminPersona.setTipoDocumento(ADMIN_TIPO_DOCUMENTO);
+        adminPersona.setNumeroDocumento(ADMIN_NUMERO_DOCUMENTO);
+        adminPersona.setNacionalidad(ADMIN_NACIONALIDAD);
+        adminPersona.setFechaNacimiento(ADMIN_FECHA_NACIMIENTO);
+        adminPersona.setEstadoCivil(ADMIN_ESTADO_CIVIL);
+        adminPersona.setTieneHijos(ADMIN_TIENE_HIJOS);
+        adminPersona.setCelularPersonal(ADMIN_CELULAR_PERSONAL);
+        adminPersona.setCorreoPersonal(ADMIN_CORREO_PERSONAL);
+        adminPersona.setDistrito(ADMIN_DISTRITO);
+        adminPersona.setDireccion(ADMIN_DIRECCION);
+        adminPersona.setListaNegra(false);
+        Persona persona = personaRepository.save(adminPersona);
+
+        Empleado adminEmpleado = empleadoRepository
+                .findByPersonaIdAndEmpresaContratistaId(persona.getId(), empresaContratista.getId())
                 .orElseGet(Empleado::new);
 
-        adminEmpleado.setNombres(ADMIN_NOMBRES);
-        adminEmpleado.setApellidos(ADMIN_APELLIDOS);
-        adminEmpleado.setTipoDocumento(ADMIN_TIPO_DOCUMENTO);
-        adminEmpleado.setNumeroDocumento(ADMIN_NUMERO_DOCUMENTO);
-        adminEmpleado.setNacionalidad(ADMIN_NACIONALIDAD);
-        adminEmpleado.setFechaNacimiento(ADMIN_FECHA_NACIMIENTO);
-        adminEmpleado.setEstadoCivil(ADMIN_ESTADO_CIVIL);
-        adminEmpleado.setTieneHijos(ADMIN_TIENE_HIJOS);
-        adminEmpleado.setCelularPersonal(ADMIN_CELULAR_PERSONAL);
-        adminEmpleado.setCorreoPersonal(ADMIN_CORREO_PERSONAL);
+        adminEmpleado.setPersona(persona);
         adminEmpleado.setCelularCorporativo(ADMIN_CELULAR_CORPORATIVO);
         adminEmpleado.setCorreoCorporativo(ADMIN_CORREO_CORPORATIVO);
         adminEmpleado.setOrigen(ADMIN_ORIGEN);
-        adminEmpleado.setDistrito(ADMIN_DISTRITO);
-        adminEmpleado.setDireccion(ADMIN_DIRECCION);
         adminEmpleado.setBanco(ADMIN_BANCO);
         adminEmpleado.setCuentaBancaria(ADMIN_CUENTA_BANCARIA);
         adminEmpleado.setCuentaInterbancaria(ADMIN_CUENTA_INTERBANCARIA);
@@ -110,7 +122,6 @@ public class DataLoader {
         adminEmpleado.setEmpresaContratista(empresaContratista);
         adminEmpleado.setEstadoOperativo(EstadoOperativo.ACTIVO);
         adminEmpleado.setCompania(ADMIN_COMPANIA);
-        adminEmpleado.setListaNegra(false);
 
         adminEmpleado = empleadoRepository.save(adminEmpleado);
         log.info("Empleado administrador seed listo con id {} y documento {}", adminEmpleado.getId(), ADMIN_NUMERO_DOCUMENTO);

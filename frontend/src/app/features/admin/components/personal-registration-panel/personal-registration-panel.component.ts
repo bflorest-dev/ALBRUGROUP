@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
 import { AbstractControl, FormArray, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { UsuarioResponse } from '../../../../shared/models/auth/usuario-response';
 import { EmpresaContratistaResponse } from '../../../../shared/models/rrhh/empresa-contratista-response';
+import { EmpleoResumenResponse, PersonaResponse } from '../../../../shared/models/rrhh/persona-response';
 import { NormalizeTextDirective } from '../../../../shared/directives/normalize-text.directive';
 import { formatLabel } from '../../../../shared/utils/display-label';
 import { PersonalReviewSummary } from '../../facades/admin-personal.facade';
@@ -59,6 +60,9 @@ export class PersonalRegistrationPanelComponent {
   @Input({ required: true }) isPersonalReviewVisible = false;
   @Input({ required: true }) personalReviewSummary!: PersonalReviewSummary;
   @Input({ required: true }) empresasContratistas: EmpresaContratistaResponse[] = [];
+  /** Persona ya registrada con el documento ingresado (null = persona nueva). */
+  @Input() personaExistente: PersonaResponse | null = null;
+  @Input() isBuscandoPersona = false;
   @Input({ required: true }) documentoOptions: string[] = [];
   @Input({ required: true }) nacionalidadOptions: string[] = [];
   @Input({ required: true }) estadoCivilOptions: string[] = [];
@@ -83,6 +87,7 @@ export class PersonalRegistrationPanelComponent {
   @Output() readonly cancelPersonalReview = new EventEmitter<void>();
   @Output() readonly confirmPersonalReview = new EventEmitter<void>();
   @Output() readonly resetFlow = new EventEmitter<void>();
+  @Output() readonly documentoBlur = new EventEmitter<void>();
 
   protected readonly yesNoOptions: SelectOption[] = [
     { label: 'Si', value: 'true' },
@@ -127,13 +132,19 @@ export class PersonalRegistrationPanelComponent {
     return cached;
   }
 
+  /** Empleo que la persona ya tiene en la empresa elegida (el alta lo rechazaria). */
+  protected empleoEnEmpresaSeleccionada(): EmpleoResumenResponse | undefined {
+    const idEmpresa = Number(this.empleadoForm.get('idEmpresaContratista')?.value);
+    return this.personaExistente?.empleos.find((empleo) => empleo.idEmpresaContratista === idEmpresa);
+  }
+
   protected empresaItems(): SelectOption[] {
     if (this.empresaItemsCache?.source === this.empresasContratistas) {
       return this.empresaItemsCache.items;
     }
 
+    // Sin "No aplica": todo empleo pertenece a una empresa contratista (reworks/62).
     const items: SelectOption[] = [
-      { label: 'No aplica', value: '' },
       ...this.empresasContratistas.map((empresa) => ({
         label: empresa.nombre.toLocaleUpperCase('es-PE'),
         value: String(empresa.id)

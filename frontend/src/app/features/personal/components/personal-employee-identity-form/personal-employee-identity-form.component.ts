@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NormalizeTextDirective } from '../../../../shared/directives/normalize-text.directive';
 import { EmpresaContratistaResponse } from '../../../../shared/models/rrhh/empresa-contratista-response';
+import { EmpleoResumenResponse, PersonaResponse } from '../../../../shared/models/rrhh/persona-response';
 import { PersonalIdentityCreationResult } from '../../../admin/facades/admin-personal.facade';
 import { formatLabel } from '../../../../shared/utils/display-label';
 
@@ -30,9 +31,23 @@ export class PersonalEmployeeIdentityFormComponent {
   @Input() distritoOptions: string[] = [];
   @Input() bancoOptions: string[] = [];
   @Input() parentescoOptions: string[] = [];
+  /** Persona ya registrada con el documento ingresado (null = persona nueva). reworks/62 */
+  @Input() personaExistente: PersonaResponse | null = null;
+  @Input() isBuscandoPersona = false;
 
   @Output() readonly submitted = new EventEmitter<void>();
   @Output() readonly closed = new EventEmitter<void>();
+  @Output() readonly documentoBlur = new EventEmitter<void>();
+
+  /** Empleo que la persona ya tiene en la empresa elegida (el alta lo rechazaria). */
+  protected empleoEnEmpresaSeleccionada(): EmpleoResumenResponse | undefined {
+    const idEmpresa = Number(this.empleadoForm.get('idEmpresaContratista')?.value);
+    return this.personaExistente?.empleos.find((empleo) => empleo.idEmpresaContratista === idEmpresa);
+  }
+
+  protected altaBloqueada(): boolean {
+    return Boolean(this.personaExistente?.listaNegra || this.empleoEnEmpresaSeleccionada());
+  }
 
   protected readonly yesNoOptions: SelectOption[] = [
     { label: 'Sí', value: 'true' },

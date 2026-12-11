@@ -317,6 +317,11 @@ export class PersonalScheduleFacade {
 
     const raw = this.form.getRawValue();
     const fechaInicio = raw.fechaInicio;
+    const contractStart = this.upcomingContractStart();
+    if (contractStart && fechaInicio < contractStart) {
+      this.error.set(`El contrato empieza el ${contractStart}: el horario no puede empezar antes.`);
+      return false;
+    }
     const baseSchedule = this.schedule();
     const retroactiveSchedule = current ?? (this.isCreatingFutureSchedule() ? baseSchedule : null);
     const isRetroactiveCorrection = !!retroactiveSchedule && fechaInicio <= this.today();
@@ -874,12 +879,18 @@ export class PersonalScheduleFacade {
     };
   }
 
+  /** Inicio del contrato si todavía no empieza (contrato programado); null si ya está vigente. */
+  private upcomingContractStart(): string | null {
+    const start = this.contract?.fechaInicio;
+    return start && start > this.today() ? start : null;
+  }
+
   private resetForm(schedule: HorarioResponse | null): void {
     this.editorKey.update((value) => value + 1);
     const details = schedule?.detalles ?? [];
     const firstWorking = details.find((detail) => detail.laborable) ?? details[0];
     this.form.reset({
-      fechaInicio: schedule?.fechaInicio ?? '',
+      fechaInicio: schedule?.fechaInicio ?? this.upcomingContractStart() ?? '',
       compensable: String(schedule?.compensable ?? true),
       horaEntrada: firstWorking?.horaEntrada?.slice(0, 5) ?? '09:00',
       horaSalida: firstWorking?.horaSalida?.slice(0, 5) ?? '18:00',

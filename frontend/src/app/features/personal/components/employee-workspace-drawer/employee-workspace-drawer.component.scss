@@ -752,3 +752,17 @@ select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .schedule-empty-state__day,
   .schedule-empty-state__bar { animation: none; background-image: none; }
 }
+
+// Empleos de la persona (reworks/62): una persona puede tener un empleo por empresa contratista.
+.employment-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.employment-chip {
+  display: inline-flex; flex-direction: column; gap: 2px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 10px;
+  font-size: 12.5px; font-weight: 700;
+  small { color: var(--ink-3); font-size: 10.5px; font-weight: 600; }
+}
+.employment-chip--current { border-color: var(--line-strong); }
+.employment-chip--inactive { opacity: .6; }
+.employment-note { margin: 10px 0 0; color: var(--ink-3); font-size: 11.5px; line-height: 1.45; }
+.employment-warning { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: #b45309; font-size: 12px; font-weight: 600; }
+.field-hint { color: var(--ink-3); font-size: 11px; line-height: 1.4; }

@@ -3,6 +3,7 @@ package pe.albrugroup.auth_service.entity.request;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.*;
 
 import java.time.LocalDate;
@@ -24,6 +25,12 @@ public class RegistrarUsuarioRequest {
     private String email;
     @NotNull(message = "Fecha de ingreso del empleado es obligatoria")
     private LocalDate fechaIngresoEmpleado;
+    /**
+     * Dominio del username segun la empresa contratista del empleo (ej. "runa.pe").
+     * Obligatorio al crear; si llega nulo en una actualizacion se conserva el dominio actual.
+     */
+    @Pattern(regexp = "^[a-z0-9-]+(\\.[a-z0-9-]+)+$", message = "Dominio de usuario invalido")
+    private String dominioUsuario;
 }
 
 

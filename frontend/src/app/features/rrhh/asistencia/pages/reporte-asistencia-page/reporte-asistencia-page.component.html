@@ -18,6 +18,7 @@
           <i class="pi" [class.pi-moon]="theme() === 'light'" [class.pi-sun]="theme() === 'dark'"></i>
         </button>
       </div>
+
     </div>
 
     <div class="ra-controls">
@@ -40,6 +41,7 @@
       <span class="ra-legend-item"><span class="ra-legend-dot st-t"></span>Tardanza</span>
       <span class="ra-legend-item"><span class="ra-legend-dot st-f"></span>Falta</span>
       <span class="ra-legend-item"><span class="ra-legend-dot st-d"></span>Descanso</span>
+      <span class="ra-legend-item"><span class="ra-legend-dot st-nd"></span>ND</span>
     </div>
 
     <!-- Barra de filtros -->
@@ -70,6 +72,48 @@
           }
         </select>
       </div>
+      <div class="ra-view-switch" role="group" aria-label="Vista del reporte">
+        <span class="ra-view-switch__label">Vista</span>
+        <button type="button" class="ra-view-switch__option"
+                [class.ra-view-switch__option--active]="vistaTabla() === 'completa'"
+                [attr.aria-pressed]="vistaTabla() === 'completa'"
+                (click)="setVistaTabla('completa')">Completa</button>
+        <button type="button" class="ra-view-switch__option"
+                [class.ra-view-switch__option--active]="vistaTabla() === 'operativa'"
+                [attr.aria-pressed]="vistaTabla() === 'operativa'"
+                (click)="setVistaTabla('operativa')">Operativa</button>
+      </div>
+    </div>
+    <div class="ra-hour-filter" role="group" aria-label="Filtrar por hora de entrada programada">
+      <div class="ra-hour-filter__heading">
+        <span class="ra-hour-filter__title">Hora de entrada</span>
+        <span class="ra-hour-filter__auto">Vista inicial: {{ formatHoraEntrada(horaActual()) }}</span>
+      </div>
+      <div class="ra-hour-filter__options">
+        <button
+          type="button"
+          class="ra-hour-filter__option"
+          [class.ra-hour-filter__option--active]="isTodasLasHorasActive()"
+          [attr.aria-pressed]="isTodasLasHorasActive()"
+          (click)="setHoraEntradaFiltro('todas')"
+        ><span class="ra-hour-filter__label">Todas</span></button>
+        @for (option of horaEntradaOptions(); track option.hora) {
+          <button
+            type="button"
+            class="ra-hour-filter__option"
+            [class.ra-hour-filter__option--active]="isHoraEntradaActive(option.hora)"
+            [attr.aria-pressed]="isHoraEntradaActive(option.hora)"
+            [attr.aria-label]="option.label + ', ' + option.cantidad + (option.cantidad === 1 ? ' persona' : ' personas')"
+            (click)="setHoraEntradaFiltro(option.hora)"
+          >
+            <span class="ra-hour-filter__label">{{ option.label }}</span>
+            <span class="ra-hour-filter__count" aria-hidden="true">{{ option.cantidad }}</span>
+          </button>
+        }
+      </div>
+      @if (horaEntradaFiltro() === 'actual' && !horaEntradaActualDisponible()) {
+        <span class="ra-hour-filter__hint">No hay entradas programadas a esta hora; se muestran todas las franjas.</span>
+      }
     </div>
   }
 
@@ -77,8 +121,9 @@
   @if (loading()) {
     <div class="ra-loading" role="status" aria-live="polite">
       <span class="sr-only">Cargando reporte de asistencia…</span>
-      <div class="ra-grid-wrapper ra-grid-wrapper--loading" aria-hidden="true">
+      <div class="ra-grid-wrapper ra-grid-wrapper--loading" tabindex="0" role="region" aria-label="Cargando reporte mensual de asistencia" aria-hidden="true">
         <table class="ra-grid ra-grid--skeleton">
+          <caption class="sr-only">Cargando reporte mensual de asistencia</caption>
           <thead>
             <tr>
               <th class="ra-th-fixed ra-th-name"><span class="ra-skeleton-line ra-skeleton-line--wide"></span></th>
@@ -121,58 +166,85 @@
   <!-- Grilla -->
   @if (!loading() && filas().length) {
     @if (filasFiltradas().length) {
-      <div class="ra-grid-wrapper">
+      <div class="ra-grid-wrapper" tabindex="0" role="region" aria-label="Reporte mensual de asistencia por empleado y día">
         <table class="ra-grid" (mouseleave)="hoveredCol.set(null)">
+          <caption class="sr-only">Reporte mensual de asistencia por empleado y día</caption>
           <thead>
             <tr>
-              <th class="ra-th-fixed ra-th-name ra-sticky ra-sticky--name">Empleado</th>
-              <th class="ra-th-fixed ra-th-doc ra-sticky ra-sticky--doc">Documento</th>
-              <th class="ra-th-fixed ra-th-meta">Empresa</th>
-              <th class="ra-th-fixed ra-th-meta">Rol</th>
-              <th class="ra-th-fixed ra-th-meta">Modalidad</th>
-              <th class="ra-th-fixed ra-th-meta">Ingreso</th>
-              <th class="ra-th-fixed ra-th-meta">Baja</th>
+              <th scope="col" class="ra-th-fixed ra-th-name ra-sticky ra-sticky--name">Empleado</th>
+              @if (vistaTabla() === 'operativa') {
+                <th scope="col" class="ra-th-fixed ra-th-role ra-sticky ra-sticky--role">Rol</th>
+              } @else {
+                <th scope="col" class="ra-th-fixed ra-th-doc ra-sticky ra-sticky--doc">Documento</th>
+                <th scope="col" class="ra-th-fixed ra-th-meta">Empresa</th>
+                <th scope="col" class="ra-th-fixed ra-th-meta">Rol</th>
+                <th scope="col" class="ra-th-fixed ra-th-meta">Modalidad</th>
+                <th scope="col" class="ra-th-fixed ra-th-meta">Ingreso</th>
+                <th scope="col" class="ra-th-fixed ra-th-meta">Baja</th>
+              }
               @for (dia of diasDelMes(); track dia) {
-                <th class="ra-th-dia"
+                <th scope="col" class="ra-th-dia"
                     [class.ra-dom]="diasSemana()[dia - 1] === 'D'"
                     [class.ra-col-hover]="hoveredCol() === dia">
                   <span class="ra-dia-num mono">{{ dia }}</span>
                   <span class="ra-dia-letra">{{ diasSemana()[dia - 1] }}</span>
                 </th>
               }
-              <th class="ra-th-total">Días</th>
-              <th class="ra-th-total">T</th>
-              <th class="ra-th-total">F</th>
+              @if (vistaTabla() === 'completa') {
+                <th scope="col" class="ra-th-total">Días</th>
+                <th scope="col" class="ra-th-total">T</th>
+                <th scope="col" class="ra-th-total">F</th>
+              }
             </tr>
           </thead>
-          <tbody>
-            @for (fila of filasFiltradas(); track fila.empleado.idEmpleado) {
-              <tr>
-                <td class="ra-td-name ra-sticky ra-sticky--name">{{ fila.empleado.nombreCompleto }}</td>
-                <td class="ra-td-doc mono ra-sticky ra-sticky--doc">{{ fila.empleado.numeroDocumento }}</td>
-                <td class="ra-td-meta">{{ (fila.empleado.empresaContratista ?? '-').toUpperCase() }}</td>
-                <td class="ra-td-meta">{{ fila.empleado.rolPrincipal ?? '-' }}</td>
-                <td class="ra-td-meta">{{ formatModalidad(fila.empleado.modalidad) }}</td>
-                <td class="ra-td-meta mono">{{ formatFecha(fila.empleado.fechaIngreso) }}</td>
-                <td class="ra-td-meta mono">{{ formatFecha(fila.empleado.fechaBaja) }}</td>
-                @for (dia of diasDelMes(); track dia) {
-                  @let estado = fila.resumen?.estadosDiarios?.[dia - 1] ?? null;
-                  <td class="ra-td-dia"
-                      [class]="estadoClase(estado)"
-                      [class.ra-dom]="diasSemana()[dia - 1] === 'D'"
-                      [class.ra-col-hover]="hoveredCol() === dia"
-                      (mouseenter)="hoveredCol.set(dia)">
-                    {{ estadoLetra(estado) }}
-                  </td>
-                }
-                <td class="ra-td-total mono">{{ fila.empleado.diasConsiderados }}</td>
-                @let tardanzas = contarEstado(fila, 'tardanza');
-                @let faltas = contarEstado(fila, 'falta');
-                <td class="ra-td-total mono" [class.ra-total-warn]="tardanzas > 0">{{ tardanzas || '' }}</td>
-                <td class="ra-td-total mono" [class.ra-total-danger]="faltas > 0">{{ faltas || '' }}</td>
+          @for (grupo of gruposHoraEntrada(); track grupo.hora ?? 'sin-horario') {
+            <tbody class="ra-hour-group">
+              <tr class="ra-hour-group__row">
+                <th scope="rowgroup" [attr.colspan]="diasDelMes().length + (vistaTabla() === 'operativa' ? 2 : 10)">
+                  <span class="ra-hour-group__start">
+                    <span class="ra-hour-group__label">{{ grupo.label }}</span>
+                    <span class="ra-hour-group__range">{{ grupo.rango }}</span>
+                  </span>
+                  <span class="ra-hour-group__count">{{ grupo.filas.length }} {{ grupo.filas.length === 1 ? 'persona' : 'personas' }}</span>
+                </th>
               </tr>
-            }
-          </tbody>
+              @for (fila of grupo.filas; track fila.empleado.idEmpleado) {
+                <tr>
+                  <td class="ra-td-name ra-sticky ra-sticky--name"
+                      [title]="vistaTabla() === 'operativa' ? fila.empleado.nombreCompleto : null">
+                    {{ vistaTabla() === 'operativa' ? formatNombreCorto(fila.empleado.nombreCompleto) : fila.empleado.nombreCompleto }}
+                  </td>
+                  @if (vistaTabla() === 'operativa') {
+                    <td class="ra-td-role ra-sticky ra-sticky--role">{{ formatRol(fila.empleado.rolPrincipal ?? '-') }}</td>
+                  } @else {
+                    <td class="ra-td-doc mono ra-sticky ra-sticky--doc">{{ fila.empleado.numeroDocumento }}</td>
+                    <td class="ra-td-meta">{{ (fila.empleado.empresaContratista ?? '-').toUpperCase() }}</td>
+                    <td class="ra-td-meta">{{ fila.empleado.rolPrincipal ?? '-' }}</td>
+                    <td class="ra-td-meta">{{ formatModalidad(fila.empleado.modalidad) }}</td>
+                    <td class="ra-td-meta mono">{{ formatFecha(fila.empleado.fechaIngreso) }}</td>
+                    <td class="ra-td-meta mono">{{ formatFecha(fila.empleado.fechaBaja) }}</td>
+                  }
+                  @for (dia of diasDelMes(); track dia) {
+                    @let estado = fila.resumen?.estadosDiarios?.[dia - 1] ?? null;
+                    <td class="ra-td-dia"
+                        [class]="estadoClase(estado)"
+                        [class.ra-dom]="diasSemana()[dia - 1] === 'D'"
+                        [class.ra-col-hover]="hoveredCol() === dia"
+                        (mouseenter)="hoveredCol.set(dia)">
+                      {{ estadoLetra(estado) }}
+                    </td>
+                  }
+                  @if (vistaTabla() === 'completa') {
+                    <td class="ra-td-total mono">{{ fila.empleado.diasConsiderados }}</td>
+                    @let tardanzas = contarEstado(fila, 'tardanza');
+                    @let faltas = contarEstado(fila, 'falta');
+                    <td class="ra-td-total mono" [class.ra-total-warn]="tardanzas > 0">{{ tardanzas || '' }}</td>
+                    <td class="ra-td-total mono" [class.ra-total-danger]="faltas > 0">{{ faltas || '' }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          }
         </table>
       </div>
     } @else {

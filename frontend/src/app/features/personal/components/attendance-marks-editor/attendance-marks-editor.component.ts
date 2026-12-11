@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, input, output, signal } from '@angular/core';
 import {
-  CorregirMarcacionesRequest,
   CrearMarcacionAdministrativaRequest,
+  GuardarMarcacionesRequest,
   MarcacionEditableResponse
 } from '../../../../shared/models/schedule/marcacion-editable-response';
 import { ReporteDiaResponse } from '../../../../shared/models/schedule/reporte-dia-response';
@@ -10,6 +10,7 @@ interface DraftMarcacion {
   source: MarcacionEditableResponse;
   entrada: string;
   salida: string;
+  eliminarSalida: boolean;
 }
 
 @Component({
@@ -24,7 +25,7 @@ export class AttendanceMarksEditorComponent {
   readonly externalError = input('');
   readonly saving = input(false);
   readonly cancelar = output<void>();
-  readonly guardar = output<CorregirMarcacionesRequest>();
+  readonly guardar = output<GuardarMarcacionesRequest>();
   readonly crear = output<CrearMarcacionAdministrativaRequest>();
 
   protected readonly drafts = signal<DraftMarcacion[]>([]);
@@ -41,7 +42,8 @@ export class AttendanceMarksEditorComponent {
       this.drafts.set((report?.marcaciones ?? []).map((source) => ({
         source,
         entrada: this.time(source.entradaReal),
-        salida: this.time(source.salidaReal)
+        salida: this.time(source.salidaReal),
+        eliminarSalida: false
       })));
       const tramo = report?.tramos?.find((item) => item.tipo === 'BASE' && item.inicio && item.fin)
         ?? report?.tramos?.find((item) => item.inicio && item.fin);
@@ -79,7 +81,28 @@ export class AttendanceMarksEditorComponent {
   }
 
   protected setTime(index: number, field: 'entrada' | 'salida', value: string): void {
-    this.drafts.update((items) => items.map((item, current) => current === index ? { ...item, [field]: value } : item));
+    this.drafts.update((items) => items.map((item, current) => current === index
+      ? { ...item, [field]: value, ...(field === 'salida' && value ? { eliminarSalida: false } : {}) }
+      : item));
+    this.error.set('');
+  }
+
+  protected canRemoveSalida(mark: MarcacionEditableResponse): boolean {
+    return mark.tipoRegistro === 'PRINCIPAL'
+      && !!mark.salidaReal
+      && mark.salidaForzada === false;
+  }
+
+  protected toggleRemoveSalida(index: number): void {
+    this.drafts.update((items) => items.map((item, current) => {
+      if (current !== index || !this.canRemoveSalida(item.source)) return item;
+      const eliminarSalida = !item.eliminarSalida;
+      return {
+        ...item,
+        eliminarSalida,
+        salida: eliminarSalida ? '' : this.time(item.source.salidaReal)
+      };
+    }));
     this.error.set('');
   }
 
@@ -115,6 +138,20 @@ export class AttendanceMarksEditorComponent {
       this.error.set('Realiza al menos un cambio antes de guardar.');
       return;
     }
+    const markedForReopen = changed.filter((draft) => draft.eliminarSalida);
+    if (markedForReopen.length) {
+      const otherChanges = changed.filter((draft) => !draft.eliminarSalida);
+      if (otherChanges.length) {
+        this.error.set('Guarda la reapertura de la salida como una corrección independiente.');
+        return;
+      }
+      this.guardar.emit({
+        marcaciones: [],
+        comentario: this.comentarioPayload(),
+        reabrirSalida: true
+      });
+      return;
+    }
     if (!this.validateDrafts(drafts)) return;
 
     this.guardar.emit({
@@ -124,7 +161,8 @@ export class AttendanceMarksEditorComponent {
         entrada: this.timestamp(draft.source.entradaReal, draft.entrada, report.fecha),
         salida: this.timestamp(draft.source.salidaReal, draft.salida, report.fecha)
       })),
-      comentario: this.comentarioPayload()
+      comentario: this.comentarioPayload(),
+      reabrirSalida: false
     });
   }
 
@@ -201,7 +239,8 @@ export class AttendanceMarksEditorComponent {
 
   private hasChanges(draft: DraftMarcacion): boolean {
     return draft.entrada !== this.time(draft.source.entradaReal)
-      || draft.salida !== this.time(draft.source.salidaReal);
+      || draft.salida !== this.time(draft.source.salidaReal)
+      || draft.eliminarSalida;
   }
 
   private timestamp(original: string | null, time: string, fallbackDate: string): string | null {

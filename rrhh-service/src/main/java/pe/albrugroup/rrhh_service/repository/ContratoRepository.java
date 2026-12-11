@@ -21,10 +21,13 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
 
     Page<Contrato> findByEmpleadoId(Long empleadoId, Pageable pageable);
 
+    boolean existsByEmpleadoId(Long empleadoId);
+
     @Query("""
             SELECT c
             FROM Contrato c
             JOIN FETCH c.empleado e
+            JOIN FETCH e.persona
             LEFT JOIN FETCH e.empresaContratista
             WHERE c.fechaInicio <= :hasta
               AND (c.fechaFin IS NULL OR c.fechaFin >= :desde)
@@ -88,11 +91,11 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
     @Query("""
             SELECT
                 e.id AS idEmpleado,
-                e.nombres AS nombres,
-                e.apellidos AS apellidos,
-                e.numeroDocumento AS numeroDocumento,
-                e.celularPersonal AS celularPersonal,
-                e.correoPersonal AS correoPersonal,
+                p.nombres AS nombres,
+                p.apellidos AS apellidos,
+                p.numeroDocumento AS numeroDocumento,
+                p.celularPersonal AS celularPersonal,
+                p.correoPersonal AS correoPersonal,
                 c.categoriaPersonal AS categoriaPersonal,
                 c.puestoTrabajo AS puestoTrabajo,
                 e.estadoOperativo AS estadoOperativo,
@@ -100,12 +103,13 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
                 ec.id AS idEmpresaContratista
             FROM Contrato c
             JOIN c.empleado e
+            JOIN e.persona p
             LEFT JOIN e.empresaContratista ec
             WHERE e.estadoOperativo = :estadoOperativo
               AND c.fechaInicio <= :fechaActual
               AND (c.fechaFin IS NULL OR c.fechaFin >= :fechaActual)
               AND c.puestoTrabajo IN :puestosTrabajo
-            ORDER BY e.nombres ASC, e.apellidos ASC
+            ORDER BY p.nombres ASC, p.apellidos ASC
             """)
     List<EmpleadoRolProjection> findEmpleadosActivosByPuestosTrabajo(@Param("estadoOperativo") EstadoOperativo estadoOperativo,
                                                                      @Param("fechaActual") LocalDate fechaActual,
@@ -114,11 +118,11 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
     @Query("""
             SELECT
                 e.id AS idEmpleado,
-                e.nombres AS nombres,
-                e.apellidos AS apellidos,
-                e.numeroDocumento AS numeroDocumento,
-                e.celularPersonal AS celularPersonal,
-                e.correoPersonal AS correoPersonal,
+                p.nombres AS nombres,
+                p.apellidos AS apellidos,
+                p.numeroDocumento AS numeroDocumento,
+                p.celularPersonal AS celularPersonal,
+                p.correoPersonal AS correoPersonal,
                 c.categoriaPersonal AS categoriaPersonal,
                 c.puestoTrabajo AS puestoTrabajo,
                 e.estadoOperativo AS estadoOperativo,
@@ -126,12 +130,13 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
                 ec.id AS idEmpresaContratista
             FROM Contrato c
             JOIN c.empleado e
+            JOIN e.persona p
             LEFT JOIN e.empresaContratista ec
             WHERE e.estadoOperativo = :estadoOperativo
               AND c.fechaInicio <= :fechaActual
               AND (c.fechaFin IS NULL OR c.fechaFin >= :fechaActual)
               AND c.categoriaPersonal IN :categoriasPersonal
-            ORDER BY e.nombres ASC, e.apellidos ASC
+            ORDER BY p.nombres ASC, p.apellidos ASC
             """)
     List<EmpleadoRolProjection> findEmpleadosActivosByCategoriasPersonal(
             @Param("estadoOperativo") EstadoOperativo estadoOperativo,
@@ -141,11 +146,11 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
     @Query("""
             SELECT
                 e.id AS idEmpleado,
-                e.nombres AS nombres,
-                e.apellidos AS apellidos,
-                e.numeroDocumento AS numeroDocumento,
-                e.celularPersonal AS celularPersonal,
-                e.correoPersonal AS correoPersonal,
+                p.nombres AS nombres,
+                p.apellidos AS apellidos,
+                p.numeroDocumento AS numeroDocumento,
+                p.celularPersonal AS celularPersonal,
+                p.correoPersonal AS correoPersonal,
                 c.categoriaPersonal AS categoriaPersonal,
                 c.puestoTrabajo AS puestoTrabajo,
                 e.estadoOperativo AS estadoOperativo,
@@ -153,11 +158,12 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
                 ec.id AS idEmpresaContratista
             FROM Contrato c
             JOIN c.empleado e
+            JOIN e.persona p
             LEFT JOIN e.empresaContratista ec
             WHERE e.estadoOperativo = :estadoOperativo
               AND c.fechaInicio <= :fechaActual
               AND (c.fechaFin IS NULL OR c.fechaFin >= :fechaActual)
-            ORDER BY e.nombres ASC, e.apellidos ASC
+            ORDER BY p.nombres ASC, p.apellidos ASC
             """)
     List<EmpleadoRolProjection> findEmpleadosActivos(@Param("estadoOperativo") EstadoOperativo estadoOperativo,
                                                      @Param("fechaActual") LocalDate fechaActual);
@@ -165,11 +171,11 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
     @Query("""
             SELECT
                 e.id AS idEmpleado,
-                e.nombres AS nombres,
-                e.apellidos AS apellidos,
-                e.numeroDocumento AS numeroDocumento,
-                e.celularPersonal AS celularPersonal,
-                e.correoPersonal AS correoPersonal,
+                p.nombres AS nombres,
+                p.apellidos AS apellidos,
+                p.numeroDocumento AS numeroDocumento,
+                p.celularPersonal AS celularPersonal,
+                p.correoPersonal AS correoPersonal,
                 c.categoriaPersonal AS categoriaPersonal,
                 c.puestoTrabajo AS puestoTrabajo,
                 e.estadoOperativo AS estadoOperativo,
@@ -177,12 +183,13 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
                 ec.id AS idEmpresaContratista
             FROM Contrato c
             JOIN c.empleado e
+            JOIN e.persona p
             LEFT JOIN e.empresaContratista ec
             WHERE e.estadoOperativo = :estadoOperativo
               AND c.fechaInicio <= :fechaActual
               AND (c.fechaFin IS NULL OR c.fechaFin >= :fechaActual)
               AND e.id IN :empleadoIds
-            ORDER BY e.nombres ASC, e.apellidos ASC
+            ORDER BY p.nombres ASC, p.apellidos ASC
             """)
     List<EmpleadoRolProjection> findEmpleadosActivosByIds(@Param("estadoOperativo") EstadoOperativo estadoOperativo,
                                                           @Param("fechaActual") LocalDate fechaActual,
@@ -191,11 +198,11 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
     @Query("""
             SELECT DISTINCT
                 e.id AS idEmpleado,
-                e.nombres AS nombres,
-                e.apellidos AS apellidos,
-                e.numeroDocumento AS numeroDocumento,
-                e.celularPersonal AS celularPersonal,
-                e.correoPersonal AS correoPersonal,
+                p.nombres AS nombres,
+                p.apellidos AS apellidos,
+                p.numeroDocumento AS numeroDocumento,
+                p.celularPersonal AS celularPersonal,
+                p.correoPersonal AS correoPersonal,
                 c.categoriaPersonal AS categoriaPersonal,
                 c.puestoTrabajo AS puestoTrabajo,
                 e.estadoOperativo AS estadoOperativo,
@@ -203,10 +210,11 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
                 ec.id AS idEmpresaContratista
             FROM Contrato c
             JOIN c.empleado e
+            JOIN e.persona p
             LEFT JOIN e.empresaContratista ec
             WHERE c.fechaInicio <= :hasta
               AND (c.fechaFin IS NULL OR c.fechaFin >= :desde)
-            ORDER BY e.nombres ASC, e.apellidos ASC
+            ORDER BY p.nombres ASC, p.apellidos ASC
             """)
     List<EmpleadoRolProjection> findEmpleadosConContratoEnRango(@Param("desde") LocalDate desde,
                                                                  @Param("hasta") LocalDate hasta);
@@ -214,11 +222,11 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
     @Query("""
             SELECT DISTINCT
                 e.id AS idEmpleado,
-                e.nombres AS nombres,
-                e.apellidos AS apellidos,
-                e.numeroDocumento AS numeroDocumento,
-                e.celularPersonal AS celularPersonal,
-                e.correoPersonal AS correoPersonal,
+                p.nombres AS nombres,
+                p.apellidos AS apellidos,
+                p.numeroDocumento AS numeroDocumento,
+                p.celularPersonal AS celularPersonal,
+                p.correoPersonal AS correoPersonal,
                 c.categoriaPersonal AS categoriaPersonal,
                 c.puestoTrabajo AS puestoTrabajo,
                 e.estadoOperativo AS estadoOperativo,
@@ -226,11 +234,12 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
                 ec.id AS idEmpresaContratista
             FROM Contrato c
             JOIN c.empleado e
+            JOIN e.persona p
             LEFT JOIN e.empresaContratista ec
             WHERE c.fechaInicio <= :hasta
               AND (c.fechaFin IS NULL OR c.fechaFin >= :desde)
               AND c.puestoTrabajo IN :puestosTrabajo
-            ORDER BY e.nombres ASC, e.apellidos ASC
+            ORDER BY p.nombres ASC, p.apellidos ASC
             """)
     List<EmpleadoRolProjection> findEmpleadosConContratoEnRangoByPuestosTrabajo(
             @Param("desde") LocalDate desde,
@@ -240,11 +249,11 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
     @Query("""
             SELECT DISTINCT
                 e.id AS idEmpleado,
-                e.nombres AS nombres,
-                e.apellidos AS apellidos,
-                e.numeroDocumento AS numeroDocumento,
-                e.celularPersonal AS celularPersonal,
-                e.correoPersonal AS correoPersonal,
+                p.nombres AS nombres,
+                p.apellidos AS apellidos,
+                p.numeroDocumento AS numeroDocumento,
+                p.celularPersonal AS celularPersonal,
+                p.correoPersonal AS correoPersonal,
                 c.categoriaPersonal AS categoriaPersonal,
                 c.puestoTrabajo AS puestoTrabajo,
                 e.estadoOperativo AS estadoOperativo,
@@ -252,11 +261,12 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
                 ec.id AS idEmpresaContratista
             FROM Contrato c
             JOIN c.empleado e
+            JOIN e.persona p
             LEFT JOIN e.empresaContratista ec
             WHERE c.fechaInicio <= :hasta
               AND (c.fechaFin IS NULL OR c.fechaFin >= :desde)
               AND c.categoriaPersonal IN :categoriasPersonal
-            ORDER BY e.nombres ASC, e.apellidos ASC
+            ORDER BY p.nombres ASC, p.apellidos ASC
             """)
     List<EmpleadoRolProjection> findEmpleadosConContratoEnRangoByCategoriasPersonal(
             @Param("desde") LocalDate desde,
@@ -266,11 +276,11 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
     @Query("""
             SELECT DISTINCT
                 e.id AS idEmpleado,
-                e.nombres AS nombres,
-                e.apellidos AS apellidos,
-                e.numeroDocumento AS numeroDocumento,
-                e.celularPersonal AS celularPersonal,
-                e.correoPersonal AS correoPersonal,
+                p.nombres AS nombres,
+                p.apellidos AS apellidos,
+                p.numeroDocumento AS numeroDocumento,
+                p.celularPersonal AS celularPersonal,
+                p.correoPersonal AS correoPersonal,
                 c.categoriaPersonal AS categoriaPersonal,
                 c.puestoTrabajo AS puestoTrabajo,
                 e.estadoOperativo AS estadoOperativo,
@@ -278,11 +288,12 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
                 ec.id AS idEmpresaContratista
             FROM Contrato c
             JOIN c.empleado e
+            JOIN e.persona p
             LEFT JOIN e.empresaContratista ec
             WHERE c.fechaInicio <= :hasta
               AND (c.fechaFin IS NULL OR c.fechaFin >= :desde)
               AND e.id IN :empleadoIds
-            ORDER BY e.nombres ASC, e.apellidos ASC
+            ORDER BY p.nombres ASC, p.apellidos ASC
             """)
     List<EmpleadoRolProjection> findEmpleadosConContratoEnRangoByIds(@Param("desde") LocalDate desde,
                                                                       @Param("hasta") LocalDate hasta,

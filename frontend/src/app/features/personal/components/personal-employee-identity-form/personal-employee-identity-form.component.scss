@@ -78,3 +78,21 @@
   .pending-grid { grid-template-columns: 1fr; }
   .form-actions > button { flex: 1 1 10rem; }
 }
+
+// Alta con DNI existente (reworks/62)
+.lookup-hint { color: var(--identity-muted); font-size: .72rem; }
+.persona-note {
+  display: flex; gap: .7rem; margin: 0 0 .9rem; padding: .8rem .9rem;
+  border: 1px solid color-mix(in srgb, #3b82f6 32%, var(--identity-line)); border-radius: 12px;
+  background: color-mix(in srgb, #3b82f6 8%, var(--identity-panel-2)); color: var(--identity-muted);
+  font-size: .8rem; line-height: 1.45;
+  > i { flex: 0 0 auto; margin-top: .1rem; color: #3b82f6; }
+}
+.persona-note--blocked {
+  border-color: color-mix(in srgb, #d9962b 40%, var(--identity-line));
+  background: color-mix(in srgb, #d9962b 10%, var(--identity-panel-2));
+  > i { color: #d9962b; }
+}
+.persona-empleos { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.persona-empleo { padding: .1rem .6rem; border: 1px solid var(--identity-line); border-radius: 999px; font-size: .7rem; font-weight: 700; }
+.persona-empleo--inactive { opacity: .6; }

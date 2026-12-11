@@ -20,6 +20,7 @@ import pe.albrugroup.schedule_service.entity.request.asistencia.AjustarAlmuerzoR
 import pe.albrugroup.schedule_service.entity.request.asistencia.CorregirMarcacionesRequest;
 import pe.albrugroup.schedule_service.entity.request.asistencia.CrearMarcacionAdministrativaRequest;
 import pe.albrugroup.schedule_service.entity.request.asistencia.IniciarAlmuerzoRequest;
+import pe.albrugroup.schedule_service.entity.request.asistencia.ReabrirSalidaMarcacionRequest;
 import pe.albrugroup.schedule_service.entity.response.asistencia.DetalleDiaResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.ReporteDiaResponse;
 import pe.albrugroup.schedule_service.service.MarcacionService;
@@ -86,6 +87,16 @@ public class MarcacionController {
                                                                    @PathVariable LocalDate fecha,
                                                                    @RequestBody CorregirMarcacionesRequest request) {
         return ResponseEntity.ok(marcacionService.corregirMarcaciones(idEmpleado, fecha, request));
+    }
+
+    /** Quita una salida manual de la marcación principal y reabre la presencia del día. */
+    @PostMapping("/empleados/{idEmpleado}/marcaciones/{fecha}/reabrir-salida")
+    @PreAuthorize("hasAuthority('CORREGIR_MARCACIONES')")
+    public ResponseEntity<ReporteDiaResponse> reabrirSalidaMarcacion(
+            @PathVariable @Positive Long idEmpleado,
+            @PathVariable LocalDate fecha,
+            @RequestBody(required = false) ReabrirSalidaMarcacionRequest request) {
+        return ResponseEntity.ok(marcacionService.reabrirSalidaAdministrativa(idEmpleado, fecha, request));
     }
 
     @PostMapping("/ingreso")

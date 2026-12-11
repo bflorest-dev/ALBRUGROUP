@@ -36,7 +36,7 @@ public class PagoService {
 
     @Transactional
     public PagoResponse registrarPago(PagoRequest request) {
-        PlanillaGeneral planilla = obtenerPlanilla(request.anio(), request.mes());
+        PlanillaGeneral planilla = obtenerPlanilla(request.anio(), request.mes(), request.idEmpleado());
         PlanillaEmpleado empleado = planilla.getEmpleados().stream()
                 .filter(e -> e.getIdEmpleado().equals(request.idEmpleado()))
                 .findFirst()
@@ -69,7 +69,7 @@ public class PagoService {
     public void anularPago(Long idEmpleado, Integer anio, Integer mes) {
         pagoRepository.findByIdEmpleadoAndAnioAndMes(idEmpleado, anio, mes)
                 .ifPresent(pagoRepository::delete);
-        planillaGeneralRepository.findByAnioAndMesAndTipoPlanilla(anio, mes, TipoPlanilla.REGULAR)
+        planillaGeneralRepository.findPlanillaDelEmpleado(anio, mes, TipoPlanilla.REGULAR, idEmpleado)
                 .ifPresent(this::recalcularEstadoPlanilla);
     }
 
@@ -104,10 +104,10 @@ public class PagoService {
         }
     }
 
-    private PlanillaGeneral obtenerPlanilla(Integer anio, Integer mes) {
-        return planillaGeneralRepository.findByAnioAndMesAndTipoPlanilla(anio, mes, TipoPlanilla.REGULAR)
+    private PlanillaGeneral obtenerPlanilla(Integer anio, Integer mes, Long idEmpleado) {
+        return planillaGeneralRepository.findPlanillaDelEmpleado(anio, mes, TipoPlanilla.REGULAR, idEmpleado)
                 .orElseThrow(() -> new BillingException(HttpStatus.NOT_FOUND,
-                        "Primero calcula la planilla del periodo para registrar pagos"));
+                        "El empleado no esta en ninguna planilla calculada del periodo (calcula la planilla de su empresa)"));
     }
 
     private PagoResponse toResponse(PagoEmpleado pago) {

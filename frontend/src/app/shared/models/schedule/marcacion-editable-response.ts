@@ -27,6 +27,14 @@ export interface CorregirMarcacionesRequest {
   comentario: string | null;
 }
 
+export interface GuardarMarcacionesRequest extends CorregirMarcacionesRequest {
+  reabrirSalida?: boolean;
+}
+
+export interface ReabrirSalidaMarcacionRequest {
+  comentario: string | null;
+}
+
 export interface CrearMarcacionAdministrativaRequest {
   entrada: string;
   salida: string;

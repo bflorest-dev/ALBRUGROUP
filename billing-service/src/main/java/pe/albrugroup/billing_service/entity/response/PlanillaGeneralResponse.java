@@ -12,6 +12,8 @@ public record PlanillaGeneralResponse(
         Integer anio,
         Integer mes,
         TipoPlanilla tipoPlanilla,
+        Long idEmpresaContratista,
+        String empresaContratista,
         Estado estado,
         String moneda,
         Integer versionCalculo,

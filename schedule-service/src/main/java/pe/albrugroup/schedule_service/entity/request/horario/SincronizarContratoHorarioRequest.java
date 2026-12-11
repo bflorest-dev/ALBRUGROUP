@@ -29,6 +29,9 @@ public class SincronizarContratoHorarioRequest {
 
     private LocalDate fechaFin;
 
+    /** Persona del empleo (rrhh). Mantiene empleado_persona para validar cruces entre empleos. */
+    private Long idPersona;
+
     @AssertTrue(message = "La fechaFin no puede ser anterior a fechaInicio")
     public boolean isRangoValido() {
         return fechaInicio == null || fechaFin == null || !fechaFin.isBefore(fechaInicio);

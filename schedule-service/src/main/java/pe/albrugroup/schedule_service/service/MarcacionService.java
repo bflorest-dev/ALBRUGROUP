@@ -26,6 +26,7 @@ import pe.albrugroup.schedule_service.entity.request.asistencia.IniciarAlmuerzoR
 import pe.albrugroup.schedule_service.entity.request.asistencia.CorregirMarcacionesRequest;
 import pe.albrugroup.schedule_service.entity.request.asistencia.CrearMarcacionAdministrativaRequest;
 import pe.albrugroup.schedule_service.entity.request.asistencia.MarcacionPatchRequest;
+import pe.albrugroup.schedule_service.entity.request.asistencia.ReabrirSalidaMarcacionRequest;
 import pe.albrugroup.schedule_service.entity.response.asistencia.DetalleDiaResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.PoliticaMarcacionResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.ExcesoDiaResponse;
@@ -1319,6 +1320,56 @@ public class MarcacionService {
     }
 
     /**
+     * Reabre una salida manual OFFLINE de la marcación principal. La operación es deliberadamente
+     * estricta: solo acepta el caso que puede revertirse sin tocar segmentos ni sesiones históricas.
+     */
+    @Transactional
+    public ReporteDiaResponse reabrirSalidaAdministrativa(
+            Long idEmpleado,
+            LocalDate fecha,
+            ReabrirSalidaMarcacionRequest request
+    ) {
+        validarAdministradorParaCorreccion();
+        validarEmpleadoYFecha(idEmpleado, fecha);
+        if (fecha.isAfter(OperationalDateTime.today())) {
+            throw new BadRequestException("No se pueden reabrir marcaciones de una fecha futura");
+        }
+
+        Asistencia asistencia = asistenciaRepository.findByIdEmpleadoAndFecha(idEmpleado, fecha)
+                .orElseThrow(() -> new NotFoundException("No existe una asistencia registrada para esa fecha"));
+        LocalDateTime salida = asistencia.getFechaHoraSalida();
+        if (asistencia.getFechaHoraIngreso() == null || salida == null) {
+            throw new ConflictException("La asistencia no tiene una salida real que reabrir", fecha);
+        }
+        if (asistencia.getEstadoActual() != EstadoAsistencia.OFFLINE
+                || !Boolean.FALSE.equals(asistencia.getSalidaForzada())) {
+            throw new ConflictException(
+                    "La asistencia no coincide con una salida manual OFFLINE que pueda reabrirse", fecha);
+        }
+        if (!asistenciaTramoRepository.findByAsistenciaIdOrderByIdAsc(asistencia.getId()).isEmpty()) {
+            throw new ConflictException("La asistencia tiene segmentos archivados y no puede reabrirse", fecha);
+        }
+        if (!sesionEstadoRepository.findByAsistenciaIdOrderByInicioAsc(asistencia.getId()).isEmpty()) {
+            throw new ConflictException("La asistencia tiene sesiones de estado y no puede reabrirse", fecha);
+        }
+
+        EstadoAsistencia estadoAnterior = asistencia.getEstadoActual();
+        presenciaTramoService.reabrirCierreManual(idEmpleado, fecha, salida);
+        asistencia.setFechaHoraSalida(null);
+        asistencia.setSalidaForzada(null);
+        asistencia.setEstadoActual(EstadoAsistencia.ONLINE);
+        asistencia.setMinutosTrabajados(0);
+        asistencia.setMinutosBalance(-safe(asistencia.getMinutosObjetivoDia()));
+        aplicarComentarioMarcacion(asistencia,
+                normalizarComentarioMarcacion(request == null ? null : request.comentario()));
+        registrarEdicionAdministrativa(asistencia);
+        asistenciaRepository.save(asistencia);
+        resumenMensualService.recalcularSiCorresponde(idEmpleado, fecha);
+        publicar("ASISTENCIA_MARCACION_REABIERTA", "CORRECCION_SALIDA_MANUAL", idEmpleado, fecha, estadoAnterior);
+        return getReporteDia(idEmpleado, fecha);
+    }
+
+    /**
      * Crea una marcacion principal historica desde administracion cuando no existe ninguna marca real.
      * La fila resultante es una {@link Asistencia} normal y, por tanto, participa en asistencia y planilla.
      */
@@ -1386,7 +1437,7 @@ public class MarcacionService {
 
     private void validarAdministradorParaCorreccion() {
         if (!currentUser.roles().contains("ADMINISTRADOR")) {
-            throw new ForbiddenException("Solo ADMINISTRADOR puede crear marcaciones administrativas");
+            throw new ForbiddenException("Solo ADMINISTRADOR puede ejecutar correcciones administrativas");
         }
     }
 

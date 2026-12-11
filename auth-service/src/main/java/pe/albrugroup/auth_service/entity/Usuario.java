@@ -20,7 +20,7 @@ public class Usuario {
     @Column(unique = true)
     private String username;
     private String password;
-    @Column(unique = true)
+    /** No es unico: los empleos de una misma persona pueden compartir correo (reworks/62). */
     private String email;
 
     @Column(name = "empleado_id", unique = true)

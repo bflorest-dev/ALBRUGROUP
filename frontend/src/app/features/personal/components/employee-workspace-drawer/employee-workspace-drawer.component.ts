@@ -220,6 +220,10 @@ export class EmployeeWorkspaceDrawerComponent {
   protected readonly employeeDetails = signal<EmpleadoResponse | null>(null);
   protected readonly contractorOptions = signal<EmpresaContratistaResponse[]>([]);
   protected readonly contract = signal<ContratoResponse | null>(null);
+  /** Contrato que aún no empieza (p. ej. corte a inicio de mes): permite dejar el horario listo antes. */
+  protected readonly upcomingContract = signal<ContratoResponse | null>(null);
+  /** Contrato al que se ancla el horario: el vigente o, si no hay, el próximo. */
+  protected readonly scheduleContract = computed(() => this.contract() ?? this.upcomingContract());
   protected readonly contractHistory = signal<ContratoResponse[]>([]);
   protected readonly contractHistoryStatus = signal<ContractHistoryStatus>('idle');
   protected readonly historicalContracts = computed(() => {
@@ -597,7 +601,7 @@ export class EmployeeWorkspaceDrawerComponent {
     return canEditScheduleForEmployee(
       this.session.getActiveRole(),
       !!this.schedule(),
-      !!this.contract()
+      !!this.scheduleContract()
     );
   }
 
@@ -1104,14 +1108,14 @@ export class EmployeeWorkspaceDrawerComponent {
   }
 
   protected openScheduleEditor(schedule: HorarioResponse | null = this.schedule()): void {
-    if (!canOpenScheduleEditor(this.session.getActiveRole(), !!schedule, !!this.contract())) return;
+    if (!canOpenScheduleEditor(this.session.getActiveRole(), !!schedule, !!this.scheduleContract())) return;
     this.scheduleFacade.openEditor(schedule);
     this.clearActionFeedback();
     this.subview.set('editar-horario');
   }
 
   protected openFutureSchedule(): void {
-    if (!this.contract() || !this.schedule()) return;
+    if (!this.scheduleContract() || !this.schedule()) return;
     this.scheduleFacade.openFutureSchedule();
     this.clearActionFeedback();
     this.subview.set('editar-horario');
@@ -1653,7 +1657,8 @@ export class EmployeeWorkspaceDrawerComponent {
   private async loadEmployeeDetails(row: PersonalDirectoryRow): Promise<void> {
     this.isLoadingEmployee.set(true);
     try {
-      this.employeeDetails.set(await firstValueFrom(this.rrhh.getEmpleadoPorDocumento(row.employee.numeroDocumento)));
+      // Por id de empleo: una persona puede tener varios empleos activos (reworks/62).
+      this.employeeDetails.set(await firstValueFrom(this.rrhh.getEmpleado(row.employee.idEmpleado)));
     } catch {
       this.employeeDetails.set(null);
     } finally {
@@ -1675,14 +1680,29 @@ export class EmployeeWorkspaceDrawerComponent {
       firstValueFrom(this.rrhh.getContratoVigente(employeeId)),
       firstValueFrom(this.rrhh.getHorarioVigente(employeeId))
     ]);
-    this.contract.set(contract.status === 'fulfilled' ? contract.value : null);
+    const vigente = contract.status === 'fulfilled' ? contract.value : null;
+    const upcoming = vigente ? null : await this.findUpcomingContract(employeeId);
+    this.contract.set(vigente);
+    this.upcomingContract.set(upcoming);
     this.schedule.set(schedule.status === 'fulfilled' ? schedule.value : null);
     this.scheduleFacade.initialize(
       employeeId,
-      contract.status === 'fulfilled' ? contract.value : null,
+      vigente ?? upcoming,
       schedule.status === 'fulfilled' ? schedule.value : null
     );
     this.isLoadingEmployment.set(false);
+  }
+
+  private async findUpcomingContract(employeeId: number): Promise<ContratoResponse | null> {
+    try {
+      const page = await firstValueFrom(this.rrhh.listarContratos(employeeId));
+      const today = this.today();
+      return page.content
+        .filter((item) => item.fechaInicio > today)
+        .sort((left, right) => left.fechaInicio.localeCompare(right.fechaInicio))[0] ?? null;
+    } catch {
+      return null;
+    }
   }
 
   private async loadContractHistory(employeeId: number): Promise<void> {

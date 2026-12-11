@@ -5,8 +5,8 @@ import { AttendanceDayReportComponent } from '../../../rrhh/asistencia/component
 import { AttendanceMarksEditorComponent } from '../attendance-marks-editor/attendance-marks-editor.component';
 import { PersonalAttendanceFacade } from '../../facades/personal-attendance.facade';
 import {
-  CorregirMarcacionesRequest,
-  CrearMarcacionAdministrativaRequest
+  CrearMarcacionAdministrativaRequest,
+  GuardarMarcacionesRequest
 } from '../../../../shared/models/schedule/marcacion-editable-response';
 
 export type PersonalAttendanceDayState =
@@ -166,7 +166,7 @@ export class PersonalAttendancePanelComponent {
     this.attendance.cancelEditDay();
   }
 
-  protected saveEditor(date: string, request: CorregirMarcacionesRequest): void {
+  protected saveEditor(date: string, request: GuardarMarcacionesRequest): void {
     void this.attendance.saveMarcaciones(date, request);
   }
 

@@ -69,6 +69,12 @@ class HorarioServiceTest {
     @Mock
     private MarcacionService marcacionService;
 
+    @Mock
+    private CruceEmpleosValidator cruceEmpleosValidator;
+
+    @Mock
+    private pe.albrugroup.schedule_service.repository.EmpleadoPersonaRepository empleadoPersonaRepository;
+
     @InjectMocks
     private HorarioService service;
 

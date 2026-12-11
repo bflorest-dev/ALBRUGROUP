@@ -51,8 +51,8 @@ public interface CalendarioFacturacionPostventaRepository extends JpaRepository<
             LEFT JOIN l.datosPreventa dp
             WHERE l.etapa = :etapa
               AND c.activo = true
-              AND c.fechaInstalacion >= :fechaDesde
-              AND c.fechaInstalacion <= :fechaHasta
+              AND (:buscar <> '' OR c.fechaInstalacion >= :fechaDesde)
+              AND (:buscar <> '' OR c.fechaInstalacion <= :fechaHasta)
               AND (:buscar = ''
                    OR l.lead LIKE CONCAT('%', :buscar, '%')
                    OR dp.numeroDocumentoTitularServicio LIKE CONCAT('%', :buscar, '%'))
@@ -85,8 +85,8 @@ public interface CalendarioFacturacionPostventaRepository extends JpaRepository<
                     pp.id IN :proveedorIds
                     OR UPPER(TRIM(COALESCE(c.proveedorSnapshot, ''))) IN :proveedorNombres
                   )
-              AND c.fechaInstalacion >= :fechaDesde
-              AND c.fechaInstalacion <= :fechaHasta
+              AND (:buscar <> '' OR c.fechaInstalacion >= :fechaDesde)
+              AND (:buscar <> '' OR c.fechaInstalacion <= :fechaHasta)
               AND (:buscar = ''
                    OR l.lead LIKE CONCAT('%', :buscar, '%')
                    OR dp.numeroDocumentoTitularServicio LIKE CONCAT('%', :buscar, '%'))
@@ -116,8 +116,8 @@ public interface CalendarioFacturacionPostventaRepository extends JpaRepository<
               AND c.activo = true
               AND c.mesCorteBase = :mesCorteBase
               AND c.numeroCorteBase = :numeroCorteBase
-              AND c.fechaInstalacion >= :fechaDesde
-              AND c.fechaInstalacion <= :fechaHasta
+              AND (:buscar <> '' OR c.fechaInstalacion >= :fechaDesde)
+              AND (:buscar <> '' OR c.fechaInstalacion <= :fechaHasta)
               AND (:buscar = ''
                    OR l.lead LIKE CONCAT('%', :buscar, '%')
                    OR dp.numeroDocumentoTitularServicio LIKE CONCAT('%', :buscar, '%'))
@@ -154,8 +154,8 @@ public interface CalendarioFacturacionPostventaRepository extends JpaRepository<
                     pp.id IN :proveedorIds
                     OR UPPER(TRIM(COALESCE(c.proveedorSnapshot, ''))) IN :proveedorNombres
                   )
-              AND c.fechaInstalacion >= :fechaDesde
-              AND c.fechaInstalacion <= :fechaHasta
+              AND (:buscar <> '' OR c.fechaInstalacion >= :fechaDesde)
+              AND (:buscar <> '' OR c.fechaInstalacion <= :fechaHasta)
               AND (:buscar = ''
                    OR l.lead LIKE CONCAT('%', :buscar, '%')
                    OR dp.numeroDocumentoTitularServicio LIKE CONCAT('%', :buscar, '%'))

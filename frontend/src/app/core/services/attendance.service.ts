@@ -9,7 +9,8 @@ import { AsistenciaMesResponse } from '../../shared/models/schedule/asistencia-m
 import { HorarioMesResponse } from '../../shared/models/schedule/horario-mes-response';
 import {
   CorregirMarcacionesRequest,
-  CrearMarcacionAdministrativaRequest
+  CrearMarcacionAdministrativaRequest,
+  ReabrirSalidaMarcacionRequest
 } from '../../shared/models/schedule/marcacion-editable-response';
 
 @Injectable({
@@ -36,6 +37,17 @@ export class AttendanceService {
   corregirMarcaciones(idEmpleado: number, fecha: string, request: CorregirMarcacionesRequest): Observable<ReporteDiaResponse> {
     return this.http.patch<ReporteDiaResponse>(
       `${this.attendanceUrl}/empleados/${idEmpleado}/marcaciones/${fecha}`,
+      request
+    );
+  }
+
+  reabrirSalidaMarcacion(
+    idEmpleado: number,
+    fecha: string,
+    request: ReabrirSalidaMarcacionRequest
+  ): Observable<ReporteDiaResponse> {
+    return this.http.post<ReporteDiaResponse>(
+      `${this.attendanceUrl}/empleados/${idEmpleado}/marcaciones/${fecha}/reabrir-salida`,
       request
     );
   }

@@ -7,6 +7,7 @@ import { ContratoResponse } from '../../../shared/models/rrhh/contrato-response'
 import { EmpleadoResponse } from '../../../shared/models/rrhh/empleado-response';
 import { EmpleadoRolResponse } from '../../../shared/models/rrhh/empleado-rol-response';
 import { EmpresaContratistaResponse } from '../../../shared/models/rrhh/empresa-contratista-response';
+import { PersonaResponse } from '../../../shared/models/rrhh/persona-response';
 import { RegistrarContratoRequest } from '../../../shared/models/rrhh/registrar-contrato-request';
 import { ActualizarDatosPersonalesRequest } from '../../../shared/models/rrhh/actualizar-datos-personales-request';
 import { DatosContactoCorporativoRequest } from '../../../shared/models/rrhh/datos-contacto-corporativo-request';
@@ -37,6 +38,21 @@ export class AdminRrhhService {
 
   registrarEmpleado(request: RegistrarEmpleadoRequest): Observable<EmpleadoResponse> {
     return this.http.post<EmpleadoResponse>(this.empleadosUrl, request);
+  }
+
+  /** Persona registrada con ese documento y sus empleos; 404 si es una persona nueva. */
+  getPersonaPorDocumento(documento: string): Observable<PersonaResponse> {
+    return this.http.get<PersonaResponse>(
+      `${API_CONSTANTS.gatewayBaseUrl}/rrhh/personas/por-documento/${encodeURIComponent(documento)}`
+    );
+  }
+
+  /**
+   * Detalle del EMPLEO por id (con sus otros empleos). Preferir sobre getEmpleadoPorDocumento: una persona
+   * puede tener varios empleos activos y por documento solo se obtiene uno.
+   */
+  getEmpleado(idEmpleado: number): Observable<EmpleadoResponse> {
+    return this.http.get<EmpleadoResponse>(`${this.empleadosUrl}/${idEmpleado}`);
   }
 
   getEmpleadoPorDocumento(documento: string): Observable<EmpleadoResponse> {

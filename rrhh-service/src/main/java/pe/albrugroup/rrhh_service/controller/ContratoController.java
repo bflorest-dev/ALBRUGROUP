@@ -85,9 +85,10 @@ public class ContratoController {
     @PreAuthorize("hasAuthority('SERVICE_INTERNAL')")
     public ResponseEntity<List<EmpleadoPlanillaResponse>> listarEmpleadosPlanilla(
             @RequestParam Integer anio,
-            @RequestParam Integer mes
+            @RequestParam Integer mes,
+            @RequestParam(required = false) Long idEmpresaContratista
     ) {
-        return ResponseEntity.ok(contratoService.listarEmpleadosPlanilla(YearMonth.of(anio, mes)));
+        return ResponseEntity.ok(contratoService.listarEmpleadosPlanilla(YearMonth.of(anio, mes), idEmpresaContratista));
     }
     @Operation(summary = "Registrar contrato",
             description = "Registra un nuevo contrato para el empleado. Si existe un contrato vigente, se ajusta su fecha fin " +

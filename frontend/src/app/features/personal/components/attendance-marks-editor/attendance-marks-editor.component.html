@@ -108,10 +108,25 @@
               <input
                 type="time"
                 [value]="draft.salida"
+                [disabled]="draft.eliminarSalida || saving()"
                 [attr.aria-label]="'Salida de ' + markLabel(draft.source)"
                 (input)="setTime(index, 'salida', $any($event.target).value)"
               />
             </label>
+            @if (canRemoveSalida(draft.source)) {
+              <button
+                type="button"
+                class="mark-row__remove-exit"
+                [class.is-pending]="draft.eliminarSalida"
+                [attr.aria-pressed]="draft.eliminarSalida"
+                [attr.aria-label]="draft.eliminarSalida ? 'Restaurar salida de ' + markLabel(draft.source) : 'Marcar salida para eliminar'"
+                [attr.title]="draft.eliminarSalida ? 'Restaurar salida' : 'Eliminar salida al guardar'"
+                [disabled]="saving()"
+                (click)="toggleRemoveSalida(index)"
+              >
+                <i class="ti ti-trash" aria-hidden="true"></i>
+              </button>
+            }
             @if (draft.source.abierta) {
               <em class="mark-row__open">Jornada abierta</em>
             } @else if (draft.source.salidaForzada) {

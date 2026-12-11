@@ -12,6 +12,7 @@ import { EmpleadoResponse } from '../../../shared/models/rrhh/empleado-response'
 import { EmpleadoRolResponse } from '../../../shared/models/rrhh/empleado-rol-response';
 import { CerrarContratoRequest } from '../../../shared/models/rrhh/cerrar-contrato-request';
 import { EmpresaContratistaResponse } from '../../../shared/models/rrhh/empresa-contratista-response';
+import { PersonaResponse } from '../../../shared/models/rrhh/persona-response';
 import { RegistrarContratoRequest } from '../../../shared/models/rrhh/registrar-contrato-request';
 import { RegistrarEmpleadoRequest } from '../../../shared/models/rrhh/registrar-empleado-request';
 import { AttendanceRealtimeEvent } from '../../../shared/models/schedule/attendance-realtime-event';
@@ -438,7 +439,8 @@ export class AdminPersonalFacade implements OnDestroy {
     cuentaPropia: ['true', [Validators.required]],
     parentesco: [''],
     celularTransferencia: [''],
-    idEmpresaContratista: ['']
+    // Obligatoria: el empleo es persona x empresa (reworks/62).
+    idEmpresaContratista: ['', [Validators.required]]
   });
 
   readonly contratoForm = this.formBuilder.nonNullable.group({
@@ -500,6 +502,10 @@ export class AdminPersonalFacade implements OnDestroy {
   readonly isLoadingStates = signal(false);
 
   readonly currentStep = signal(1);
+  // Alta con DNI existente (reworks/62): se reutiliza la persona y se le crea un empleo en otra empresa.
+  readonly personaExistente = signal<PersonaResponse | null>(null);
+  readonly isBuscandoPersona = signal(false);
+  private personaBuscadaDocumento: string | null = null;
   readonly submitErrorMessage = signal('');
   readonly creationResult = signal<UsuarioResponse | null>(null);
   readonly identityCreationResult = signal<PersonalIdentityCreationResult | null>(null);
@@ -838,6 +844,9 @@ export class AdminPersonalFacade implements OnDestroy {
       this.empleadoForm.markAllAsTouched();
       return;
     }
+    if (this.altaBloqueadaPorPersona()) {
+      return;
+    }
 
     this.currentStep.set(2);
   }
@@ -917,6 +926,9 @@ export class AdminPersonalFacade implements OnDestroy {
   async submitIdentityOnly(): Promise<void> {
     if (this.empleadoForm.invalid || this.isSubmittingIdentity()) {
       this.empleadoForm.markAllAsTouched();
+      return;
+    }
+    if (this.altaBloqueadaPorPersona()) {
       return;
     }
 
@@ -1022,7 +1034,60 @@ export class AdminPersonalFacade implements OnDestroy {
     return true;
   }
 
+  /**
+   * Busca la persona por documento al salir del campo. Si existe, precarga sus datos personales
+   * (compartidos por todos sus empleos) y muestra sus empleos. 404 = persona nueva.
+   */
+  async buscarPersonaPorDocumento(): Promise<void> {
+    const documento = this.empleadoForm.controls.numeroDocumento.value.trim();
+    if (documento === this.personaBuscadaDocumento) return;
+    this.personaBuscadaDocumento = documento;
+    if (documento.length < 8) {
+      this.personaExistente.set(null);
+      return;
+    }
+    this.isBuscandoPersona.set(true);
+    try {
+      const persona = await firstValueFrom(
+        this.adminRrhhService.getPersonaPorDocumento(documento).pipe(timeout(this.requestTimeoutMs))
+      );
+      if (this.empleadoForm.controls.numeroDocumento.value.trim() !== documento) return;
+      this.personaExistente.set(persona);
+      this.empleadoForm.patchValue({
+        nombres: persona.nombres ?? '',
+        apellidos: persona.apellidos ?? '',
+        tipoDocumento: persona.tipoDocumento ?? 'DNI',
+        nacionalidad: persona.nacionalidad ?? 'PERUANO',
+        fechaNacimiento: persona.fechaNacimiento ?? '',
+        estadoCivil: persona.estadoCivil ?? 'SOLTERO',
+        tieneHijos: persona.tieneHijos ? 'true' : 'false',
+        celularPersonal: persona.celularPersonal ?? '',
+        correoPersonal: persona.correoPersonal ?? '',
+        distrito: persona.distrito ?? 'SAN_MIGUEL',
+        direccion: persona.direccion ?? ''
+      });
+    } catch (error) {
+      this.personaExistente.set(null);
+      if ((error as HttpErrorResponse)?.status !== 404) {
+        console.warn('AdminPersonalFacade: no se pudo buscar la persona por documento', error);
+      }
+    } finally {
+      this.isBuscandoPersona.set(false);
+    }
+  }
+
+  /** Lista negra o ya tiene empleo en la empresa elegida: el backend lo rechazaria. */
+  private altaBloqueadaPorPersona(): boolean {
+    const persona = this.personaExistente();
+    if (!persona) return false;
+    if (persona.listaNegra) return true;
+    const idEmpresa = Number(this.empleadoForm.controls.idEmpresaContratista.value);
+    return persona.empleos.some(empleo => empleo.idEmpresaContratista === idEmpresa);
+  }
+
   resetFlow(): void {
+    this.personaExistente.set(null);
+    this.personaBuscadaDocumento = null;
     this.currentStep.set(1);
     this.creationResult.set(null);
     this.identityCreationResult.set(null);
@@ -1096,7 +1161,7 @@ export class AdminPersonalFacade implements OnDestroy {
     try {
       const empleado = await firstValueFrom(
         this.adminRrhhService
-          .getEmpleadoPorDocumento(employee.numeroDocumento)
+          .getEmpleado(employee.idEmpleado)
           .pipe(timeout(this.requestTimeoutMs))
       );
       this.editDatosPersonalesForm.patchValue({
@@ -1207,7 +1272,7 @@ export class AdminPersonalFacade implements OnDestroy {
     if (!employee && numeroDocumento) {
       try {
         const detail = await firstValueFrom(
-          this.adminRrhhService.getEmpleadoPorDocumento(numeroDocumento).pipe(timeout(this.requestTimeoutMs))
+          this.adminRrhhService.getEmpleado(empleadoId).pipe(timeout(this.requestTimeoutMs))
         );
         employee = {
           idEmpleado: detail.id,

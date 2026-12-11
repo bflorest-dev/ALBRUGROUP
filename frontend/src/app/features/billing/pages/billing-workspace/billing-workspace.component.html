@@ -55,9 +55,25 @@
     }
   </div>
 
+  @if (facade.empresas().length) {
+    <div class="company-filter-bar company-filter-bar--planilla" role="group" aria-label="Planilla por empresa contratista">
+      <span class="company-filter-label">Empresa</span>
+      @for (empresa of facade.empresas(); track empresa.id) {
+        @let estado = facade.estadoPorEmpresa().get(empresa.id);
+        <button type="button" class="company-tab" [class.active]="facade.selectedEmpresaId() === empresa.id"
+                [attr.aria-pressed]="facade.selectedEmpresaId() === empresa.id"
+                [disabled]="facade.isLoading() || facade.isCalculating()"
+                (click)="facade.onEmpresaChange(empresa.id)">
+          {{ empresa.nombre }}
+          <span class="company-tab-estado">{{ estado ? estado : 'Sin cálculo' }}</span>
+        </button>
+      }
+    </div>
+  }
+
   @let planilla = facade.planilla();
   <section class="billing-overview" aria-label="Totales de planilla">
-    <app-section-header title="Totales del periodo" [count]="facade.totales().empleados" description="Calculado sobre los colaboradores mostrados (filtro de empresa y búsqueda)." />
+    <app-section-header title="Totales del periodo" [count]="facade.totales().empleados" description="Planilla de la empresa seleccionada, sobre los colaboradores mostrados (búsqueda)." />
     <div class="billing-ledger">
       <div class="billing-ledger-head">
         <span class="billing-ledger-period">{{ facade.periodLabel() }}</span>
@@ -97,16 +113,6 @@
       </label>
     </div>
 
-    @if (facade.companyOptions().length) {
-      <div class="company-filter-bar" role="group" aria-label="Filtrar por empresa">
-        <button type="button" class="company-tab" [class.active]="facade.companyFilter() === null"
-                (click)="facade.companyFilter.set(null)">Todas</button>
-        @for (company of facade.companyOptions(); track company) {
-          <button type="button" class="company-tab" [class.active]="facade.companyFilter() === company"
-                  (click)="facade.companyFilter.set(company)">{{ company }}</button>
-        }
-      </div>
-    }
 
     <span class="billing-visually-hidden" role="status" aria-live="polite">{{ sortAnnouncement() }}</span>
 

@@ -58,6 +58,7 @@ public class AjusteJornadaService {
     private final CurrentUser currentUser;
     private final ScheduleEngineProperties properties;
     private final Clock operationalClock;
+    private final CruceEmpleosValidator cruceEmpleosValidator;
 
     @Transactional(readOnly = true)
     public JornadaEfectivaResponse getJornada(Long idEmpleado, LocalDate fecha) {
@@ -394,6 +395,7 @@ public class AjusteJornadaService {
             throw new BadRequestException("El nuevo registro de ajustes aun no esta habilitado");
         }
         ValidatedAdjustment validated = validarYNormalizar(idEmpleado, request);
+        cruceEmpleosValidator.validarTramo(idEmpleado, validated.fecha(), validated.inicio(), validated.fin());
         horarioRepository.findByIdForUpdate(validated.horario().getId())
                 .orElseThrow(() -> new NotFoundException(Horario.class, validated.horario().getId()));
         List<AjusteJornada> activos = ajusteRepository
@@ -437,6 +439,7 @@ public class AjusteJornadaService {
                 .inicio(request.getInicio()).fin(request.getFin()).motivo(request.getMotivo()).build();
         ValidatedAdjustment validated = validarYNormalizar(
                 idEmpleado, base, Boolean.TRUE.equals(request.getCorreccionRetroactiva()));
+        cruceEmpleosValidator.validarTramo(idEmpleado, validated.fecha(), validated.inicio(), validated.fin());
 
         // Desplazamiento del base (para el limite del corrimiento por supervisor).
         JornadaEfectivaResolver.BaseDiaria baseDiaria = jornadaResolver.resolverBase(validated.horario(), validated.fecha());

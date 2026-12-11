@@ -11,6 +11,7 @@ import pe.albrugroup.schedule_service.entity.enums.OrigenPresencia;
 import pe.albrugroup.schedule_service.entity.request.asistencia.PresenciaEventoRequest;
 import pe.albrugroup.schedule_service.entity.response.asistencia.IntervaloPresenciaResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.PresenciaGapResponse;
+import pe.albrugroup.schedule_service.exception.ConflictException;
 import pe.albrugroup.schedule_service.repository.AsistenciaRepository;
 import pe.albrugroup.schedule_service.repository.PresenciaTramoRepository;
 
@@ -249,6 +250,36 @@ public class PresenciaTramoService {
 
         objetivo.setFin(salidaManual);
         objetivo.setOrigenFin(OrigenPresencia.CIERRE_MANUAL);
+        presenciaTramoRepository.save(objetivo);
+    }
+
+    /** Reabre exclusivamente el cierre manual asociado a la salida que se quiere revertir. */
+    @Transactional
+    public void reabrirCierreManual(Long idEmpleado, LocalDate fecha, LocalDateTime salida) {
+        List<PresenciaTramo> tramos = presenciaTramoRepository
+                .findByIdEmpleadoAndFechaOrderByInicioAsc(idEmpleado, fecha);
+        long abiertos = tramos.stream().filter(tramo -> tramo.getFin() == null).count();
+        if (abiertos > 0) {
+            throw new ConflictException("Hay presencias abiertas antes de la corrección", fecha);
+        }
+
+        List<PresenciaTramo> candidatas = tramos.stream()
+                .filter(tramo -> tramo.getFin() != null)
+                .filter(tramo -> tramo.getOrigenFin() == OrigenPresencia.CIERRE_MANUAL)
+                .filter(tramo -> "OFFLINE".equals(tramo.getEstadoAlDesconectar()))
+                .filter(tramo -> Math.abs(Duration.between(tramo.getFin(), salida).toMillis()) <= 2_000)
+                .toList();
+        if (candidatas.size() != 1) {
+            throw new ConflictException(
+                    "Se esperaba una única presencia asociada a la salida manual, pero se encontraron "
+                            + candidatas.size(),
+                    fecha);
+        }
+
+        PresenciaTramo objetivo = candidatas.get(0);
+        objetivo.setFin(null);
+        objetivo.setOrigenFin(null);
+        objetivo.setEstadoAlDesconectar(null);
         presenciaTramoRepository.save(objetivo);
     }
 

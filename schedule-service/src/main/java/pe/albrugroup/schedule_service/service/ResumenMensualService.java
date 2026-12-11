@@ -152,6 +152,7 @@ public class ResumenMensualService {
                         idEmpleado, desde, hasta, EstadoAjusteJornada.ACTIVO).stream()
                 .collect(Collectors.groupingBy(AjusteJornada::getFechaOperativa));
         int tolerancia = parametroResolver.resolve(List.of()).toleranciaTardanzaMin();
+        LocalDate hoy = OperationalDateTime.today();
 
         int diasLaborables = 0, diasPresente = 0, diasTardanza = 0, diasCompensable = 0, diasJustificada = 0, diasFalta = 0;
         int minutosObjetivo = 0, minutosTrabajados = 0, minutosExtra = 0, sumaBalance = 0, sumaCompensados = 0, sumaMinutosTardanza = 0;
@@ -170,6 +171,10 @@ public class ResumenMensualService {
                 continue;
             }
             diasLaborables++;
+            if (fecha.isAfter(hoy)) {
+                estados.add("ND");
+                continue;
+            }
             Asistencia asistencia = asistenciasPorFecha.get(fecha);
 
             if (asistencia == null || asistencia.getFechaHoraIngreso() == null

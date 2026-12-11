@@ -15,6 +15,7 @@ import {
   ResumenPagoEmpleadoResponse
 } from '../../services/billing.service';
 import { AdminRrhhService } from '../../../admin/services/admin-rrhh.service';
+import { EmpresaContratistaResponse } from '../../../../shared/models/rrhh/empresa-contratista-response';
 
 type PeriodValue = `${number}-${string}`;
 
@@ -94,8 +95,15 @@ export class BillingWorkspaceFacade {
   readonly bonosAsignables = computed(() =>
     this.bonoAsignaciones().filter(b => b.tipoBono !== 'LIDERAZGO' && b.tipoBono !== 'ADICIONAL'));
 
-  readonly companyMap = signal<Map<number, string>>(new Map());
-  readonly companyFilter = signal<string | null>(null);
+  // Una planilla por empresa contratista: la pestaña elegida decide que planilla se consulta/calcula.
+  readonly empresas = signal<EmpresaContratistaResponse[]>([]);
+  readonly selectedEmpresaId = signal<number | null>(null);
+  /** Planillas ya calculadas del periodo (una por empresa), para mostrar el estado en cada pestaña. */
+  readonly planillasPeriodo = signal<PlanillaGeneralResponse[]>([]);
+  readonly estadoPorEmpresa = computed(() =>
+    new Map(this.planillasPeriodo().map(p => [p.idEmpresaContratista, p.estado])));
+  readonly selectedEmpresaNombre = computed(() =>
+    this.empresas().find(e => e.id === this.selectedEmpresaId())?.nombre ?? null);
   readonly search = signal('');
 
   readonly resumenVisible = signal(false);
@@ -105,18 +113,9 @@ export class BillingWorkspaceFacade {
 
   readonly isClosedMonth = computed(() => this.periodIsClosed(this.selectedMonth()));
   readonly rows = computed(() => this.planilla()?.empleados ?? []);
-  readonly companyOptions = computed<string[]>(() => {
-    const unique = new Set(this.companyMap().values());
-    return Array.from(unique).sort((a, b) => a.localeCompare(b, 'es'));
-  });
   readonly filteredRows = computed(() => {
-    const filter = this.companyFilter();
     const query = this.search().trim().toLowerCase();
     let result = this.rows();
-    if (filter) {
-      const map = this.companyMap();
-      result = result.filter(row => (map.get(row.idEmpleado) ?? '') === filter);
-    }
     if (query) {
       result = result.filter(row =>
         `${row.nombres} ${row.apellidos}`.toLowerCase().includes(query) ||
@@ -138,6 +137,14 @@ export class BillingWorkspaceFacade {
   });
 
   async initialize(): Promise<void> {
+    await this.loadEmpresas();
+    await this.loadPlanilla();
+  }
+
+  async onEmpresaChange(idEmpresa: number): Promise<void> {
+    if (idEmpresa === this.selectedEmpresaId()) return;
+    this.selectedEmpresaId.set(idEmpresa);
+    this.planilla.set(null);
     await this.loadPlanilla();
   }
 
@@ -147,25 +154,32 @@ export class BillingWorkspaceFacade {
     }
     this.selectedMonth.set(value as PeriodValue);
     this.planilla.set(null);
-    this.companyFilter.set(null);
-    this.companyMap.set(new Map());
     await this.loadPlanilla();
   }
 
   async loadPlanilla(): Promise<void> {
     const { anio, mes } = this.parseMonth(this.selectedMonth());
+    const idEmpresa = this.selectedEmpresaId();
     this.isLoading.set(true);
     this.errorMessage.set(null);
     this.successMessage.set(null);
+    await this.loadPlanillasPeriodo();
+    if (idEmpresa === null) {
+      this.planilla.set(null);
+      this.adjustments.set(null);
+      this.isLoading.set(false);
+      this.errorMessage.set('No hay empresas contratistas activas para mostrar planillas.');
+      return;
+    }
     try {
-      const planilla = await firstValueFrom(this.billingService.obtenerPlanilla(anio, mes));
+      const planilla = await firstValueFrom(this.billingService.obtenerPlanilla(anio, mes, idEmpresa));
       this.planilla.set(planilla);
-      await Promise.all([this.loadAdjustments(), this.loadCompanyMap(), this.loadPagos()]);
+      await Promise.all([this.loadAdjustments(), this.loadPagos()]);
     } catch (error) {
       this.planilla.set(null);
       this.adjustments.set(null);
-      this.companyMap.set(new Map());
-      this.errorMessage.set(this.getErrorMessage(error, 'No hay planilla calculada para el periodo seleccionado.'));
+      this.errorMessage.set(this.getErrorMessage(error,
+        `No hay planilla calculada de ${this.selectedEmpresaNombre() ?? 'esta empresa'} para el periodo seleccionado.`));
     } finally {
       this.isLoading.set(false);
     }
@@ -174,16 +188,18 @@ export class BillingWorkspaceFacade {
   async calcular(): Promise<void> {
     const esMesCerrado = this.isClosedMonth();
     const { anio, mes } = this.parseMonth(this.selectedMonth());
+    const idEmpresa = this.selectedEmpresaId();
+    if (idEmpresa === null) return;
     this.isCalculating.set(true);
     this.errorMessage.set(null);
     this.successMessage.set(null);
     try {
-      const planilla = await firstValueFrom(this.billingService.calcularPlanilla(anio, mes, !esMesCerrado));
+      const planilla = await firstValueFrom(this.billingService.calcularPlanilla(anio, mes, idEmpresa, !esMesCerrado));
       this.planilla.set(planilla);
-      await Promise.all([this.loadAdjustments(), this.loadPagos()]);
+      await Promise.all([this.loadAdjustments(), this.loadPagos(), this.loadPlanillasPeriodo()]);
       this.successMessage.set(
         esMesCerrado
-          ? 'Planilla calculada en borrador.'
+          ? `Planilla de ${this.selectedEmpresaNombre() ?? 'la empresa'} calculada en borrador.`
           : 'Proyección calculada. Los datos de asistencia son del mes en curso y pueden cambiar.'
       );
     } catch (error) {
@@ -204,7 +220,7 @@ export class BillingWorkspaceFacade {
     try {
       const aprobada = await firstValueFrom(this.billingService.aprobarPlanilla(planilla.id));
       this.planilla.set(aprobada);
-      await this.loadAdjustments();
+      await Promise.all([this.loadAdjustments(), this.loadPlanillasPeriodo()]);
       this.successMessage.set('Planilla aprobada y congelada.');
     } catch (error) {
       this.errorMessage.set(this.getErrorMessage(error, 'No se pudo aprobar la planilla.'));
@@ -457,7 +473,9 @@ export class BillingWorkspaceFacade {
   private async recalcularYRefrescarResumen(idEmpleado: number): Promise<void> {
     const esMesCerrado = this.isClosedMonth();
     const { anio, mes } = this.parseMonth(this.selectedMonth());
-    const planilla = await firstValueFrom(this.billingService.calcularPlanilla(anio, mes, !esMesCerrado));
+    const idEmpresa = this.selectedEmpresaId();
+    if (idEmpresa === null) return;
+    const planilla = await firstValueFrom(this.billingService.calcularPlanilla(anio, mes, idEmpresa, !esMesCerrado));
     this.planilla.set(planilla);
     await Promise.all([this.loadAdjustments(), this.loadPagos()]);
     const row = planilla.empleados.find(e => e.idEmpleado === idEmpleado);
@@ -656,24 +674,27 @@ export class BillingWorkspaceFacade {
     }
   }
 
-  private async loadCompanyMap(): Promise<void> {
-    const planilla = this.planilla();
-    if (!planilla || planilla.empleados.length === 0) {
-      this.companyMap.set(new Map());
-      return;
-    }
+  private async loadEmpresas(): Promise<void> {
     try {
-      const ids = planilla.empleados.map(e => e.idEmpleado);
-      const employees = await firstValueFrom(this.rrhhService.listarEmpleadosLight(ids));
-      const map = new Map<number, string>();
-      for (const emp of employees) {
-        if (emp.empresaContratista) {
-          map.set(emp.idEmpleado, emp.empresaContratista.toUpperCase());
-        }
+      const empresas = await firstValueFrom(this.rrhhService.listarEmpresasContratistas());
+      const ordenadas = [...empresas].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+      this.empresas.set(ordenadas);
+      if (this.selectedEmpresaId() === null && ordenadas.length) {
+        this.selectedEmpresaId.set(ordenadas[0].id);
       }
-      this.companyMap.set(map);
-    } catch {
-      this.companyMap.set(new Map());
+    } catch (error) {
+      this.empresas.set([]);
+      this.errorMessage.set(this.getErrorMessage(error, 'No se pudieron cargar las empresas contratistas.'));
+    }
+  }
+
+  private async loadPlanillasPeriodo(): Promise<void> {
+    const { anio, mes } = this.parseMonth(this.selectedMonth());
+    try {
+      this.planillasPeriodo.set(await firstValueFrom(this.billingService.listarPlanillasPeriodo(anio, mes)));
+    } catch (error) {
+      console.warn('BillingWorkspaceFacade: no se pudo listar las planillas del periodo', error);
+      this.planillasPeriodo.set([]);
     }
   }
 

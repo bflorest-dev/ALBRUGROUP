@@ -42,12 +42,14 @@ public class ScheduleServiceClient {
     }
 
     public void sincronizarContrato(Long empleadoId,
+                                    Long idPersona,
                                     Long contratoId,
                                     Modalidad modalidad,
                                     LocalDate fechaInicio,
                                     LocalDate fechaFin) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("idContrato", contratoId);
+        payload.put("idPersona", idPersona);
         payload.put("modalidad", modalidad.name());
         payload.put("fechaInicio", fechaInicio);
         payload.put("fechaFin", fechaFin);

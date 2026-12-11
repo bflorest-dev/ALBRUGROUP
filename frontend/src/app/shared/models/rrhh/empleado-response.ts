@@ -1,3 +1,5 @@
+import { EmpleoResumenResponse } from './persona-response';
+
 export interface EmpleadoResponse {
   id: number;
   nombres: string;
@@ -26,6 +28,9 @@ export interface EmpleadoResponse {
   estadoOperativo: string;
   compania?: string | null;
   listaNegra: boolean;
+  /** Persona del empleo y sus otros empleos en otras empresas (reworks/62). */
+  idPersona?: number | null;
+  otrosEmpleos?: EmpleoResumenResponse[] | null;
   createdAt: string;
   updatedAt: string;
 }

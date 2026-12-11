@@ -12,5 +12,7 @@ public class RegistrarUsuarioRequest {
     private String apellidos;
     private String dni;
     private String email;
+    /** Dominio del username segun la empresa del empleo, ej. "runa.pe". */
+    private String dominioUsuario;
     private LocalDate fechaIngresoEmpleado;
 }

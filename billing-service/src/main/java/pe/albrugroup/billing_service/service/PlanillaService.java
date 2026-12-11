@@ -74,10 +74,14 @@ public class PlanillaService {
     private String timezone;
 
     @Transactional
-    public PlanillaGeneralResponse calcular(Integer anio, Integer mes, boolean proyeccion) {
+    public PlanillaGeneralResponse calcular(Integer anio, Integer mes, Long idEmpresaContratista, boolean proyeccion) {
+        if (idEmpresaContratista == null) {
+            throw new BillingException(HttpStatus.BAD_REQUEST, "Indique la empresa contratista de la planilla");
+        }
         YearMonth periodo = proyeccion ? YearMonth.of(anio, mes) : validarPeriodoCerrado(anio, mes);
         MatrizCalculoPlanilla matriz = matrizPlanillaService.obtenerActiva();
-        planillaGeneralRepository.findByAnioAndMesAndTipoPlanilla(anio, mes, TipoPlanilla.REGULAR)
+        planillaGeneralRepository.findByAnioAndMesAndTipoPlanillaAndIdEmpresaContratista(
+                        anio, mes, TipoPlanilla.REGULAR, idEmpresaContratista)
                 .ifPresent(planilla -> {
                     if (planilla.getEstado() != Estado.REVISION) {
                         throw new BillingException(HttpStatus.CONFLICT, "La planilla ya fue aprobada o pagada y no puede recalcularse");
@@ -87,9 +91,18 @@ public class PlanillaService {
                 });
 
         List<RrhhPlanillaClient.EmpleadoPlanillaDto> empleados = Objects.requireNonNullElse(
-                rrhhClient.obtenerEmpleadosConContratos(anio, mes),
+                rrhhClient.obtenerEmpleadosConContratos(anio, mes, idEmpresaContratista),
                 List.of()
         );
+        // Defensa: rrhh ya filtra por empresa; un empleo de otra empresa no debe colarse en esta planilla.
+        empleados = empleados.stream()
+                .filter(empleado -> idEmpresaContratista.equals(empleado.idEmpresaContratista()))
+                .toList();
+        String nombreEmpresa = empleados.stream()
+                .map(RrhhPlanillaClient.EmpleadoPlanillaDto::empresaContratista)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
         List<Long> idsEmpleados = empleados.stream().map(RrhhPlanillaClient.EmpleadoPlanillaDto::idEmpleado).toList();
         List<SchedulePlanillaClient.EmpleadoIncidenciasDto> incidenciasRaw = Objects.requireNonNullElse(
                 scheduleClient.obtenerIncidencias(anio, mes, idsEmpleados),
@@ -134,6 +147,8 @@ public class PlanillaService {
                 .anio(anio)
                 .mes(mes)
                 .tipoPlanilla(TipoPlanilla.REGULAR)
+                .idEmpresaContratista(idEmpresaContratista)
+                .empresaContratista(nombreEmpresa)
                 .estado(Estado.REVISION)
                 .moneda("PEN")
                 .versionCalculo(1)
@@ -166,10 +181,20 @@ public class PlanillaService {
     }
 
     @Transactional(readOnly = true)
-    public PlanillaGeneralResponse obtener(Integer anio, Integer mes) {
-        return planillaGeneralRepository.findByAnioAndMesAndTipoPlanilla(anio, mes, TipoPlanilla.REGULAR)
+    public PlanillaGeneralResponse obtener(Integer anio, Integer mes, Long idEmpresaContratista) {
+        return planillaGeneralRepository.findByAnioAndMesAndTipoPlanillaAndIdEmpresaContratista(
+                        anio, mes, TipoPlanilla.REGULAR, idEmpresaContratista)
                 .map(this::toResponse)
                 .orElseThrow(() -> new BillingException(HttpStatus.NOT_FOUND, "No existe planilla calculada para el periodo solicitado"));
+    }
+
+    /** Las planillas del periodo, una por empresa. */
+    @Transactional(readOnly = true)
+    public List<PlanillaGeneralResponse> listarPeriodo(Integer anio, Integer mes) {
+        return planillaGeneralRepository.findByAnioAndMesAndTipoPlanillaOrderByEmpresaContratistaAsc(
+                        anio, mes, TipoPlanilla.REGULAR).stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Transactional
@@ -188,7 +213,7 @@ public class PlanillaService {
 
     @Transactional
     public AdelantoSueldoResponse registrarAdelanto(AdelantoSueldoRequest request) {
-        validarPlanillaEditableParaAjuste(request.anio(), request.mes(), "No se puede registrar adelanto en una planilla aprobada o pagada");
+        validarPlanillaEditableParaAjuste(request.anio(), request.mes(), request.idEmpleado(), "No se puede registrar adelanto en una planilla aprobada o pagada");
         AdelantoSueldo adelanto = AdelantoSueldo.builder()
                 .idEmpleado(request.idEmpleado())
                 .anio(request.anio())
@@ -202,7 +227,7 @@ public class PlanillaService {
 
     @Transactional
     public BonoAdicionalResponse registrarBonoAdicional(BonoAdicionalRequest request) {
-        validarPlanillaEditableParaAjuste(request.anio(), request.mes(), "No se puede registrar bono adicional en una planilla aprobada o pagada");
+        validarPlanillaEditableParaAjuste(request.anio(), request.mes(), request.idEmpleado(), "No se puede registrar bono adicional en una planilla aprobada o pagada");
         BonoAdicionalEmpleado bono = BonoAdicionalEmpleado.builder()
                 .idEmpleado(request.idEmpleado())
                 .anio(request.anio())
@@ -466,9 +491,10 @@ public class PlanillaService {
         return periodo;
     }
 
-    private void validarPlanillaEditableParaAjuste(Integer anio, Integer mes, String mensajeCerrada) {
-        PlanillaGeneral planilla = planillaGeneralRepository.findByAnioAndMesAndTipoPlanilla(anio, mes, TipoPlanilla.REGULAR)
-                .orElseThrow(() -> new BillingException(HttpStatus.NOT_FOUND, "Primero calcula la planilla del periodo para registrar ajustes"));
+    private void validarPlanillaEditableParaAjuste(Integer anio, Integer mes, Long idEmpleado, String mensajeCerrada) {
+        PlanillaGeneral planilla = planillaGeneralRepository.findPlanillaDelEmpleado(anio, mes, TipoPlanilla.REGULAR, idEmpleado)
+                .orElseThrow(() -> new BillingException(HttpStatus.NOT_FOUND,
+                        "Primero calcula la planilla de la empresa del empleado para registrar ajustes"));
         if (planilla.getEstado() != Estado.REVISION) {
             throw new BillingException(HttpStatus.CONFLICT, mensajeCerrada);
         }
@@ -521,6 +547,8 @@ public class PlanillaService {
                 planilla.getAnio(),
                 planilla.getMes(),
                 planilla.getTipoPlanilla(),
+                planilla.getIdEmpresaContratista(),
+                planilla.getEmpresaContratista(),
                 planilla.getEstado(),
                 planilla.getMoneda(),
                 planilla.getVersionCalculo(),
