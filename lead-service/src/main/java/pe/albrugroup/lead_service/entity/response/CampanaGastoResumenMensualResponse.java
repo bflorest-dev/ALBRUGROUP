@@ -23,6 +23,8 @@ public class CampanaGastoResumenMensualResponse {
     private Integer mes;
     private Integer leadsReportados;
     private Integer leadsReales;
+    /** Leads distintos entre los contactos reales (plan reworks/63). En totales globales no es suma por campaña. */
+    private Integer leadsUnicos;
     private Integer cantidadPreventas;
     private Integer cantidadVentas;
     private BigDecimal costoTotal;

@@ -5128,7 +5128,7 @@ public class LeadService {
 
         Lead savedLead = leadRepository.save(lead);
         Long idCampana = savedLead.getCampana() == null ? null : savedLead.getCampana().getId();
-        registrarEventoRegistro(savedLead.getId(), idCampana, savedLead.getEtapa(), registroAt);
+        registrarEventoRegistro(savedLead.getId(), idCampana, origen, savedLead.getEtapa(), registroAt);
         // Metadata por etapa: el lead nuevo ENTRA a PREVENTA.
         leadEtapaResumenService.registrarEntradaEtapa(
                 savedLead.getId(), savedLead.getEtapa(), registroAt != null ? registroAt : OperationalDateTime.now());
@@ -5155,7 +5155,7 @@ public class LeadService {
 
         Lead savedLead = leadRepository.save(lead);
         Long idCampana = savedLead.getCampana() == null ? null : savedLead.getCampana().getId();
-        registrarEventoRegistro(savedLead.getId(), idCampana, savedLead.getEtapa());
+        registrarEventoRegistro(savedLead.getId(), idCampana, origen, savedLead.getEtapa());
         // Metadata por etapa: el lead nuevo (masivo) ENTRA a PREVENTA.
         leadEtapaResumenService.registrarEntradaEtapa(savedLead.getId(), savedLead.getEtapa(), OperationalDateTime.now());
         if (notificarRealtime) {
@@ -5184,7 +5184,7 @@ public class LeadService {
 
         Lead savedLead = leadRepository.save(lead);
         Long idCampana = savedLead.getCampana() == null ? null : savedLead.getCampana().getId();
-        registrarEventoRegistro(savedLead.getId(), idCampana, savedLead.getEtapa());
+        registrarEventoRegistro(savedLead.getId(), idCampana, origen, savedLead.getEtapa());
         leadEtapaResumenService.registrarEntradaEtapa(savedLead.getId(), savedLead.getEtapa(), OperationalDateTime.now());
         return savedLead;
     }
@@ -5233,7 +5233,7 @@ public class LeadService {
 
         Lead savedLead = leadRepository.save(lead);
         Long idCampana = savedLead.getCampana() == null ? null : savedLead.getCampana().getId();
-        registrarEventoRegistro(savedLead.getId(), idCampana, savedLead.getEtapa());
+        registrarEventoRegistro(savedLead.getId(), idCampana, origen, savedLead.getEtapa());
         return savedLead;
     }
 
@@ -5307,7 +5307,7 @@ public class LeadService {
 
         Lead savedLead = leadRepository.save(lead);
         Long idCampana = savedLead.getCampana() == null ? null : savedLead.getCampana().getId();
-        registrarEventoRegistro(savedLead.getId(), idCampana, savedLead.getEtapa(), registroAt);
+        registrarEventoRegistro(savedLead.getId(), idCampana, origen, savedLead.getEtapa(), registroAt);
         notificarCambioLead("REGISTRO", savedLead, etapaAnterior, idAsesorAnterior);
     }
 
@@ -5339,7 +5339,7 @@ public class LeadService {
 
         Lead savedLead = leadRepository.save(lead);
         Long idCampana = savedLead.getCampana() == null ? null : savedLead.getCampana().getId();
-        registrarEventoRegistro(savedLead.getId(), idCampana, savedLead.getEtapa(), registroAt);
+        registrarEventoRegistro(savedLead.getId(), idCampana, origen, savedLead.getEtapa(), registroAt);
         notificarCambioLead("REGISTRO", savedLead, etapaAnterior, idAsesorAnterior, true);
     }
 
@@ -5360,7 +5360,7 @@ public class LeadService {
 
         Lead savedLead = leadRepository.save(lead);
         Long idCampana = savedLead.getCampana() == null ? null : savedLead.getCampana().getId();
-        registrarEventoRegistro(savedLead.getId(), idCampana, savedLead.getEtapa(), registroAt);
+        registrarEventoRegistro(savedLead.getId(), idCampana, origen, savedLead.getEtapa(), registroAt);
         leadEtapaResumenService.registrarEntradaEtapa(
                 savedLead.getId(), savedLead.getEtapa(), registroAt != null ? registroAt : OperationalDateTime.now());
         notificarCambioLead("REGISTRO", savedLead, null, null);
@@ -5397,7 +5397,7 @@ public class LeadService {
 
         Lead savedLead = leadRepository.save(lead);
         Long idCampana = savedLead.getCampana() == null ? null : savedLead.getCampana().getId();
-        registrarEventoRegistro(savedLead.getId(), idCampana, savedLead.getEtapa(), registroAt);
+        registrarEventoRegistro(savedLead.getId(), idCampana, origen, savedLead.getEtapa(), registroAt);
         notificarCambioLead("REGISTRO", savedLead, etapaAnterior, idAsesorAnterior);
     }
 
@@ -5433,7 +5433,7 @@ public class LeadService {
 
         Lead savedLead = leadRepository.save(lead);
         Long idCampana = savedLead.getCampana() == null ? null : savedLead.getCampana().getId();
-        registrarEventoRegistro(savedLead.getId(), idCampana, savedLead.getEtapa(), registroAt);
+        registrarEventoRegistro(savedLead.getId(), idCampana, origen, savedLead.getEtapa(), registroAt);
         notificarCambioLead("REGISTRO", savedLead, etapaAnterior, idAsesorAnterior, true);
     }
 
@@ -5498,7 +5498,7 @@ public class LeadService {
 
         Lead savedLead = leadRepository.save(lead);
         Long idCampana = savedLead.getCampana() == null ? null : savedLead.getCampana().getId();
-        registrarEventoRegistro(savedLead.getId(), idCampana, savedLead.getEtapa());
+        registrarEventoRegistro(savedLead.getId(), idCampana, origen, savedLead.getEtapa());
         if (notificarRealtime) {
             notificarCambioLead("REGISTRO", savedLead, etapaAnterior, idAsesorAnterior);
         }
@@ -5543,14 +5543,18 @@ public class LeadService {
         }
     }
 
-    private void registrarEventoRegistro(Long idLead, Long idCampana, Etapa etapa) {
-        registrarEventoRegistro(idLead, idCampana, etapa, null);
+    private void registrarEventoRegistro(Long idLead, Long idCampana, Origen origen, Etapa etapa) {
+        registrarEventoRegistro(idLead, idCampana, origen, etapa, null);
     }
 
-    private void registrarEventoRegistro(Long idLead, Long idCampana, Etapa etapa, Instant registroAt) {
+    // origen = el resuelto en ESTE ingreso, no el que ya tenia el lead (plan 63): en la atencion GTR
+    // de un lead de otra etapa el lead conserva su origen, pero el ingreso tiene el suyo.
+    private void registrarEventoRegistro(
+            Long idLead, Long idCampana, Origen origen, Etapa etapa, Instant registroAt) {
         RegistrarEventoRequest request = RegistrarEventoRequest.builder()
                 .idLead(idLead)
                 .idCampana(idCampana)
+                .idOrigen(Objects.requireNonNull(origen, "origen del ingreso").getId())
                 .accion(Accion.REGISTRO)
                 .etapa(etapa)
                 .build();
@@ -5563,11 +5567,12 @@ public class LeadService {
 
     // Multi-titular: el alta de una oportunidad adicional NO es un registro de lead nuevo.
     // Se emite como NUEVA_OPORTUNIDAD para no inflar los conteos/alertas de REGISTRO.
-    private void registrarEventoNuevaOportunidad(Long idLead, Long idCampana, Etapa etapa) {
+    private void registrarEventoNuevaOportunidad(Long idLead, Long idCampana, Origen origen, Etapa etapa) {
         eventoService.registrarEvento(
                 RegistrarEventoRequest.builder()
                         .idLead(idLead)
                         .idCampana(idCampana)
+                        .idOrigen(Objects.requireNonNull(origen, "origen de la oportunidad").getId())
                         .accion(Accion.NUEVA_OPORTUNIDAD)
                         .etapa(etapa)
                         .build()
@@ -7033,7 +7038,7 @@ public class LeadService {
 
         Lead saved = leadRepository.save(nueva);
         Long idCampana = saved.getCampana() == null ? null : saved.getCampana().getId();
-        registrarEventoNuevaOportunidad(saved.getId(), idCampana, saved.getEtapa());
+        registrarEventoNuevaOportunidad(saved.getId(), idCampana, saved.getOrigen(), saved.getEtapa());
         registrarEventoAsignacion(
                 saved.getId(),
                 idCampana,

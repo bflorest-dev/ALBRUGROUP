@@ -83,18 +83,28 @@ interface TramoVm {
 interface RankingVm {
   idAsesor: number;
   nombre: string;
+  nombreCompleto: string;
   inicial: string;
   color: string;
   preventas: number;
   registradas: number;
+  programadas: number;
+  subsanables: number;
+  rechazadas: number;
   instaladas: number;
   conv: number;       // pct(instaladas / preventas)
   prevLima: number;
   regLima: number;
+  progLima: number;
+  subLima: number;
+  rechLima: number;
   instLima: number;
   convLima: number;
   prevProv: number;
   regProv: number;
+  progProv: number;
+  subProv: number;
+  rechProv: number;
   instProv: number;
   convProv: number;
 }
@@ -383,22 +393,33 @@ export class DashboardVentaStageComponent implements OnInit {
     const d = this.data();
     if (!d) return [];
     return d.ranking.map((a, i) => {
-      const nombre = a.nombre ?? 'Sin nombre';
+      const nombreCompleto = a.nombre?.trim() || 'Sin nombre';
+      const nombre = this.nombreAsesorCorto(nombreCompleto);
       return {
         idAsesor: a.idAsesor,
         nombre,
+        nombreCompleto,
         inicial: this.iniciales(nombre),
         color: AVATAR_COLORS[i % AVATAR_COLORS.length],
         preventas: a.preventas,
         registradas: a.registradas,
+        programadas: a.programadas,
+        subsanables: a.subsanables,
+        rechazadas: a.rechazadas,
         instaladas: a.instaladas,
         conv: this.pct(a.instaladas, a.preventas),
         prevLima: a.preventasLima,
         regLima: a.registradasLima,
+        progLima: a.programadasLima,
+        subLima: a.subsanablesLima,
+        rechLima: a.rechazadasLima,
         instLima: a.instaladasLima,
         convLima: this.pct(a.instaladasLima, a.preventasLima),
         prevProv: a.preventasProvincia,
         regProv: a.registradasProvincia,
+        progProv: a.programadasProvincia,
+        subProv: a.subsanablesProvincia,
+        rechProv: a.rechazadasProvincia,
         instProv: a.instaladasProvincia,
         convProv: this.pct(a.instaladasProvincia, a.preventasProvincia)
       };
@@ -461,7 +482,7 @@ export class DashboardVentaStageComponent implements OnInit {
     this.abrir('TRAMOS', 'Con cita a futuro', 'Hoy · Mañana · Pasado');
   }
   protected abrirAsesor(a: RankingVm): void {
-    this.abrir('RANKING', a.nombre, 'Preventas del asesor', { idAsesor: a.idAsesor });
+    this.abrir('RANKING', a.nombreCompleto, 'Preventas del asesor', { idAsesor: a.idAsesor });
   }
   protected cerrarDetalle(): void {
     this.detalleReq.set(null);
@@ -641,6 +662,12 @@ export class DashboardVentaStageComponent implements OnInit {
 
   private hhmm(hora: string | null): string {
     return hora ? hora.slice(0, 5) : '';
+  }
+
+  private nombreAsesorCorto(nombre: string): string {
+    const partes = nombre.trim().split(/\s+/).filter(Boolean);
+    if (partes.length <= 2) return partes.join(' ');
+    return `${partes[0]} ${partes[2]}`;
   }
 
   private iniciales(nombre: string): string {

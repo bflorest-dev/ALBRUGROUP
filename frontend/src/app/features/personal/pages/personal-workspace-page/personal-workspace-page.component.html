@@ -29,11 +29,11 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
       </button>
       @if (canExportAttendance()) {
         <div class="report-split" (click)="$event.stopPropagation()">
-          <button class="secondary-action report-split__main" [class.report-split__main--solo]="activeRole() !== 'ADMINISTRADOR'" type="button" (click)="openReportDrawer()">
+          <button class="secondary-action report-split__main" [class.report-split__main--solo]="!(canViewSeniorityReport() || canViewSalaryReport())" type="button" (click)="openReportDrawer()">
             <i class="ti ti-file-spreadsheet" aria-hidden="true"></i>
             Reporte asistencias
           </button>
-          @if (activeRole() === 'ADMINISTRADOR') {
+          @if (canViewSeniorityReport() || canViewSalaryReport()) {
             <button class="secondary-action report-split__toggle" type="button" aria-label="Más reportes" [attr.aria-expanded]="reportMenuOpen()" aria-haspopup="menu" (click)="toggleReportMenu($event)">
               <i class="ti ti-chevron-down" aria-hidden="true"></i>
             </button>
@@ -43,6 +43,12 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
                   <i class="ti ti-calendar-stats" aria-hidden="true"></i>
                   Reporte de antigüedad
                 </button>
+                @if (canViewSalaryReport()) {
+                  <button type="button" role="menuitem" (click)="openSalaryReportDrawer()">
+                    <i class="ti ti-cash" aria-hidden="true"></i>
+                    Reporte de sueldos
+                  </button>
+                }
               </div>
             }
           }
@@ -263,8 +269,9 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
     (closed)="closeReportDrawer()"
   />
   <app-employee-seniority-report-drawer
-    [visible]="seniorityReportVisible()"
+    [visible]="seniorityReportVisible() || salaryReportVisible()"
+    [reportType]="salaryReportVisible() ? 'salary' : 'seniority'"
     [theme]="theme()"
-    (closed)="closeSeniorityReportDrawer()"
+    (closed)="closeEmployeeReportDrawer()"
   />
 </main>

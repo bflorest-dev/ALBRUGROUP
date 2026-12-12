@@ -39,10 +39,17 @@ export class PersonalWorkspacePageComponent {
   protected readonly reportDrawerVisible = signal(false);
   protected readonly reportMenuOpen = signal(false);
   protected readonly seniorityReportVisible = signal(false);
+  protected readonly salaryReportVisible = signal(false);
   protected readonly canExportAttendance = computed(() => this.tokenService.hasPermission('EXPORT_REPORTE_ASISTENCIA'));
+  protected readonly canViewSeniorityReport = computed(() => {
+    const activeRole = this.session.activeRole();
+    const primaryRole = this.session.primaryRole();
+    return this.isAdministratorRole(activeRole) || this.isAdministratorRole(primaryRole);
+  });
+  protected readonly canViewSalaryReport = computed(() => this.isAdministratorRole(this.session.activeRole()));
   protected readonly rolePickerVisible = signal(false);
   protected readonly rolePickerSearch = signal('');
-  protected readonly activeRole = computed(() => this.session.getActiveRole());
+  protected readonly activeRole = this.session.activeRole;
   protected readonly filteredRoleOptions = computed(() => {
     const query = this.rolePickerSearch().trim().toLocaleLowerCase('es');
     return this.facade.roleOptions().filter((role) =>
@@ -52,6 +59,10 @@ export class PersonalWorkspacePageComponent {
 
   constructor() {
     void this.facade.initialize();
+  }
+
+  private isAdministratorRole(role: string | null): boolean {
+    return role?.trim().toUpperCase() === 'ADMINISTRADOR';
   }
 
   protected setCategoryFilter(value: PersonalCategoryFilter): void {
@@ -217,11 +228,19 @@ export class PersonalWorkspacePageComponent {
 
   protected openSeniorityReportDrawer(): void {
     this.reportMenuOpen.set(false);
+    this.salaryReportVisible.set(false);
     this.seniorityReportVisible.set(true);
   }
 
-  protected closeSeniorityReportDrawer(): void {
+  protected openSalaryReportDrawer(): void {
+    this.reportMenuOpen.set(false);
     this.seniorityReportVisible.set(false);
+    this.salaryReportVisible.set(true);
+  }
+
+  protected closeEmployeeReportDrawer(): void {
+    this.seniorityReportVisible.set(false);
+    this.salaryReportVisible.set(false);
   }
 
   protected toggleReportMenu(event: MouseEvent): void {

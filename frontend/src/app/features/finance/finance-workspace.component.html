@@ -68,9 +68,9 @@
       <div class="finance-ledger-row">
         <div class="finance-ledger-label"><span>Periodo</span><strong>{{ periodTitle(period) }}</strong></div>
         <div class="finance-metric finance-metric--reported"><span>Leads Meta</span><strong>{{ count(period?.leadsReportados) }}</strong><small class="finance-metric-detail"><span>Costo por Lead</span><b>{{ moneyPer(period?.costoTotal, period?.leadsReportados) }}</b></small></div>
-        <div class="finance-metric finance-metric--real"><span>Leads Reales</span><strong>{{ count(period?.leadsReales) }}</strong><small class="finance-metric-detail"><span>Costo por Lead</span><b>{{ moneyPer(period?.costoTotal, period?.leadsReales) }}</b></small></div>
-        <div class="finance-metric"><span>Preventas</span><strong>{{ count(period?.cantidadPreventas) }}</strong><small class="finance-metric-detail"><span>Costo por Preventa</span><b>{{ moneyPer(period?.costoTotal, period?.cantidadPreventas) }}</b></small></div>
-        <div class="finance-metric"><span>Ventas</span><strong>{{ count(period?.cantidadVentas) }}</strong><small class="finance-metric-detail"><span>Costo por Venta</span><b>{{ moneyPer(period?.costoTotal, period?.cantidadVentas) }}</b></small></div>
+        <div class="finance-metric finance-metric--real"><span class="finance-hint" [pTooltip]="hints.contactos" tooltipPosition="top" tabindex="0">Contactos Reales</span><strong class="finance-metric-value">{{ count(period?.leadsReales) }}<small class="finance-metric-unique" [pTooltip]="hints.leadsUnicos" tooltipPosition="top">{{ count(period?.leadsUnicos) }} leads</small></strong><small class="finance-metric-detail"><span>Costo por Contacto</span><b>{{ moneyPer(period?.costoTotal, period?.leadsReales) }}</b></small></div>
+        <div class="finance-metric"><span class="finance-hint" [pTooltip]="hints.preventas" tooltipPosition="top" tabindex="0">Preventas</span><strong>{{ count(period?.cantidadPreventas) }}</strong><small class="finance-metric-detail"><span>Costo por Preventa</span><b>{{ moneyPer(period?.costoTotal, period?.cantidadPreventas) }}</b></small></div>
+        <div class="finance-metric"><span class="finance-hint" [pTooltip]="hints.ventas" tooltipPosition="top" tabindex="0">Ventas</span><strong>{{ count(period?.cantidadVentas) }}</strong><small class="finance-metric-detail"><span>Costo por Venta</span><b>{{ moneyPer(period?.costoTotal, period?.cantidadVentas) }}</b></small></div>
         <div class="finance-metric"><span>Gasto Total</span><strong>{{ facade.money(period?.costoTotal ?? 0) }}</strong><small class="finance-metric-detail"><span>Recarga Total</span><b>{{ facade.money(facade.periodRechargeTotal()) }}</b></small></div>
         <div class="finance-metric finance-metric--conversion"><span>Conversion Meta</span><div class="finance-conversion-breakdown"><span class="finance-conversion-pair"><b>{{ percent(period?.cantidadPreventas, period?.leadsReportados) }}</b><small>Preventa</small></span><span class="finance-conversion-pair"><b>{{ percent(period?.cantidadVentas, period?.leadsReportados) }}</b><small>Venta</small></span></div></div>
         <div class="finance-metric finance-metric--conversion"><span>Conversion Real</span><div class="finance-conversion-breakdown"><span class="finance-conversion-pair"><b>{{ percent(period?.cantidadPreventas, period?.leadsReales) }}</b><small>Preventa</small></span><span class="finance-conversion-pair"><b>{{ percent(period?.cantidadVentas, period?.leadsReales) }}</b><small>Venta</small></span></div></div>
@@ -82,9 +82,9 @@
       <div class="finance-ledger-row finance-ledger-row--monthly">
         <div class="finance-ledger-label"><span>Mes actual</span><strong>{{ monthlyTitle(monthly) }}</strong></div>
         <div class="finance-metric finance-metric--reported"><span>Leads Meta</span><strong>{{ count(monthly?.leadsReportados) }}</strong><small class="finance-metric-detail"><span>Costo por Lead</span><b>{{ moneyPer(monthly?.costoTotal, monthly?.leadsReportados) }}</b></small></div>
-        <div class="finance-metric finance-metric--real"><span>Leads Reales</span><strong>{{ count(monthly?.leadsReales) }}</strong><small class="finance-metric-detail"><span>Costo por Lead</span><b>{{ moneyPer(monthly?.costoTotal, monthly?.leadsReales) }}</b></small></div>
-        <div class="finance-metric"><span>Preventas</span><strong>{{ count(monthly?.cantidadPreventas) }}</strong><small class="finance-metric-detail"><span>Costo por Preventa</span><b>{{ moneyPer(monthly?.costoTotal, monthly?.cantidadPreventas) }}</b></small></div>
-        <div class="finance-metric"><span>Ventas</span><strong>{{ count(monthly?.cantidadVentas) }}</strong><small class="finance-metric-detail"><span>Costo por Venta</span><b>{{ moneyPer(monthly?.costoTotal, monthly?.cantidadVentas) }}</b></small></div>
+        <div class="finance-metric finance-metric--real"><span class="finance-hint" [pTooltip]="hints.contactos" tooltipPosition="top" tabindex="0">Contactos Reales</span><strong class="finance-metric-value">{{ count(monthly?.leadsReales) }}<small class="finance-metric-unique" [pTooltip]="hints.leadsUnicos" tooltipPosition="top">{{ count(monthly?.leadsUnicos) }} leads</small></strong><small class="finance-metric-detail"><span>Costo por Contacto</span><b>{{ moneyPer(monthly?.costoTotal, monthly?.leadsReales) }}</b></small></div>
+        <div class="finance-metric"><span class="finance-hint" [pTooltip]="hints.preventas" tooltipPosition="top" tabindex="0">Preventas</span><strong>{{ count(monthly?.cantidadPreventas) }}</strong><small class="finance-metric-detail"><span>Costo por Preventa</span><b>{{ moneyPer(monthly?.costoTotal, monthly?.cantidadPreventas) }}</b></small></div>
+        <div class="finance-metric"><span class="finance-hint" [pTooltip]="hints.ventas" tooltipPosition="top" tabindex="0">Ventas</span><strong>{{ count(monthly?.cantidadVentas) }}</strong><small class="finance-metric-detail"><span>Costo por Venta</span><b>{{ moneyPer(monthly?.costoTotal, monthly?.cantidadVentas) }}</b></small></div>
         <div class="finance-metric"><span>Gasto Total</span><strong>{{ facade.money(monthly?.costoTotal ?? 0) }}</strong><small class="finance-metric-detail"><span>Recarga Total</span><b>{{ facade.money(facade.monthlyRechargeTotal()) }}</b></small></div>
         <div class="finance-metric finance-metric--conversion"><span>Conversion Meta</span><div class="finance-conversion-breakdown"><span class="finance-conversion-pair"><b>{{ percent(monthly?.cantidadPreventas, monthly?.leadsReportados) }}</b><small>Preventa</small></span><span class="finance-conversion-pair"><b>{{ percent(monthly?.cantidadVentas, monthly?.leadsReportados) }}</b><small>Venta</small></span></div></div>
         <div class="finance-metric finance-metric--conversion"><span>Conversion Real</span><div class="finance-conversion-breakdown"><span class="finance-conversion-pair"><b>{{ percent(monthly?.cantidadPreventas, monthly?.leadsReales) }}</b><small>Preventa</small></span><span class="finance-conversion-pair"><b>{{ percent(monthly?.cantidadVentas, monthly?.leadsReales) }}</b><small>Venta</small></span></div></div>
@@ -119,9 +119,9 @@
             <th rowspan="2">Costo por preventa</th>
             <th rowspan="2">Costo por venta</th>
             <th colspan="4" class="finance-band finance-band--reported">Estado Meta</th>
-            <th colspan="4" class="finance-band finance-band--real">Estado Real</th>
-            <th rowspan="2">Preventas</th>
-            <th rowspan="2">Ventas</th>
+            <th colspan="4" class="finance-band finance-band--real"><span class="finance-hint" [pTooltip]="hints.real" tooltipPosition="top" tabindex="0">Estado Real</span></th>
+            <th rowspan="2"><span class="finance-hint" [pTooltip]="hints.preventas" tooltipPosition="top" tabindex="0">Preventas</span></th>
+            <th rowspan="2"><span class="finance-hint" [pTooltip]="hints.ventas" tooltipPosition="top" tabindex="0">Ventas</span></th>
             <th rowspan="2">Último reporte</th>
             <th rowspan="2">Acciones</th>
           </tr>
@@ -130,8 +130,8 @@
             <th class="finance-band--reported">Costo / lead</th>
             <th class="finance-band--reported">Conv. preventa</th>
             <th class="finance-band--reported">Conv. venta</th>
-            <th class="finance-band--real">Leads</th>
-            <th class="finance-band--real">Costo / lead</th>
+            <th class="finance-band--real"><span class="finance-hint" [pTooltip]="hints.contactos" tooltipPosition="top" tabindex="0">Contactos</span></th>
+            <th class="finance-band--real">Costo / Contacto</th>
             <th class="finance-band--real">Conv. preventa</th>
             <th class="finance-band--real">Conv. venta</th>
           </tr>
@@ -146,7 +146,7 @@
             <td class="finance-band--reported finance-data">{{ row.costoPorLead }}</td>
             <td class="finance-band--reported finance-data">{{ reportConversion(row, 'preventa') }}</td>
             <td class="finance-band--reported finance-data">{{ reportConversion(row, 'venta') }}</td>
-            <td class="finance-band--real finance-data">{{ count(row.leadsReales) }}</td>
+            <td class="finance-band--real finance-data">{{ count(row.leadsReales) }}<small class="finance-cell-unique" [pTooltip]="hints.leadsUnicos" tooltipPosition="top">{{ count(row.leadsUnicos) }} leads</small></td>
             <td class="finance-band--real finance-data">{{ row.costoPorLeadReal }}</td>
             <td class="finance-band--real finance-data">{{ realConversion(row, 'preventa') }}</td>
             <td class="finance-band--real finance-data">{{ realConversion(row, 'venta') }}</td>
@@ -437,7 +437,7 @@
     <p-table [value]="facade.snapshotRows()" [loading]="facade.isLoadingSnapshots()" [scrollable]="true" styleClass="finance-table finance-table--history" [tableStyle]="{ 'min-width': '1200px' }">
       <ng-template #header>
         <tr>
-          <th>Fecha y hora del reporte</th><th>Gasto total</th><th>Costo / preventa</th><th>Costo / venta</th><th>Leads reportados</th><th>Leads ingresados</th><th>Preventas</th><th>Ventas</th><th>Acción</th>
+          <th>Fecha y hora del reporte</th><th>Gasto total</th><th>Costo / preventa</th><th>Costo / venta</th><th>Leads reportados</th><th>Contactos Reales</th><th>Preventas</th><th>Ventas</th><th>Acción</th>
         </tr>
       </ng-template>
        <ng-template #body let-row let-rowIndex="rowIndex">

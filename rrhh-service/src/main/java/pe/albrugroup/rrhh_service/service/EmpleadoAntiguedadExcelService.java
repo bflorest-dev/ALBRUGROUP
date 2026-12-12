@@ -26,8 +26,9 @@ public class EmpleadoAntiguedadExcelService {
 
     private final IEmpleado empleadoService;
 
-    public byte[] generarExcel(String authHeader) {
-        List<EmpleadoAntiguedadResponse> empleados = empleadoService.listarReporteAntiguedad(authHeader);
+    public byte[] generarExcel(String authHeader, String rolPrincipal, Integer anio, Integer mes) {
+        List<EmpleadoAntiguedadResponse> empleados = empleadoService.listarReporteAntiguedad(
+                authHeader, rolPrincipal, anio, mes);
         try (SXSSFWorkbook workbook = new SXSSFWorkbook(100);
              ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
                 SXSSFSheet sheet = workbook.createSheet("Antigüedad");

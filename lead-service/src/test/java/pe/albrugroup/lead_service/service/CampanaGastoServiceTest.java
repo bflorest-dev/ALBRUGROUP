@@ -10,15 +10,21 @@ import pe.albrugroup.lead_service.entity.Campana;
 import pe.albrugroup.lead_service.entity.GastoCampana;
 import pe.albrugroup.lead_service.entity.request.ActualizarGastoCampanaRequest;
 import pe.albrugroup.lead_service.entity.request.CampanaGastoRequest;
+import pe.albrugroup.lead_service.entity.response.CampanaGastoCampanaResumenResponse;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoResponse;
+import pe.albrugroup.lead_service.entity.response.CampanaGastoResumenPeriodoResponse;
 import pe.albrugroup.lead_service.repository.CampanaRepository;
 import pe.albrugroup.lead_service.repository.EquipoProveedorRepository;
 import pe.albrugroup.lead_service.repository.EventoRepository;
+import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository;
+import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository.ClicCampana;
+import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository.ConversionAtribuida;
 import pe.albrugroup.lead_service.repository.GastoCampanaRepository;
 import pe.albrugroup.lead_service.repository.LeadEtapaResumenRepository;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +33,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -38,6 +46,7 @@ class CampanaGastoServiceTest {
     @Mock private EquipoProveedorRepository equipoProveedorRepository;
     @Mock private EventoRepository eventoRepository;
     @Mock private LeadEtapaResumenRepository leadEtapaResumenRepository;
+    @Mock private FinanzasCampanaQueryRepository finanzasRepository;
 
     @InjectMocks private CampanaGastoService service;
 
@@ -57,12 +66,24 @@ class CampanaGastoServiceTest {
         when(eventoRepository.contarRegistrosPorCampanaYRango(anyLong(), any(), any(), any())).thenReturn(4L);
         when(leadEtapaResumenRepository.contarPreventasPorCampanaYRango(anyLong(), any(), any(), any(), any())).thenReturn(3L);
         when(leadEtapaResumenRepository.contarVentasPorCampanaYRango(anyLong(), any(), any(), any(), any(), any())).thenReturn(2L);
+        // Lima 16:30 = 21:30Z. Lo posterior al reporte no entra en la respuesta del registro intradia.
+        when(finanzasRepository.listarClics(any(), any(), isNull(), eq(1L))).thenReturn(List.of(
+                new ClicCampana(1L, 10L, Instant.parse("2026-09-23T13:00:00Z")),
+                new ClicCampana(1L, 10L, Instant.parse("2026-09-23T14:00:00Z")),
+                new ClicCampana(1L, 11L, Instant.parse("2026-09-23T21:30:00Z")),
+                new ClicCampana(1L, 12L, Instant.parse("2026-09-23T23:00:00Z"))));
+        when(finanzasRepository.listarConversionesAtribuidas(any(), any(), isNull(), eq(1L))).thenReturn(List.of(
+                new ConversionAtribuida(1L, Instant.parse("2026-09-23T13:00:00Z"), true),
+                new ConversionAtribuida(1L, Instant.parse("2026-09-23T14:00:00Z"), false),
+                new ConversionAtribuida(1L, Instant.parse("2026-09-23T23:00:00Z"), true)));
 
         CampanaGastoResponse response = service.registrarGasto(1L, request(12, reportedAt));
 
         assertThat(response.getReportedAt()).isEqualTo(reportedAt);
-        assertThat(response.getCantidadPreventas()).isEqualTo(3);
-        assertThat(response.getCantidadVentas()).isEqualTo(2);
+        assertThat(response.getLeadsReales()).isEqualTo(3);
+        assertThat(response.getLeadsUnicos()).isEqualTo(2); // el lead 10 reingresó
+        assertThat(response.getCantidadPreventas()).isEqualTo(2);
+        assertThat(response.getCantidadVentas()).isEqualTo(1);
         ArgumentCaptor<GastoCampana> captor = ArgumentCaptor.forClass(GastoCampana.class);
         verify(registroRepository).saveAndFlush(captor.capture());
         assertThat(captor.getValue().getReportedAt()).isEqualTo(reportedAt);
@@ -130,6 +151,55 @@ class CampanaGastoServiceTest {
         assertThat(ultimo.getCantidadPreventas()).isEqualTo(6);
         assertThat(ultimo.getCantidadVentas()).isEqualTo(4);
         verify(registroRepository).saveAllAndFlush(List.of(intermedio, ultimo));
+    }
+
+    @Test
+    void resumenDelPeriodoUsaEmbudoEnVivoEIncluyeCampanasSinGasto() {
+        Campana conGasto = campana(Instant.parse("2026-09-01T05:00:00Z"));
+        Campana sinGasto = new Campana();
+        sinGasto.setId(2L);
+        sinGasto.setNombre("Sin gasto");
+        GastoCampana intermedio = GastoCampana.builder().id(1L).campana(conGasto)
+                .reportedAt(LocalDateTime.of(2026, 9, 23, 10, 0)).leadsReportados(5)
+                .costoTotal(BigDecimal.valueOf(10)).leadsReales(99).cantidadPreventas(99).build();
+        GastoCampana cierre = GastoCampana.builder().id(2L).campana(conGasto)
+                .reportedAt(LocalDateTime.of(2026, 9, 23, 18, 0)).leadsReportados(8)
+                .costoTotal(BigDecimal.valueOf(30)).leadsReales(99).cantidadPreventas(99).build();
+        when(registroRepository.findByCampanaProveedorIdAndReportedAtGreaterThanEqualAndReportedAtLessThanOrderByReportedAtAscIdAsc(
+                eq(1L), any(), any())).thenReturn(List.of(intermedio, cierre));
+        when(finanzasRepository.listarClics(any(), any(), eq(1L), isNull())).thenReturn(List.of(
+                new ClicCampana(1L, 20L, Instant.parse("2026-09-23T13:00:00Z")),
+                new ClicCampana(1L, 20L, Instant.parse("2026-09-24T02:00:00Z")),
+                new ClicCampana(2L, 20L, Instant.parse("2026-09-23T15:00:00Z"))));
+        when(finanzasRepository.listarConversionesAtribuidas(any(), any(), eq(1L), isNull())).thenReturn(List.of(
+                new ConversionAtribuida(1L, Instant.parse("2026-09-23T13:00:00Z"), true),
+                new ConversionAtribuida(2L, Instant.parse("2026-09-23T15:00:00Z"), false)));
+        when(campanaRepository.findAllById(List.of(2L))).thenReturn(List.of(sinGasto));
+
+        CampanaGastoResumenPeriodoResponse resumen = service.obtenerResumenPeriodoGlobal(
+                LocalDate.of(2026, 9, 23), LocalDate.of(2026, 9, 23), 1L);
+
+        assertThat(resumen.getCampanas()).extracting(CampanaGastoCampanaResumenResponse::getIdCampana)
+                .containsExactly(1L, 2L);
+        CampanaGastoCampanaResumenResponse primera = resumen.getCampanas().get(0);
+        // Costo y leads Meta del cierre del dia; clics del dia completo (incluye 21:00 Lima), no la foto (99).
+        assertThat(primera.getCostoTotal()).isEqualByComparingTo("30");
+        assertThat(primera.getLeadsReportados()).isEqualTo(8);
+        assertThat(primera.getLeadsReales()).isEqualTo(2);
+        assertThat(primera.getLeadsUnicos()).isEqualTo(1);
+        assertThat(primera.getCantidadPreventas()).isEqualTo(1);
+        assertThat(primera.getCantidadVentas()).isEqualTo(1);
+        CampanaGastoCampanaResumenResponse segunda = resumen.getCampanas().get(1);
+        assertThat(segunda.getCostoTotal()).isEqualByComparingTo("0");
+        assertThat(segunda.getLeadsReales()).isEqualTo(1);
+        assertThat(segunda.getCantidadPreventas()).isEqualTo(1);
+        assertThat(resumen.getLeadsReales()).isEqualTo(3);
+        // El mismo lead en dos campañas: 1 por campaña, pero 1 (no 2) en el total.
+        assertThat(segunda.getLeadsUnicos()).isEqualTo(1);
+        assertThat(resumen.getLeadsUnicos()).isEqualTo(1);
+        assertThat(resumen.getCantidadPreventas()).isEqualTo(2);
+        assertThat(resumen.getCantidadVentas()).isEqualTo(1);
+        assertThat(resumen.getCostoTotal()).isEqualByComparingTo("30");
     }
 
     private Campana campana(Instant createdAt) {

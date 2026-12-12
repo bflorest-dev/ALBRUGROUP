@@ -21,6 +21,7 @@ import pe.albrugroup.rrhh_service.entity.request.empleado.*;
 import pe.albrugroup.rrhh_service.entity.Contrato;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoReporteAsistenciaResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoAntiguedadResponse;
+import pe.albrugroup.rrhh_service.entity.response.EmpleadoSueldoResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoIdentidadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoRolResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoResponse;
@@ -570,7 +571,10 @@ public class EmpleadoService implements IEmpleado {
 
     @Override
     @Transactional(readOnly = true)
-    public List<EmpleadoAntiguedadResponse> listarReporteAntiguedad(String authHeader) {
+    public List<EmpleadoAntiguedadResponse> listarReporteAntiguedad(String authHeader,
+                                                                     String rolPrincipal,
+                                                                     Integer anio,
+                                                                     Integer mes) {
         LocalDate hoy = LocalDate.now();
         Set<Long> empleadosNoReportables = idsEmpleadosExcluidosReportes();
         List<EmpleadoRolProjection> activos = filtrarPorEmpresaScope(
@@ -592,17 +596,17 @@ public class EmpleadoService implements IEmpleado {
                 continue;
             }
 
-            String rolPrincipal = null;
+            String rolEmpleado = null;
             try {
                 UsuarioResponse usuario = authServiceClient.getUsuarioPorEmpleadoId(authHeader, idEmpleado);
                 if (usuario != null) {
-                    rolPrincipal = usuario.getRolPrincipal();
+                    rolEmpleado = usuario.getRolPrincipal();
                 }
             } catch (Exception ignored) {
                 // El reporte sigue siendo útil aunque Auth no tenga rol para un empleado.
             }
 
-            if (esRolNoReportable(rolPrincipal)) {
+            if (esRolNoReportable(rolEmpleado)) {
                 continue;
             }
 
@@ -613,9 +617,11 @@ public class EmpleadoService implements IEmpleado {
                     .apellidos(empleado.getApellidos())
                     .tipoDocumento(empleado.getTipoDocumento())
                     .numeroDocumento(empleado.getNumeroDocumento())
-                    .rolPrincipal(rolPrincipal)
+                    .rolPrincipal(rolEmpleado)
                     .build());
         }
+
+        resultado.removeIf(item -> !coincideFiltrosAntiguedad(item, rolPrincipal, anio, mes));
 
         Comparator<EmpleadoAntiguedadResponse> porAntiguedad = Comparator
                 .comparing(EmpleadoAntiguedadResponse::getFechaPrimerContrato,
@@ -628,6 +634,106 @@ public class EmpleadoService implements IEmpleado {
                         Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
         resultado.sort(porAntiguedad);
         return resultado;
+    }
+
+    private boolean coincideFiltrosAntiguedad(EmpleadoAntiguedadResponse empleado,
+                                               String rolPrincipal,
+                                               Integer anio,
+                                               Integer mes) {
+        if (rolPrincipal != null && !rolPrincipal.isBlank()) {
+            boolean sinDato = "SIN_DATO".equalsIgnoreCase(rolPrincipal.trim())
+                    || "SIN DATO".equalsIgnoreCase(rolPrincipal.trim());
+            boolean coincideRol = sinDato
+                    ? empleado.getRolPrincipal() == null || empleado.getRolPrincipal().isBlank()
+                    : empleado.getRolPrincipal() != null
+                    && empleado.getRolPrincipal().trim().equalsIgnoreCase(rolPrincipal.trim());
+            if (!coincideRol) return false;
+        }
+        if (empleado.getFechaPrimerContrato() == null) {
+            return anio == null && mes == null;
+        }
+        if (anio != null && empleado.getFechaPrimerContrato().getYear() != anio) return false;
+        return mes == null || empleado.getFechaPrimerContrato().getMonthValue() == mes;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EmpleadoSueldoResponse> listarReporteSueldos(String authHeader, String rolPrincipal) {
+        LocalDate hoy = LocalDate.now();
+        Set<Long> empleadosNoReportables = idsEmpleadosExcluidosReportes();
+        List<EmpleadoRolProjection> activos = filtrarPorEmpresaScope(
+                contratoRepository.findEmpleadosActivos(EstadoOperativo.ACTIVO, hoy));
+
+        Map<Long, EmpleadoRolProjection> unicos = new LinkedHashMap<>();
+        activos.forEach(item -> unicos.putIfAbsent(item.getIdEmpleado(), item));
+
+        Map<Long, Empleado> empleados = new HashMap<>();
+        repository.findAllById(unicos.keySet()).forEach(empleado -> empleados.put(empleado.getId(), empleado));
+
+        List<EmpleadoSueldoResponse> resultado = new ArrayList<>();
+        for (Long idEmpleado : unicos.keySet()) {
+            if (empleadosNoReportables.contains(idEmpleado)) {
+                continue;
+            }
+
+            Empleado empleado = empleados.get(idEmpleado);
+            if (empleado == null) {
+                continue;
+            }
+
+            Contrato contratoVigente = contratoRepository.findContratoVigenteByEmpleadoId(idEmpleado, hoy)
+                    .orElse(null);
+            if (contratoVigente == null) {
+                continue;
+            }
+
+            String rolEmpleado = null;
+            try {
+                UsuarioResponse usuario = authServiceClient.getUsuarioPorEmpleadoId(authHeader, idEmpleado);
+                if (usuario != null) {
+                    rolEmpleado = usuario.getRolPrincipal();
+                }
+            } catch (Exception ignored) {
+                // El reporte sigue siendo útil aunque Auth no tenga rol para un empleado.
+            }
+
+            if (esRolNoReportable(rolEmpleado) || !coincideFiltroRol(rolEmpleado, rolPrincipal)) {
+                continue;
+            }
+
+            resultado.add(EmpleadoSueldoResponse.builder()
+                    .idEmpleado(idEmpleado)
+                    .sueldoContratoActual(contratoVigente.getSueldoBase())
+                    .nombres(empleado.getNombres())
+                    .apellidos(empleado.getApellidos())
+                    .tipoDocumento(empleado.getTipoDocumento())
+                    .numeroDocumento(empleado.getNumeroDocumento())
+                    .rolPrincipal(rolEmpleado)
+                    .build());
+        }
+
+        Comparator<EmpleadoSueldoResponse> porSueldo = Comparator
+                .comparing(EmpleadoSueldoResponse::getSueldoContratoActual,
+                        Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(EmpleadoSueldoResponse::getApellidos,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                .thenComparing(EmpleadoSueldoResponse::getNombres,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                .thenComparing(EmpleadoSueldoResponse::getNumeroDocumento,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+        resultado.sort(porSueldo);
+        return resultado;
+    }
+
+    private boolean coincideFiltroRol(String rolEmpleado, String rolPrincipal) {
+        if (rolPrincipal == null || rolPrincipal.isBlank()) {
+            return true;
+        }
+        boolean sinDato = "SIN_DATO".equalsIgnoreCase(rolPrincipal.trim())
+                || "SIN DATO".equalsIgnoreCase(rolPrincipal.trim());
+        return sinDato
+                ? rolEmpleado == null || rolEmpleado.isBlank()
+                : rolEmpleado != null && rolEmpleado.trim().equalsIgnoreCase(rolPrincipal.trim());
     }
 
     private boolean esRolNoReportable(String rol) {

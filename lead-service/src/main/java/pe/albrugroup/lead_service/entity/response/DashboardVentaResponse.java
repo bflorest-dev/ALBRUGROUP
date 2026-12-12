@@ -128,10 +128,14 @@ public record DashboardVentaResponse(
             Long idAsesor, String nombre,
             long preventas,
             long registradas,
+            long programadas,
+            long subsanables,
+            long rechazadas,
             long instaladas,
             long registradasEInstaladas,
-            long preventasLima, long preventasProvincia,
-            long registradasLima, long instaladasLima,
-            long registradasProvincia, long instaladasProvincia
+            long preventasLima, long registradasLima, long programadasLima, long subsanablesLima,
+            long rechazadasLima, long instaladasLima,
+            long preventasProvincia, long registradasProvincia, long programadasProvincia, long subsanablesProvincia,
+            long rechazadasProvincia, long instaladasProvincia
     ) {}
 }

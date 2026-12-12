@@ -462,8 +462,9 @@ public class SubsanacionService {
         List<Evento> eventos = List.of(
                 eventoBase(lead.getId(), idCampana, admin, nombre, rol, Accion.SUBSANACION, Etapa.PREVENTA,
                         subsanacionAt, "Subsanacion #" + idAuditoria + " · Motivo: " + request.getMotivo().trim()),
-                eventoBase(lead.getId(), idCampana, admin, nombre, rol, Accion.REGISTRO, Etapa.PREVENTA,
-                        registroAt, null),
+                // aplicarDatosCanonicos ya dejo en el lead el origen subsanado: es el del ingreso.
+                ingreso(eventoBase(lead.getId(), idCampana, admin, nombre, rol, Accion.REGISTRO, Etapa.PREVENTA,
+                        registroAt, null), lead),
                 Evento.builder()
                         .idLead(lead.getId()).idCampana(idCampana)
                         .idActor(admin).nombreActor(nombre).rolActor(rol)
@@ -486,6 +487,11 @@ public class SubsanacionService {
                         .comentario(request.getMotivo().trim()).createdAt(ventaAt).build()
         );
         eventoRepository.saveAll(eventos);
+    }
+
+    private static Evento ingreso(Evento evento, Lead lead) {
+        evento.setIdOrigen(lead.getOrigen().getId());
+        return evento;
     }
 
     private Evento eventoBase(

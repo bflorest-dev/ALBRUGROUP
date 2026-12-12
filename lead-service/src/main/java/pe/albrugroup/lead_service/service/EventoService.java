@@ -89,10 +89,12 @@ public class EventoService {
             throw new NotFoundException(Lead.class, request.getIdLead());
         }
         validarFechaInstalacionNoFutura(request.getFechaInstalacion());
+        validarOrigenIngreso(request);
 
         Evento evento = Evento.builder()
                 .idLead(request.getIdLead())
                 .idCampana(request.getIdCampana())
+                .idOrigen(request.getIdOrigen())
                 .idActor(currentUser.empleadoID())
                 .nombreActor(currentUser.nombreCompleto())
                 .rolActor(currentUser.rolActivo())
@@ -116,6 +118,18 @@ public class EventoService {
                 .build();
 
         return eventoMapper.toResponse(eventoRepository.save(evento));
+    }
+
+    /**
+     * Todo ingreso (REGISTRO / NUEVA_OPORTUNIDAD) debe guardar su origen: Finanzas cuenta los clics de
+     * campaña por el origen de cada ingreso (plan 63). Un camino que no lo informe es un bug, no un
+     * dato faltante: se falla en vez de guardar un ingreso que despues no se podria clasificar.
+     */
+    private static void validarOrigenIngreso(RegistrarEventoRequest request) {
+        if (ACCIONES_INGRESO.contains(request.getAccion()) && request.getIdOrigen() == null) {
+            throw new IllegalStateException(
+                    "Evento " + request.getAccion() + " del lead " + request.getIdLead() + " sin origen de ingreso");
+        }
     }
 
     public PageResponse<EventoResponse> listarPorLead(

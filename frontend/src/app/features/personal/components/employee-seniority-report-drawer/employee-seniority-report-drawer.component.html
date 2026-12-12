@@ -1,11 +1,11 @@
 @if (visible()) {
-  <button class="report-scrim" type="button" aria-label="Cerrar reporte de antigüedad" (click)="requestClose()"></button>
-  <aside class="report-drawer" role="dialog" aria-modal="true" aria-labelledby="seniority-report-title" [attr.data-theme]="theme()">
+  <button class="report-scrim" type="button" [attr.aria-label]="'Cerrar ' + reportTitle()" (click)="requestClose()"></button>
+  <aside class="report-drawer" role="dialog" aria-modal="true" aria-labelledby="employee-report-title" [attr.data-theme]="theme()">
     <header>
       <div>
         <span class="eyebrow">REPORTE DE PERSONAL</span>
-        <h2 id="seniority-report-title">Reporte de antigüedad</h2>
-        <p>Empleados activos ordenados desde su primer contrato.</p>
+        <h2 id="employee-report-title">{{ reportTitle() }}</h2>
+        <p>{{ reportDescription() }}</p>
       </div>
       <button class="close-button" type="button" aria-label="Cerrar" (click)="requestClose()">
         <i class="ti ti-x" aria-hidden="true"></i>
@@ -24,40 +24,166 @@
           <p>{{ errorMessage() }}</p>
           <button class="btn-secondary" type="button" (click)="loadReport()">Reintentar</button>
         </div>
-      } @else if (!report().length) {
-        <div class="empty-state">
-          <i class="ti ti-users" aria-hidden="true"></i>
-          <p>No hay empleados activos para mostrar.</p>
-        </div>
       } @else {
-        <div class="report-meta">
-          <span><strong>{{ report().length }}</strong> empleados activos</span>
-          <span>·</span>
-          <span>Más antiguos primero</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <caption class="sr-only">Empleados activos ordenados por fecha de primer contrato</caption>
-            <thead>
-              <tr>
-                <th scope="col">Primer contrato</th>
-                <th scope="col">Empleado</th>
-                <th scope="col">Documento</th>
-                <th scope="col">Rol principal</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of report(); track row.idEmpleado) {
-                <tr>
-                  <td class="date-cell">{{ formatDate(row.fechaPrimerContrato) }}</td>
-                  <td class="employee-cell"><strong>{{ display(row.apellidos) }}, {{ display(row.nombres) }}</strong></td>
-                  <td><span class="document-type">{{ display(row.tipoDocumento) }}</span><span class="document-number">{{ display(row.numeroDocumento) }}</span></td>
-                  <td>{{ display(row.rolPrincipal) }}</td>
-                </tr>
+        <div class="report-tools">
+          <div class="tools-heading">
+            <span class="tools-title">Filtrar reporte</span>
+            <span class="tools-count" aria-live="polite">
+              {{ filteredReport().length }} de {{ report().length }} empleados
+            </span>
+          </div>
+
+          <search class="report-filters" [attr.aria-label]="reportFilterLabel()">
+            <div class="filter-field">
+              <span>Rol principal</span>
+              <details #roleFilterMenu class="report-select report-select--role">
+                <summary class="report-select__summary" aria-haspopup="listbox" [attr.aria-expanded]="roleFilterMenu.open" aria-controls="seniority-role-menu">
+                  <span class="report-select__trigger"><strong>{{ roleFilter() ? roleLabel(roleFilter()) : 'Todos' }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
+                </summary>
+                <div id="seniority-role-menu" class="report-select__menu" role="listbox" aria-label="Filtrar por rol principal">
+                  <button class="report-select__option" type="button" role="option" [attr.aria-selected]="roleFilter() === ''" [class.active]="roleFilter() === ''" (click)="selectRoleFilter('', roleFilterMenu)">
+                    <span>Todos</span>
+                    @if (roleFilter() === '') { <i class="ti ti-check" aria-hidden="true"></i> }
+                  </button>
+                  @for (role of availableRoles(); track role) {
+                    <button class="report-select__option" type="button" role="option" [attr.aria-selected]="roleFilter() === role" [class.active]="roleFilter() === role" (click)="selectRoleFilter(role, roleFilterMenu)">
+                      <span>{{ roleLabel(role) }}</span>
+                      @if (roleFilter() === role) { <i class="ti ti-check" aria-hidden="true"></i> }
+                    </button>
+                  }
+                </div>
+              </details>
+            </div>
+
+            @if (!isSalaryReport()) {
+              <div class="filter-field">
+                <span>Año</span>
+                <details #yearFilterMenu class="report-select">
+                  <summary class="report-select__summary" aria-haspopup="listbox" [attr.aria-expanded]="yearFilterMenu.open" aria-controls="seniority-year-menu">
+                    <span class="report-select__trigger"><strong>{{ yearFilter() || 'Todos' }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
+                  </summary>
+                  <div id="seniority-year-menu" class="report-select__menu" role="listbox" aria-label="Filtrar por año">
+                    <button class="report-select__option" type="button" role="option" [attr.aria-selected]="yearFilter() === ''" [class.active]="yearFilter() === ''" (click)="selectYearFilter('', yearFilterMenu)">
+                      <span>Todos</span>
+                      @if (yearFilter() === '') { <i class="ti ti-check" aria-hidden="true"></i> }
+                    </button>
+                    @for (year of availableYears(); track year) {
+                      <button class="report-select__option" type="button" role="option" [attr.aria-selected]="yearFilter() === optionValue(year)" [class.active]="yearFilter() === optionValue(year)" (click)="selectYearFilter(optionValue(year), yearFilterMenu)">
+                        <span>{{ year }}</span>
+                        @if (yearFilter() === optionValue(year)) { <i class="ti ti-check" aria-hidden="true"></i> }
+                      </button>
+                    }
+                  </div>
+                </details>
+              </div>
+
+              <div class="filter-field">
+                <span>Mes</span>
+                <details #monthFilterMenu class="report-select">
+                  <summary class="report-select__summary" aria-haspopup="listbox" [attr.aria-expanded]="monthFilterMenu.open" aria-controls="seniority-month-menu">
+                    <span class="report-select__trigger"><strong>{{ monthFilterLabel() }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
+                  </summary>
+                  <div id="seniority-month-menu" class="report-select__menu" role="listbox" aria-label="Filtrar por mes">
+                    <button class="report-select__option" type="button" role="option" [attr.aria-selected]="monthFilter() === ''" [class.active]="monthFilter() === ''" (click)="selectMonthFilter('', monthFilterMenu)">
+                      <span>Todos</span>
+                      @if (monthFilter() === '') { <i class="ti ti-check" aria-hidden="true"></i> }
+                    </button>
+                    @for (month of availableMonths(); track month) {
+                      <button class="report-select__option" type="button" role="option" [attr.aria-selected]="monthFilter() === optionValue(month)" [class.active]="monthFilter() === optionValue(month)" (click)="selectMonthFilter(optionValue(month), monthFilterMenu)">
+                        <span>{{ monthLabel(month) }}</span>
+                        @if (monthFilter() === optionValue(month)) { <i class="ti ti-check" aria-hidden="true"></i> }
+                      </button>
+                    }
+                  </div>
+                </details>
+              </div>
+            }
+
+            @if (hasActiveFilters()) {
+              <button class="clear-filters" type="button" (click)="clearFilters()">Limpiar</button>
+            }
+          </search>
+
+          <fieldset class="grouping-controls">
+            <legend>Organizar visualmente</legend>
+            <div class="grouping-options" role="radiogroup" aria-label="Organizar filas por">
+              <label [class.active]="grouping() === 'NONE'">
+                <input type="radio" name="seniority-grouping" [checked]="grouping() === 'NONE'" (change)="setGrouping('NONE')">
+                <span>Sin agrupar</span>
+              </label>
+              <label [class.active]="grouping() === 'ROLE'">
+                <input type="radio" name="seniority-grouping" [checked]="grouping() === 'ROLE'" (change)="setGrouping('ROLE')">
+                <span>Rol</span>
+              </label>
+              @if (!isSalaryReport()) {
+                <label [class.active]="grouping() === 'YEAR'">
+                  <input type="radio" name="seniority-grouping" [checked]="grouping() === 'YEAR'" (change)="setGrouping('YEAR')">
+                  <span>Año</span>
+                </label>
+                <label [class.active]="grouping() === 'MONTH'">
+                  <input type="radio" name="seniority-grouping" [checked]="grouping() === 'MONTH'" (change)="setGrouping('MONTH')">
+                  <span>Mes y año</span>
+                </label>
               }
-            </tbody>
-          </table>
+            </div>
+          </fieldset>
         </div>
+
+        @if (!filteredReport().length) {
+          <div class="empty-state">
+            <i class="ti ti-filter-off" aria-hidden="true"></i>
+            <p>{{ report().length ? 'No hay empleados con estos filtros.' : 'No hay empleados activos para mostrar.' }}</p>
+            @if (hasActiveFilters()) {
+              <button class="btn-secondary" type="button" (click)="clearFilters()">Limpiar filtros</button>
+            }
+          </div>
+        } @else {
+          <div class="report-meta" aria-live="polite">
+            <span><strong>{{ filteredReport().length }}</strong> empleados visibles</span>
+            <span>·</span>
+            <span>{{ sortDescription() }}</span>
+          </div>
+          <div class="table-wrap" tabindex="0" role="region" aria-labelledby="employee-report-table-caption">
+            <table>
+              <caption id="employee-report-table-caption" class="sr-only">{{ tableCaption() }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" [attr.aria-sort]="sortDirection() === 'ASC' ? 'ascending' : 'descending'">
+                    <button class="sort-header" type="button" (click)="toggleSort()" [attr.aria-label]="sortHeaderLabel() + ': ' + sortDescription()">
+                      <span>{{ isSalaryReport() ? 'Sueldo actual' : 'Fecha de contratación' }}</span>
+                      <i class="ti" [class.ti-arrow-up]="sortDirection() === 'ASC'" [class.ti-arrow-down]="sortDirection() === 'DESC'" aria-hidden="true"></i>
+                    </button>
+                  </th>
+                  <th scope="col">Empleado</th>
+                  <th scope="col">Documento</th>
+                  <th scope="col">Rol principal</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (group of reportGroups(); track group.key) {
+                  @if (grouping() !== 'NONE') {
+                    <tr class="group-row">
+                      <th scope="rowgroup" colspan="4">
+                        <span>{{ group.label }}</span>
+                        <span class="group-count">{{ group.rows.length }}</span>
+                      </th>
+                    </tr>
+                  }
+                  @for (row of group.rows; track row.idEmpleado) {
+                    <tr>
+                      <td [class.date-cell]="!isSalaryReport()" [class.salary-cell]="isSalaryReport()">
+                        {{ isSalaryReport() ? formatMoney(rowSalary(row)) : formatDate(rowDate(row)) }}
+                      </td>
+                      <td class="employee-cell"><strong>{{ display(row.apellidos) }}, {{ display(row.nombres) }}</strong></td>
+                      <td><span class="document-type">{{ display(row.tipoDocumento) }}</span><span class="document-number">{{ display(row.numeroDocumento) }}</span></td>
+                      <td>{{ roleLabel(row.rolPrincipal?.trim() || 'SIN_DATO') }}</td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        }
       }
     </div>
 

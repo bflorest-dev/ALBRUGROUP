@@ -322,7 +322,7 @@ public class FreelanceService {
     private void cerrarPreventa(Lead lead, MatrizCierre cierre, Instant ahora, boolean registrarIngreso) {
         if (registrarIngreso) {
             eventoRepository.save(Evento.builder()
-                    .idLead(lead.getId()).idActor(currentUser.empleadoID())
+                    .idLead(lead.getId()).idOrigen(lead.getOrigen().getId()).idActor(currentUser.empleadoID())
                     .nombreActor(currentUser.nombreCompleto()).rolActor("FREELANCE")
                     .accion(Accion.REGISTRO).etapa(Etapa.PREVENTA).createdAt(ahora).build());
             resumenService.registrarEntradaEtapa(lead.getId(), Etapa.PREVENTA, ahora);

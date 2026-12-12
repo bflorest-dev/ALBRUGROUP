@@ -52,7 +52,7 @@ export function buildFinanceCards(
 ): FinanceMetricCard[] {
   return [
     { label: 'Leads reportados', value: String(summary?.leadsReportados ?? 0), tone: 'blue' },
-    { label: 'Leads reales', value: String(summary?.leadsReales ?? 0), tone: 'green' },
+    { label: 'Contactos Reales', value: String(summary?.leadsReales ?? 0), tone: 'green' },
     { label: 'Preventas', value: String(summary?.cantidadPreventas ?? 0), tone: 'violet' },
     { label: 'Ventas', value: String(summary?.cantidadVentas ?? 0), tone: 'violet' },
     { label: 'Costo total', value: formatFinanceMoney(summary?.costoTotal ?? 0), tone: 'amber' },

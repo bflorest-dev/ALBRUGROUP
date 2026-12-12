@@ -144,8 +144,8 @@ public final class VentaMetricaSpec {
                 p.put("inicio", ctx.inicio());
                 p.put("fin", ctx.fin());
                 p.put("idAsesor", ctx.idAsesor());
-                w = "rv.fechaIngresoEtapa >= :inicio AND rv.fechaIngresoEtapa < :fin "
-                        + "AND rp.idAsesorMerito = :idAsesor";
+                w = "rp.idAsesorMerito = :idAsesor "
+                        + "AND rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin";
             }
             case TRAMOS -> {
                 p.put("dias", ctx.tramoDias());

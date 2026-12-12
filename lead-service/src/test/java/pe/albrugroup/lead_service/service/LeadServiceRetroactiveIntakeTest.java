@@ -269,6 +269,7 @@ class LeadServiceRetroactiveIntakeTest {
                 ArgumentCaptor.forClass(RegistrarEventoRequest.class);
         verify(eventoService).registrarEvento(eventCaptor.capture(), eq(expectedEventAt));
         assertThat(eventCaptor.getValue().getAccion()).isEqualTo(Accion.REGISTRO);
+        assertThat(eventCaptor.getValue().getIdOrigen()).isNotNull();
         assertThat(lastEntryCaptor.getValue()).isBetween(before, after);
     }
 

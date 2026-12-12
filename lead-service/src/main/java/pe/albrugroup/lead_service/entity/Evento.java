@@ -23,6 +23,8 @@ public class Evento {
 
     private Long idLead;
     private Long idCampana;
+    /** Origen con el que ingreso el lead en este evento; solo en REGISTRO y NUEVA_OPORTUNIDAD (plan 63). */
+    private Long idOrigen;
 
     private Long idActor;
     private String nombreActor;

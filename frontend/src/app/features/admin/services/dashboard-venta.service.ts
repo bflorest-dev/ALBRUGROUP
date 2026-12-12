@@ -67,13 +67,22 @@ export interface DashboardVentaRankingAsesor {
   nombre: string | null;
   preventas: number;
   registradas: number;
+  programadas: number;
+  subsanables: number;
+  rechazadas: number;
   instaladas: number;
   registradasEInstaladas: number;
   preventasLima: number;
-  preventasProvincia: number;
   registradasLima: number;
+  programadasLima: number;
+  subsanablesLima: number;
+  rechazadasLima: number;
   instaladasLima: number;
+  preventasProvincia: number;
   registradasProvincia: number;
+  programadasProvincia: number;
+  subsanablesProvincia: number;
+  rechazadasProvincia: number;
   instaladasProvincia: number;
 }
 

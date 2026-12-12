@@ -271,24 +271,37 @@
       <!-- ═══════════ ASESORES ═══════════ -->
       @if (vista() === 'asesores') {
         <div class="vd-rank">
+          <div class="vd-rank__intro">
+            <div>
+              <h3>Distribución por asesor</h3>
+              <p>El período se toma por <b>fecha de mérito</b>; las columnas muestran el estado actual del lead.</p>
+            </div>
+            <span class="vd-rank__legend">Cohorte por mérito</span>
+          </div>
           <table class="vd-rk">
             <thead>
               <tr class="g">
                 <th></th>
-                <th colspan="4">Total</th>
+                <th colspan="7">Total</th>
                 <th class="lima" colspan="4">Lima</th>
                 <th class="prov" colspan="4">Provincia</th>
               </tr>
               <tr class="c">
                 <th>Asesor</th>
-                <th title="Leads que pasaron de Preventa a Venta en el período">Prev.</th><th>Reg.</th><th>Inst.</th><th>Conv.</th>
-                <th class="sep" title="Leads que pasaron de Preventa a Venta en el período (Lima)">Prev.</th><th>Reg.</th><th>Inst.</th><th>Conv.</th>
-                <th class="sep" title="Leads que pasaron de Preventa a Venta en el período (Provincia)">Prev.</th><th>Reg.</th><th>Inst.</th><th>Conv.</th>
+                <th title="Total de leads atribuidos al asesor por mérito en el período">Preventas</th>
+                <th title="Estado actual: ingresado">Registradas</th>
+                <th title="Estado actual: programado">Programadas</th>
+                <th title="Estado actual: subsanable">Subsanables</th>
+                <th title="Estado actual: no recuperable tras ingresar">Rechazadas</th>
+                <th title="Estado actual: instalado">Instaladas</th>
+                <th>Conversión</th>
+                <th class="sep" title="Desglose geográfico de la cohorte actual (Lima)">Prev.</th><th>Reg.</th><th>Inst.</th><th>Conv.</th>
+                <th class="sep" title="Desglose geográfico de la cohorte actual (Provincia)">Prev.</th><th>Reg.</th><th>Inst.</th><th>Conv.</th>
               </tr>
             </thead>
             <tbody>
               @for (a of rankingRows(); track a.idAsesor) {
-                <tr class="vd-rk-row" (click)="abrirAsesor(a)" [attr.title]="'Ver los leads de ' + a.nombre">
+                <tr class="vd-rk-row" (click)="abrirAsesor(a)" [attr.title]="'Ver los leads de ' + a.nombreCompleto">
                   <td>
                     <span class="vd-who">
                       <span class="vd-av" [style.background]="a.color">{{ a.inicial }}</span>{{ a.nombre }}
@@ -296,6 +309,9 @@
                   </td>
                   <td class="big">{{ a.preventas }}</td>
                   <td class="big">{{ a.registradas }}</td>
+                  <td>{{ a.programadas }}</td>
+                  <td>{{ a.subsanables }}</td>
+                  <td>{{ a.rechazadas }}</td>
                   <td class="big">{{ a.instaladas }}</td>
                   <td>
                     <span class="vd-cvb">
@@ -310,7 +326,7 @@
                 </tr>
               }
               @if (!rankingRows().length) {
-                <tr><td colspan="13" class="vd-rk__empty">Sin preventas atribuidas en el período.</td></tr>
+                <tr><td colspan="16" class="vd-rk__empty">Sin leads atribuidos por mérito en el período.</td></tr>
               }
             </tbody>
           </table>

@@ -661,3 +661,32 @@
     transition: none;
   }
 }
+
+// Etiqueta con definición en tooltip (métricas reales, plan reworks/63).
+.finance-hint {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+// Leads únicos junto a Contactos Reales (plan reworks/63).
+.finance-metric-value {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.45rem;
+}
+
+.finance-metric-unique,
+.finance-cell-unique {
+  color: var(--finance-muted);
+  cursor: help;
+  font: 600 0.68rem/1.2 'Spline Sans Mono', ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.finance-cell-unique {
+  display: block;
+  margin-top: 0.15rem;
+}

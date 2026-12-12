@@ -43,6 +43,7 @@ class EventoServiceTimestampTest {
         RegistrarEventoRequest request = RegistrarEventoRequest.builder()
                 .idLead(25202L)
                 .idCampana(7L)
+                .idOrigen(1L)
                 .accion(Accion.REGISTRO)
                 .etapa(Etapa.PREVENTA)
                 .build();
@@ -57,6 +58,28 @@ class EventoServiceTimestampTest {
         ArgumentCaptor<Evento> captor = ArgumentCaptor.forClass(Evento.class);
         verify(eventoRepository).save(captor.capture());
         assertThat(captor.getValue().getCreatedAt()).isEqualTo(attributedAt);
+        assertThat(captor.getValue().getIdOrigen()).isEqualTo(1L);
+    }
+
+    @Test
+    void rechazaIngresoSinOrigen() {
+        for (Accion accion : new Accion[] {Accion.REGISTRO, Accion.NUEVA_OPORTUNIDAD}) {
+            RegistrarEventoRequest request = RegistrarEventoRequest.builder()
+                    .idLead(25202L)
+                    .idCampana(7L)
+                    .accion(accion)
+                    .etapa(Etapa.PREVENTA)
+                    .build();
+            when(leadRepository.existsById(25202L)).thenReturn(true);
+
+            IllegalStateException exception = assertThrows(
+                    IllegalStateException.class,
+                    () -> eventoService.registrarEvento(request)
+            );
+
+            assertThat(exception.getMessage()).contains("sin origen de ingreso");
+        }
+        verify(eventoRepository, never()).save(any());
     }
 
     @Test

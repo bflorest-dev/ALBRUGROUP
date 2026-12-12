@@ -67,6 +67,8 @@ export type CampanaGastoResponse = {
   nombreCampana: string;
   leadsReportados: number;
   leadsReales: number;
+  /** Leads distintos entre los contactos reales (en totales globales no es suma por campaña). */
+  leadsUnicos?: number | null;
   cantidadPreventas: number;
   cantidadVentas: number | null;
   costoTotal: number;
@@ -87,6 +89,8 @@ export type CampanaGastoCampanaResumenResponse = {
   nombreCampana: string;
   leadsReportados: number;
   leadsReales: number;
+  /** Leads distintos entre los contactos reales (en totales globales no es suma por campaña). */
+  leadsUnicos?: number | null;
   cantidadPreventas: number;
   cantidadVentas: number | null;
   costoTotal: number;
@@ -99,6 +103,8 @@ export type CampanaGastoResumenDiarioResponse = {
   fecha: string;
   leadsReportados: number;
   leadsReales: number;
+  /** Leads distintos entre los contactos reales (en totales globales no es suma por campaña). */
+  leadsUnicos?: number | null;
   cantidadPreventas: number;
   cantidadVentas: number | null;
   costoTotal: number;
@@ -113,6 +119,8 @@ export type CampanaGastoResumenMensualResponse = {
   mes: number;
   leadsReportados: number;
   leadsReales: number;
+  /** Leads distintos entre los contactos reales (en totales globales no es suma por campaña). */
+  leadsUnicos?: number | null;
   cantidadPreventas: number;
   cantidadVentas: number | null;
   costoTotal: number;
@@ -125,6 +133,8 @@ export type CampanaGastoResumenPeriodoResponse = {
   fechaHasta: string;
   leadsReportados: number;
   leadsReales: number;
+  /** Leads distintos entre los contactos reales (en totales globales no es suma por campaña). */
+  leadsUnicos?: number | null;
   cantidadPreventas: number;
   cantidadVentas: number | null;
   costoTotal: number;

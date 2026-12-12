@@ -20,6 +20,9 @@ import pe.albrugroup.lead_service.exception.BadRequestException;
 import pe.albrugroup.lead_service.exception.NotFoundException;
 import pe.albrugroup.lead_service.repository.CampanaRepository;
 import pe.albrugroup.lead_service.repository.EventoRepository;
+import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository;
+import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository.ClicCampana;
+import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository.ConversionAtribuida;
 import pe.albrugroup.lead_service.repository.GastoCampanaRepository;
 import pe.albrugroup.lead_service.repository.LeadEtapaResumenRepository;
 
@@ -34,7 +37,27 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+/**
+ * Gasto de campaña y embudo de Finanzas.
+ *
+ * <p>De {@code gasto_campana} se leen solo los datos que se reportan a mano: costo, leads de Meta y
+ * {@code reportedAt}. Clics, preventas y ventas se calculan EN VIVO con {@link FinanzasCampanaQueryRepository}
+ * (plan reworks/63): una preventa que ocurre días después del clic aparece sin recargar el gasto.</p>
+ *
+ * <p>Ventanas: un registro intradía cuenta de 00:00 a su {@code reportedAt} (comparable con lo que Meta
+ * informó en ese momento). Los cierres diarios de un periodo y todos los resúmenes cuentan el día completo,
+ * para que la suma de los días cuadre con el total. Las campañas con clics pero sin gasto cargado aparecen
+ * con costo 0.</p>
+ *
+ * <p>Transición: las columnas {@code leads_reales}, {@code cantidad_preventas} y {@code cantidad_ventas}
+ * se siguen escribiendo al guardar (son NOT NULL y permiten revertir) pero ya no se leen. Se borran en la
+ * Fase 5 del plan 63.</p>
+ */
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
@@ -47,6 +70,7 @@ public class CampanaGastoService {
     private final CampanaRepository campanaRepository;
     private final EventoRepository eventoRepository;
     private final LeadEtapaResumenRepository leadEtapaResumenRepository;
+    private final FinanzasCampanaQueryRepository finanzasRepository;
 
     @Transactional
     public CampanaGastoResponse registrarGasto(Long idCampana, CampanaGastoRequest request) {
@@ -65,7 +89,8 @@ public class CampanaGastoService {
                 .build();
         GastoCampana saved = registroRepository.saveAndFlush(registro);
         aplicarMetricasActuales(saved);
-        return toRegistroResponse(registroRepository.save(saved));
+        GastoCampana guardado = registroRepository.save(saved);
+        return toRegistroResponse(guardado, metricasIntradia(guardado));
     }
 
     @Transactional
@@ -87,7 +112,8 @@ public class CampanaGastoService {
         registro.setCostoTotal(request.getCostoTotal());
         validarLeadsContraRegistroAnterior(idCampana, registro);
         aplicarMetricasActuales(registro);
-        return toRegistroResponse(registroRepository.saveAndFlush(registro));
+        GastoCampana guardado = registroRepository.saveAndFlush(registro);
+        return toRegistroResponse(guardado, metricasIntradia(guardado));
     }
 
     public CampanaGastoRegistroEstadoResponse obtenerEstadoRegistro(Long idCampana, LocalDate fecha) {
@@ -112,11 +138,15 @@ public class CampanaGastoService {
     public List<CampanaGastoResponse> listarRegistrosDia(Long idCampana, LocalDate fecha) {
         obtenerCampanaActiva(idCampana);
         RangoFechas rango = rangoDia(resolverFecha(fecha));
-        return registroRepository
+        List<GastoCampana> registros = registroRepository
                 .findByCampanaIdAndReportedAtGreaterThanEqualAndReportedAtLessThanOrderByReportedAtAscIdAsc(
-                        idCampana, rango.inicio(), rango.fin())
-                .stream()
-                .map(this::toRegistroResponse)
+                        idCampana, rango.inicio(), rango.fin());
+        if (registros.isEmpty()) {
+            return List.of();
+        }
+        Embudo embudo = cargarEmbudo(rango, null, idCampana);
+        return registros.stream()
+                .map(registro -> toRegistroResponse(registro, embudo.hastaReporte(registro)))
                 .toList();
     }
 
@@ -128,20 +158,29 @@ public class CampanaGastoService {
             return listarRegistrosDia(idCampana, fechaDesde);
         }
         RangoFechas rango = rangoPeriodo(fechaDesde, fechaHasta);
-        return ultimosPorDia(registroRepository
+        Map<LocalDate, GastoCampana> cierres = ultimosPorDia(registroRepository
                 .findByCampanaIdAndReportedAtGreaterThanEqualAndReportedAtLessThanOrderByReportedAtAscIdAsc(
-                        idCampana, rango.inicio(), rango.fin()))
-                .values().stream().map(this::toRegistroResponse).toList();
+                        idCampana, rango.inicio(), rango.fin()));
+        if (cierres.isEmpty()) {
+            return List.of();
+        }
+        Embudo embudo = cargarEmbudo(rango, null, idCampana);
+        // Cierre = dia completo, para que la suma de los cierres cuadre con el resumen del periodo.
+        return cierres.entrySet().stream()
+                .map(cierre -> toRegistroResponse(cierre.getValue(),
+                        embudo.de(idCampana, rangoDia(cierre.getKey()))))
+                .toList();
     }
 
     public CampanaGastoResumenDiarioResponse obtenerResumenDiarioCampana(Long idCampana, LocalDate fecha) {
         Campana campana = obtenerCampanaActiva(idCampana);
         LocalDate fechaTrabajo = resolverFecha(fecha);
         RangoFechas rango = rangoDia(fechaTrabajo);
-        GastoCampana ultimo = ultimoRegistro(registroRepository
+        List<GastoCampana> registros = registroRepository
                 .findByCampanaIdAndReportedAtGreaterThanEqualAndReportedAtLessThanOrderByReportedAtAscIdAsc(
-                        idCampana, rango.inicio(), rango.fin()));
-        return resumenDiario(campana, fechaTrabajo, toCampanaResumen(campana, ultimo));
+                        idCampana, rango.inicio(), rango.fin());
+        Metricas metricas = cargarEmbudo(rango, null, idCampana).de(idCampana);
+        return resumenDiario(campana, fechaTrabajo, resumenPeriodoCampana(campana, registros, metricas));
     }
 
     public CampanaGastoResumenDiarioResponse obtenerResumenDiarioGlobal(LocalDate fecha) {
@@ -150,13 +189,13 @@ public class CampanaGastoService {
 
     public CampanaGastoResumenDiarioResponse obtenerResumenDiarioGlobal(LocalDate fecha, Long idProveedor) {
         LocalDate fechaTrabajo = resolverFecha(fecha);
-        List<CampanaGastoCampanaResumenResponse> campanas = ultimosPorCampana(
-                registrosPorPeriodo(rangoDia(fechaTrabajo), idProveedor))
-                .values().stream().toList();
+        Globales globales = resumenesGlobales(rangoDia(fechaTrabajo), idProveedor);
+        List<CampanaGastoCampanaResumenResponse> campanas = globales.campanas();
         return CampanaGastoResumenDiarioResponse.builder()
                 .fecha(fechaTrabajo)
                 .leadsReportados(totalLeads(campanas))
                 .leadsReales(totalLeadsReales(campanas))
+                .leadsUnicos(globales.leadsUnicos())
                 .cantidadPreventas(totalPreventas(campanas))
                 .cantidadVentas(totalVentas(campanas))
                 .costoTotal(totalCosto(campanas))
@@ -172,11 +211,12 @@ public class CampanaGastoService {
         List<GastoCampana> registros = registroRepository
                 .findByCampanaIdAndReportedAtGreaterThanEqualAndReportedAtLessThanOrderByReportedAtAscIdAsc(
                         idCampana, rango.inicio(), rango.fin());
-        CampanaGastoCampanaResumenResponse resumen = resumenPeriodoCampana(campana, registros);
+        CampanaGastoCampanaResumenResponse resumen = resumenPeriodoCampana(
+                campana, registros, cargarEmbudo(rango, null, idCampana).de(idCampana));
         return CampanaGastoResumenMensualResponse.builder()
                 .idCampana(campana.getId()).nombreCampana(campana.getNombre())
                 .anio(periodo.getYear()).mes(periodo.getMonthValue())
-                .leadsReportados(resumen.getLeadsReportados()).leadsReales(resumen.getLeadsReales())
+                .leadsReportados(resumen.getLeadsReportados()).leadsReales(resumen.getLeadsReales()).leadsUnicos(resumen.getLeadsUnicos())
                 .cantidadPreventas(resumen.getCantidadPreventas()).cantidadVentas(resumen.getCantidadVentas())
                 .costoTotal(resumen.getCostoTotal()).ultimoReportedAt(resumen.getUltimoReportedAt())
                 .build();
@@ -188,12 +228,11 @@ public class CampanaGastoService {
 
     public CampanaGastoResumenMensualResponse obtenerResumenMensualGlobal(Integer anio, Integer mes, Long idProveedor) {
         YearMonth periodo = resolverPeriodo(anio, mes);
-        List<CampanaGastoCampanaResumenResponse> campanas = registrosPorCampana(
-                registrosPorPeriodo(rangoMes(periodo), idProveedor)).values().stream()
-                .map(registros -> resumenPeriodoCampana(registros.get(0).getCampana(), registros)).toList();
+        Globales globales = resumenesGlobales(rangoMes(periodo), idProveedor);
+        List<CampanaGastoCampanaResumenResponse> campanas = globales.campanas();
         return CampanaGastoResumenMensualResponse.builder()
                 .anio(periodo.getYear()).mes(periodo.getMonthValue())
-                .leadsReportados(totalLeads(campanas)).leadsReales(totalLeadsReales(campanas))
+                .leadsReportados(totalLeads(campanas)).leadsReales(totalLeadsReales(campanas)).leadsUnicos(globales.leadsUnicos())
                 .cantidadPreventas(totalPreventas(campanas)).cantidadVentas(totalVentas(campanas))
                 .costoTotal(totalCosto(campanas)).ultimoReportedAt(ultimoReportedAt(campanas))
                 .campanas(campanas).build();
@@ -202,12 +241,11 @@ public class CampanaGastoService {
     public CampanaGastoResumenPeriodoResponse obtenerResumenPeriodoGlobal(
             LocalDate fechaDesde, LocalDate fechaHasta, Long idProveedor) {
         validarPeriodo(fechaDesde, fechaHasta);
-        List<CampanaGastoCampanaResumenResponse> campanas = registrosPorCampana(
-                registrosPorPeriodo(rangoPeriodo(fechaDesde, fechaHasta), idProveedor)).values().stream()
-                .map(registros -> resumenPeriodoCampana(registros.get(0).getCampana(), registros)).toList();
+        Globales globales = resumenesGlobales(rangoPeriodo(fechaDesde, fechaHasta), idProveedor);
+        List<CampanaGastoCampanaResumenResponse> campanas = globales.campanas();
         return CampanaGastoResumenPeriodoResponse.builder()
                 .fechaDesde(fechaDesde).fechaHasta(fechaHasta)
-                .leadsReportados(totalLeads(campanas)).leadsReales(totalLeadsReales(campanas))
+                .leadsReportados(totalLeads(campanas)).leadsReales(totalLeadsReales(campanas)).leadsUnicos(globales.leadsUnicos())
                 .cantidadPreventas(totalPreventas(campanas)).cantidadVentas(totalVentas(campanas))
                 .costoTotal(totalCosto(campanas)).ultimoReportedAt(ultimoReportedAt(campanas))
                 .campanas(campanas).build();
@@ -325,50 +363,57 @@ public class CampanaGastoService {
                 .orElseThrow(() -> new NotFoundException(Campana.class, idCampana));
     }
 
-    private CampanaGastoResponse toRegistroResponse(GastoCampana registro) {
+    private CampanaGastoResponse toRegistroResponse(GastoCampana registro, Metricas metricas) {
         Campana campana = registro.getCampana();
         return CampanaGastoResponse.builder()
                 .id(registro.getId()).idCampana(campana == null ? null : campana.getId())
                 .nombreCampana(campana == null ? null : campana.getNombre())
-                .leadsReportados(registro.getLeadsReportados()).leadsReales(registro.getLeadsReales())
-                .cantidadPreventas(registro.getCantidadPreventas()).cantidadVentas(registro.getCantidadVentas())
+                .leadsReportados(registro.getLeadsReportados()).leadsReales(metricas.clics()).leadsUnicos(metricas.leadsUnicos())
+                .cantidadPreventas(metricas.preventas()).cantidadVentas(metricas.ventas())
                 .costoTotal(registro.getCostoTotal()).reportedAt(registro.getReportedAt())
                 .createdAt(registro.getCreatedAt()).updatedAt(registro.getUpdatedAt()).build();
     }
 
-    private CampanaGastoCampanaResumenResponse toCampanaResumen(GastoCampana registro) {
-        return toCampanaResumen(registro.getCampana(), registro);
-    }
-
-    private CampanaGastoCampanaResumenResponse toCampanaResumen(Campana campana, GastoCampana registro) {
-        return CampanaGastoCampanaResumenResponse.builder()
-                .idCampana(campana.getId()).nombreCampana(campana.getNombre())
-                .leadsReportados(registro == null ? 0 : registro.getLeadsReportados())
-                .leadsReales(registro == null ? 0 : registro.getLeadsReales())
-                .cantidadPreventas(registro == null ? 0 : registro.getCantidadPreventas())
-                .cantidadVentas(registro == null ? 0 : Objects.requireNonNullElse(registro.getCantidadVentas(), 0))
-                .costoTotal(registro == null ? BigDecimal.ZERO : registro.getCostoTotal())
-                .ultimoReportedAt(registro == null ? null : registro.getReportedAt()).build();
-    }
-
-    private CampanaGastoCampanaResumenResponse resumenPeriodoCampana(Campana campana, List<GastoCampana> registros) {
+    /**
+     * Costo y leads Meta = suma de los cierres diarios (ultimo registro de cada dia) de {@code gasto_campana};
+     * clics, preventas y ventas = embudo en vivo. Sin registros de gasto: costo 0 (D9).
+     */
+    private CampanaGastoCampanaResumenResponse resumenPeriodoCampana(
+            Campana campana, List<GastoCampana> registros, Metricas metricas) {
         List<GastoCampana> cierres = ultimosPorDia(registros).values().stream().toList();
         return CampanaGastoCampanaResumenResponse.builder()
                 .idCampana(campana.getId()).nombreCampana(campana.getNombre())
                 .leadsReportados(suma(cierres, GastoCampana::getLeadsReportados))
-                .leadsReales(suma(cierres, GastoCampana::getLeadsReales))
-                .cantidadPreventas(suma(cierres, GastoCampana::getCantidadPreventas))
-                .cantidadVentas(suma(cierres, GastoCampana::getCantidadVentas))
+                .leadsReales(metricas.clics())
+                .leadsUnicos(metricas.leadsUnicos())
+                .cantidadPreventas(metricas.preventas())
+                .cantidadVentas(metricas.ventas())
                 .costoTotal(cierres.stream().map(GastoCampana::getCostoTotal).filter(Objects::nonNull)
                         .reduce(BigDecimal.ZERO, BigDecimal::add))
                 .ultimoReportedAt(cierres.stream().map(GastoCampana::getReportedAt).filter(Objects::nonNull)
                         .max(Comparator.naturalOrder()).orElse(null)).build();
     }
 
-    private Map<Long, CampanaGastoCampanaResumenResponse> ultimosPorCampana(List<GastoCampana> registros) {
-        Map<Long, CampanaGastoCampanaResumenResponse> result = new LinkedHashMap<>();
-        registrosPorCampana(registros).forEach((id, items) -> result.put(id, toCampanaResumen(items.get(items.size() - 1))));
-        return result;
+    /** Campañas del resumen global y leads únicos del total (no es suma: un lead puede estar en varias). */
+    private record Globales(List<CampanaGastoCampanaResumenResponse> campanas, int leadsUnicos) {
+    }
+
+    /** Una fila por campaña con gasto o con clics/conversiones en el rango (D9: sin gasto → costo 0). */
+    private Globales resumenesGlobales(RangoFechas rango, Long idProveedor) {
+        Map<Long, List<GastoCampana>> porCampana = registrosPorCampana(registrosPorPeriodo(rango, idProveedor));
+        Embudo embudo = cargarEmbudo(rango, idProveedor, null);
+        List<CampanaGastoCampanaResumenResponse> result = new ArrayList<>();
+        porCampana.forEach((idCampana, registros) -> result.add(
+                resumenPeriodoCampana(registros.get(0).getCampana(), registros, embudo.de(idCampana))));
+        List<Long> sinGasto = embudo.campanas().stream().filter(id -> !porCampana.containsKey(id)).toList();
+        if (!sinGasto.isEmpty()) {
+            campanaRepository.findAllById(sinGasto).stream()
+                    .sorted(Comparator.comparing(Campana::getNombre,
+                            Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                    .forEach(campana -> result.add(
+                            resumenPeriodoCampana(campana, List.of(), embudo.de(campana.getId()))));
+        }
+        return new Globales(result, embudo.leadsUnicos());
     }
 
     private Map<Long, List<GastoCampana>> registrosPorCampana(List<GastoCampana> registros) {
@@ -383,15 +428,11 @@ public class CampanaGastoService {
         return result;
     }
 
-    private GastoCampana ultimoRegistro(List<GastoCampana> registros) {
-        return registros.isEmpty() ? null : registros.get(registros.size() - 1);
-    }
-
     private CampanaGastoResumenDiarioResponse resumenDiario(
             Campana campana, LocalDate fecha, CampanaGastoCampanaResumenResponse resumen) {
         return CampanaGastoResumenDiarioResponse.builder()
                 .idCampana(campana.getId()).nombreCampana(campana.getNombre()).fecha(fecha)
-                .leadsReportados(resumen.getLeadsReportados()).leadsReales(resumen.getLeadsReales())
+                .leadsReportados(resumen.getLeadsReportados()).leadsReales(resumen.getLeadsReales()).leadsUnicos(resumen.getLeadsUnicos())
                 .cantidadPreventas(resumen.getCantidadPreventas()).cantidadVentas(resumen.getCantidadVentas())
                 .costoTotal(resumen.getCostoTotal()).ultimoReportedAt(resumen.getUltimoReportedAt()).build();
     }
@@ -457,5 +498,64 @@ public class CampanaGastoService {
     }
 
     private record RangoFechas(LocalDateTime inicio, LocalDateTime fin, Instant inicioInstant, Instant finInstant) {
+    }
+
+    // ── Embudo en vivo (plan 63) ──
+
+    private Embudo cargarEmbudo(RangoFechas rango, Long idProveedor, Long idCampana) {
+        return new Embudo(
+                finanzasRepository.listarClics(rango.inicioInstant(), rango.finInstant(), idProveedor, idCampana),
+                finanzasRepository.listarConversionesAtribuidas(
+                        rango.inicioInstant(), rango.finInstant(), idProveedor, idCampana));
+    }
+
+    /** Registro intradia recien guardado: clics y conversiones de 00:00 a su reportedAt. */
+    private Metricas metricasIntradia(GastoCampana registro) {
+        Long idCampana = registro.getCampana().getId();
+        return cargarEmbudo(rangoDia(registro.getReportedAt().toLocalDate()), null, idCampana)
+                .hastaReporte(registro);
+    }
+
+    record Metricas(int clics, int leadsUnicos, int preventas, int ventas) {
+    }
+
+    /** Clics y conversiones atribuidas ya cargados; se suman en memoria para cualquier ventana. */
+    private record Embudo(List<ClicCampana> clics, List<ConversionAtribuida> conversiones) {
+
+        Metricas de(Long idCampana) {
+            return sumar(idCampana, at -> true);
+        }
+
+        Metricas de(Long idCampana, RangoFechas rango) {
+            return sumar(idCampana, at -> !at.isBefore(rango.inicioInstant()) && at.isBefore(rango.finInstant()));
+        }
+
+        /** Desde el inicio del dia del registro hasta su reportedAt (inclusive). */
+        Metricas hastaReporte(GastoCampana registro) {
+            Instant desde = OperationalDateTime.startOfDay(registro.getReportedAt().toLocalDate());
+            Instant hasta = registro.getReportedAt().atZone(OperationalDateTime.ZONE).toInstant();
+            return sumar(registro.getCampana().getId(), at -> !at.isBefore(desde) && !at.isAfter(hasta));
+        }
+
+        /** Leads distintos entre todos los clics cargados (un lead con clics en dos campañas cuenta una vez). */
+        int leadsUnicos() {
+            return (int) clics.stream().map(ClicCampana::idLead).distinct().count();
+        }
+
+        Set<Long> campanas() {
+            return Stream.concat(clics.stream().map(ClicCampana::idCampana),
+                            conversiones.stream().map(ConversionAtribuida::idCampana))
+                    .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+        }
+
+        private Metricas sumar(Long idCampana, Predicate<Instant> enVentana) {
+            List<ClicCampana> clicsCampana = clics.stream()
+                    .filter(c -> c.idCampana().equals(idCampana) && enVentana.test(c.clicAt())).toList();
+            int leadsUnicos = (int) clicsCampana.stream().map(ClicCampana::idLead).distinct().count();
+            List<ConversionAtribuida> convertidas = conversiones.stream()
+                    .filter(c -> c.idCampana().equals(idCampana) && enVentana.test(c.clicAt())).toList();
+            int ventas = (int) convertidas.stream().filter(ConversionAtribuida::venta).count();
+            return new Metricas(clicsCampana.size(), leadsUnicos, convertidas.size(), ventas);
+        }
     }
 }

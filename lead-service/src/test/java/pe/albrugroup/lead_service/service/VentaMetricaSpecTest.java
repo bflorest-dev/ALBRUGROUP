@@ -36,4 +36,26 @@ class VentaMetricaSpecTest {
                 .containsEntry("desdeDate", LocalDate.of(2026, 8, 1))
                 .containsEntry("hastaDateExcl", LocalDate.of(2026, 9, 1));
     }
+
+    @Test
+    void rankingUsaFechaDeMeritoYNoFechaDeCambioDeEstado() {
+        var ctx = new VentaMetricaSpec.Ctx(
+                Instant.parse("2026-08-01T05:00:00Z"),
+                Instant.parse("2026-09-01T05:00:00Z"),
+                LocalDate.of(2026, 8, 1),
+                LocalDate.of(2026, 9, 1),
+                null,
+                42L,
+                List.of(),
+                null
+        );
+
+        var spec = VentaMetricaSpec.build(MetricaVentaDetalle.RANKING, EnfoqueVenta.DIA, ctx);
+
+        assertThat(spec.where())
+                .contains("rp.idAsesorMerito = :idAsesor")
+                .contains("rp.fechaMerito >= :inicio")
+                .contains("rp.fechaMerito < :fin")
+                .doesNotContain("rv.fechaIngresoEtapa");
+    }
 }

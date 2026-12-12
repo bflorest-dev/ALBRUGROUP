@@ -50,8 +50,9 @@ import java.util.Set;
  * DASHBOARD de la etapa VENTA. ADMIN/BACKOFFICE conservan su scope actual por proveedor. Para
  * SUPERVISOR_VENTAS se exige además el equipo seleccionado y todas las consultas se acotan por
  * {@code Lead.idEquipo}. Todo se lee de {@link LeadEtapaResumen} (contadores/estado/ranking anclados en
- * {@code fechaIngresoEtapa}); la programación es foto del estado actual y las instaladas de zonas anclan
- * en {@code fechaInstalacion}.
+ * {@code fechaIngresoEtapa}); el ranking de asesores usa {@code fechaMerito} como cohorte y clasifica el
+ * estado actual del resumen VENTA. La programación es foto del estado actual y las instaladas de zonas
+ * anclan en {@code fechaInstalacion}.
  * Ver docs/PLAN_DASHBOARD_VENTA.md.
  */
 @Service
@@ -80,7 +81,6 @@ public class DashboardVentaService {
     // rechazo solo es mayor rango cuando el lead nunca avanzó. Excluye a los rechazados sin haber ingresado.
     private static final Set<String> TIPIFICACIONES_INGRESADO_O_MAS =
             Set.of(TIPIFICACION_INGRESADO, TIPIFICACION_PROGRAMADO, TIPIFICACION_INSTALADO);
-    private static final int ORDEN_INGRESADO = 4; // V50: INGRESADO ocupa el orden 4 en la matriz VENTA
     private static final Set<String> PREFIJOS_LIMA = Set.of("15", "07"); // Lima + Callao
     private static final LocalTime T08 = LocalTime.of(8, 0);
     private static final LocalTime T12 = LocalTime.of(12, 0);
@@ -227,7 +227,9 @@ public class DashboardVentaService {
         List<RankingAsesor> ranking = construirRanking(
                 resumenRepository.dashboardVentaRanking(
                         Etapa.VENTA, Etapa.PREVENTA, idProveedor, equipoScope, inicio, fin,
-                        ORDEN_INGRESADO, desdeR, hastaExcl));
+                        TIPIFICACION_INGRESADO, TIPIFICACION_PROGRAMADO, TIPIFICACION_SUBSANABLE,
+                        TIPIFICACION_NO_RECUPERABLE, TIPIFICACION_INSTALADO,
+                        TIPIFICACIONES_INGRESADO_O_MAS));
 
         return new DashboardVentaResponse(
                 new ProveedorRef(proveedor.getId(), proveedor.getNombre()),
@@ -460,31 +462,45 @@ public class DashboardVentaService {
             Long idAsesor = (Long) r[0];
             RankingAcc a = porAsesor.computeIfAbsent(idAsesor, k -> new RankingAcc(idAsesor, (String) r[1]));
             Zona3 z = Zona3.de((String) r[2]);
-            long preventas   = asLong(r[3]);
-            long registradas = asLong(r[4]);
-            long instaladas  = asLong(r[5]);
-            long regEInst    = asLong(r[6]);
+            long preventas    = asLong(r[3]);
+            long registradas  = asLong(r[4]);
+            long programadas  = asLong(r[5]);
+            long subsanables  = asLong(r[6]);
+            long rechazadas   = asLong(r[7]);
+            long instaladas   = asLong(r[8]);
+            long regEInst     = asLong(r[9]);
             a.preventas += preventas;
             a.registradas += registradas;
+            a.programadas += programadas;
+            a.subsanables += subsanables;
+            a.rechazadas += rechazadas;
             a.instaladas += instaladas;
             a.registradasEInstaladas += regEInst;
             if (z == Zona3.LIMA) {
                 a.preventasLima += preventas;
                 a.registradasLima += registradas;
+                a.programadasLima += programadas;
+                a.subsanablesLima += subsanables;
+                a.rechazadasLima += rechazadas;
                 a.instaladasLima += instaladas;
             } else if (z == Zona3.PROVINCIA) {
                 a.preventasProv += preventas;
                 a.registradasProv += registradas;
+                a.programadasProv += programadas;
+                a.subsanablesProv += subsanables;
+                a.rechazadasProv += rechazadas;
                 a.instaladasProv += instaladas;
             }
         }
         List<RankingAsesor> out = new ArrayList<>(porAsesor.size());
         porAsesor.values().forEach(a -> out.add(new RankingAsesor(
                 a.idAsesor, a.nombre,
-                a.preventas, a.registradas, a.instaladas, a.registradasEInstaladas,
-                a.preventasLima, a.preventasProv,
-                a.registradasLima, a.instaladasLima,
-                a.registradasProv, a.instaladasProv)));
+                a.preventas, a.registradas, a.programadas, a.subsanables, a.rechazadas, a.instaladas,
+                a.registradasEInstaladas,
+                a.preventasLima, a.registradasLima, a.programadasLima, a.subsanablesLima,
+                a.rechazadasLima, a.instaladasLima,
+                a.preventasProv, a.registradasProv, a.programadasProv, a.subsanablesProv,
+                a.rechazadasProv, a.instaladasProv)));
         out.sort(Comparator.comparingLong(RankingAsesor::preventas).reversed()
                 .thenComparing(Comparator.comparingLong(RankingAsesor::instaladas).reversed()));
         return out;
@@ -493,9 +509,9 @@ public class DashboardVentaService {
     private static final class RankingAcc {
         final Long idAsesor;
         final String nombre;
-        long preventas, registradas, instaladas, registradasEInstaladas;
-        long preventasLima, registradasLima, instaladasLima;
-        long preventasProv, registradasProv, instaladasProv;
+        long preventas, registradas, programadas, subsanables, rechazadas, instaladas, registradasEInstaladas;
+        long preventasLima, registradasLima, programadasLima, subsanablesLima, rechazadasLima, instaladasLima;
+        long preventasProv, registradasProv, programadasProv, subsanablesProv, rechazadasProv, instaladasProv;
         RankingAcc(Long idAsesor, String nombre) { this.idAsesor = idAsesor; this.nombre = nombre; }
     }
 

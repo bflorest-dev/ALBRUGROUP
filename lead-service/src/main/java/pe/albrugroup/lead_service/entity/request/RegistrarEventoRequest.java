@@ -14,6 +14,7 @@ public class RegistrarEventoRequest {
 
     private Long idLead;
     private Long idCampana;
+    private Long idOrigen;
     private Accion accion;
     private Etapa etapa;
     private Long idAsesorAsignado;

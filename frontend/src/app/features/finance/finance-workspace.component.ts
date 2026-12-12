@@ -56,6 +56,23 @@ export class FinanceWorkspaceComponent implements OnInit {
 
   protected readonly display = formatFinanceDisplay;
 
+  /** Definiciones de las métricas reales (plan reworks/63, D2/D4/D7). */
+  protected readonly hints = {
+    contactos:
+      'Cada ingreso de un lead por WhatsApp o Messenger con campaña (registro o reingreso). ' +
+      'Un mismo lead que vuelve a escribir cuenta otra vez.',
+    leadsUnicos:
+      'Leads distintos detrás de esos contactos: un lead que escribió varias veces cuenta una sola vez. ' +
+      'En el total, un lead que entró por dos campañas también cuenta una vez.',
+    preventas:
+      'Leads que llegaron al menos a INGRESADO (o PROGRAMADO / INSTALADO), aunque luego se rechacen. ' +
+      'Cuentan en la campaña y el día de su último contacto antes de la preventa.',
+    ventas:
+      'Leads que llegaron a INSTALADO. Cuentan en la campaña y el día de su último contacto antes de la preventa.',
+    real:
+      'Datos del sistema calculados en vivo: contactos de campaña, y preventas y ventas atribuidas al último contacto.'
+  } as const;
+
   protected periodTitle(summary: CampanaGastoResumenPeriodoResponse | null): string {
     if (!summary) return 'Periodo seleccionado';
     const range = this.facade.periodRange();
