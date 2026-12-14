@@ -140,6 +140,22 @@ export class FinanceWorkspaceComponent implements OnInit {
     void this.facade.onProviderChange(value);
   }
 
+  protected onExpensePeriodChange(value: MetricsPeriodo): void {
+    void this.facade.onExpensePeriodChange(value);
+  }
+
+  protected onExpenseRangeChange(value: MetricsRango): void {
+    void this.facade.onExpenseRangeChange(value);
+  }
+
+  protected onExpenseProviderChange(value: number | null): void {
+    void this.facade.onExpenseProviderChange(value);
+  }
+
+  protected onExpenseCampaignChange(value: number | null): void {
+    this.facade.onExpenseCampaignChange(value);
+  }
+
   protected onRechargePeriodChange(value: MetricsPeriodo): void {
     void this.facade.onRechargePeriodChange(value);
   }

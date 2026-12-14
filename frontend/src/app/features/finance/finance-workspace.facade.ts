@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import {
+  CampanaGastoRegistroResponse,
   CampanaGastoResponse,
   CampanaGastoResumenMensualResponse,
   CampanaGastoResumenPeriodoResponse,
@@ -74,6 +75,67 @@ export class FinanceWorkspaceFacade {
       .filter(a => a.activo !== false)
       .filter(a => providerId === null || a.idProveedor === providerId)
       .sort((a, b) => String(a.nombreCuenta ?? '').localeCompare(String(b.nombreCuenta ?? '')));
+  });
+
+  // ── Drawer "Ver gastos": registros tal como se cargaron, para revisar cierres del día ──
+  readonly expenseDrawerVisible = signal(false);
+  readonly isLoadingExpenses = signal(false);
+  readonly expenses = signal<CampanaGastoRegistroResponse[]>([]);
+  readonly expensePeriod = signal<MetricsPeriodo>('dia');
+  readonly expenseDay = signal(financeCurrentDateValue());
+  readonly expenseUntil = signal<string | null>(null);
+  readonly expenseProviderId = signal<number | null>(null);
+  readonly expenseCampaignId = signal<number | null>(null);
+
+  readonly expenseRange = computed(() =>
+    resolveMetricsRange('dia', this.expenseDay(), this.expenseUntil()) as Required<MetricsRango>
+  );
+  readonly expenseRangeLabel = computed(() => {
+    const range = this.expenseRange();
+    const fmt = (v: string) => { const [y, m, d] = v.split('-'); return `${d}/${m}/${y}`; };
+    return range.desde === range.hasta ? fmt(range.desde) : `${fmt(range.desde)} – ${fmt(range.hasta)}`;
+  });
+  /** Campañas activas del proveedor más las que tienen gastos en el periodo (aunque ya estén inactivas). */
+  readonly expenseCampaignOptions = computed(() => {
+    const providerId = this.expenseProviderId();
+    const byId = new Map<number, string>();
+    this.campaigns()
+      .filter((c) => c.activo !== false)
+      .filter((c) => providerId === null || c.idProveedor === providerId)
+      .forEach((c) => byId.set(c.id, String(c.nombre ?? '')));
+    this.expenses().forEach((e) => byId.set(e.idCampana, e.nombreCampana));
+    return [
+      { label: 'Todas', value: null },
+      ...Array.from(byId.entries())
+        .sort((a, b) => a[1].localeCompare(b[1]))
+        .map(([value, label]) => ({ label, value }))
+    ];
+  });
+  readonly filteredExpenses = computed(() => {
+    const campaignId = this.expenseCampaignId();
+    return campaignId === null ? this.expenses() : this.expenses().filter((e) => e.idCampana === campaignId);
+  });
+  /** Solo el cierre (último registro) de cada campaña y día: es lo que cuenta para Finanzas. */
+  readonly expenseClosures = computed(() => this.filteredExpenses().filter((e) => e.cierreDelDia));
+  /** Registros de cada campaña y día, del primero al último, para el histórico de un cierre. */
+  readonly expenseDayRecords = computed(() => {
+    const byKey = new Map<string, CampanaGastoRegistroResponse[]>();
+    for (const e of this.expenses()) {
+      const key = this.expenseKey(e);
+      byKey.set(key, [...(byKey.get(key) ?? []), e]);
+    }
+    byKey.forEach((rows) => rows.sort((a, b) => a.reportedAt.localeCompare(b.reportedAt) || a.id - b.id));
+    return byKey;
+  });
+  readonly expandedExpenseKey = signal<string | null>(null);
+  /** Cierres por día, para el encabezado que separa los días en el drawer de gastos. */
+  readonly expenseClosuresPerDay = computed(() => {
+    const byDay = new Map<string, number>();
+    for (const e of this.expenseClosures()) {
+      const day = e.reportedAt.slice(0, 10);
+      byDay.set(day, (byDay.get(day) ?? 0) + 1);
+    }
+    return byDay;
   });
 
   readonly rechargeProviderOptions = computed(() => [
@@ -446,6 +508,83 @@ export class FinanceWorkspaceFacade {
       this.errorMessage.set(this.getErrorMessage(error, 'No se pudo guardar la recarga.'));
     } finally {
       this.isSavingRecharge.set(false);
+    }
+  }
+
+  async openExpenseDrawer(): Promise<void> {
+    // Abre con el mismo rango y proveedor que se está mirando en la pantalla.
+    this.expenseDay.set(this.day());
+    this.expenseUntil.set(this.until());
+    this.expenseProviderId.set(this.selectedProviderId());
+    this.expenseCampaignId.set(null);
+    this.expenseDrawerVisible.set(true);
+    await this.loadExpenses();
+  }
+
+  closeExpenseDrawer(): void {
+    this.expenseDrawerVisible.set(false);
+    this.expenses.set([]);
+    this.expandedExpenseKey.set(null);
+  }
+
+  expenseKey(row: CampanaGastoRegistroResponse): string {
+    return `${row.idCampana}|${row.reportedAt.slice(0, 10)}`;
+  }
+
+  /** true si la fila abre un día nuevo (la lista viene ordenada del más reciente al más antiguo). */
+  startsExpenseDay(index: number): boolean {
+    const rows = this.expenseClosures();
+    return index === 0 || rows[index - 1]?.reportedAt.slice(0, 10) !== rows[index]?.reportedAt.slice(0, 10);
+  }
+
+  expenseDayLabel(row: CampanaGastoRegistroResponse): string {
+    const day = row.reportedAt.slice(0, 10);
+    const [y, m, d] = day.split('-').map(Number);
+    const weekday = new Date(y, m - 1, d).toLocaleDateString('es-PE', { weekday: 'long' });
+    const total = this.expenseClosuresPerDay().get(day) ?? 0;
+    return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${this.reportDate(row.reportedAt)} · ${total} ${total === 1 ? 'campaña' : 'campañas'}`;
+  }
+
+  toggleExpenseHistory(row: CampanaGastoRegistroResponse): void {
+    const key = this.expenseKey(row);
+    this.expandedExpenseKey.update((current) => (current === key ? null : key));
+  }
+
+  async onExpensePeriodChange(periodo: MetricsPeriodo): Promise<void> {
+    this.expensePeriod.set(periodo);
+    await this.loadExpenses();
+  }
+
+  async onExpenseRangeChange(range: MetricsRango): Promise<void> {
+    this.expensePeriod.set('dia');
+    this.expenseDay.set(range.desde);
+    this.expenseUntil.set(range.hasta === range.desde ? null : range.hasta);
+    await this.loadExpenses();
+  }
+
+  async onExpenseProviderChange(idProveedor: number | null): Promise<void> {
+    this.expenseProviderId.set(idProveedor);
+    this.expenseCampaignId.set(null);
+    await this.loadExpenses();
+  }
+
+  onExpenseCampaignChange(idCampana: number | null): void {
+    this.expenseCampaignId.set(idCampana);
+  }
+
+  async loadExpenses(): Promise<void> {
+    this.isLoadingExpenses.set(true);
+    try {
+      const range = this.expenseRange();
+      const expenses = await firstValueFrom(
+        this.leadService.listarRegistrosGastoPeriodo(range.desde, range.hasta, this.expenseProviderId())
+      );
+      this.expenses.set(expenses ?? []);
+      this.expandedExpenseKey.set(null);
+    } catch (error) {
+      this.errorMessage.set(this.getErrorMessage(error, 'No se pudieron cargar los gastos.'));
+    } finally {
+      this.isLoadingExpenses.set(false);
     }
   }
 

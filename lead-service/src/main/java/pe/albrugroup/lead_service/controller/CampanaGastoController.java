@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import pe.albrugroup.lead_service.entity.request.CampanaGastoRequest;
 import pe.albrugroup.lead_service.entity.request.ActualizarGastoCampanaRequest;
+import pe.albrugroup.lead_service.entity.response.CampanaGastoRegistroResponse;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoResponse;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoRegistroEstadoResponse;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoResumenDiarioResponse;
@@ -136,5 +137,16 @@ public class CampanaGastoController {
     ) {
         var resumen = campanaGastoService.obtenerResumenPeriodoGlobal(fechaDesde, fechaHasta, idProveedor);
         return ResponseEntity.status(HttpStatus.OK).body(resumen);
+    }
+
+    /** Registros de gasto cargados en el periodo (todas las campañas o las de un proveedor), más recientes primero. */
+    @GetMapping("/gastos/registros")
+    @PreAuthorize("hasAuthority('READ_CAMPANA')")
+    public ResponseEntity<List<CampanaGastoRegistroResponse>> listarRegistrosPeriodo(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
+            @RequestParam(required = false) Long idProveedor
+    ) {
+        return ResponseEntity.ok(campanaGastoService.listarRegistrosPeriodo(fechaDesde, fechaHasta, idProveedor));
     }
 }

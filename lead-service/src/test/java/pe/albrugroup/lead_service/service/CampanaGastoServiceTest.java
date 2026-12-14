@@ -11,6 +11,7 @@ import pe.albrugroup.lead_service.entity.GastoCampana;
 import pe.albrugroup.lead_service.entity.request.ActualizarGastoCampanaRequest;
 import pe.albrugroup.lead_service.entity.request.CampanaGastoRequest;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoCampanaResumenResponse;
+import pe.albrugroup.lead_service.entity.response.CampanaGastoRegistroResponse;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoResponse;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoResumenPeriodoResponse;
 import pe.albrugroup.lead_service.repository.CampanaRepository;
@@ -172,6 +173,27 @@ class CampanaGastoServiceTest {
         assertThat(resumen.getCantidadPreventas()).isEqualTo(2);
         assertThat(resumen.getCantidadVentas()).isEqualTo(1);
         assertThat(resumen.getCostoTotal()).isEqualByComparingTo("30");
+    }
+
+    @Test
+    void listaRegistrosDelPeriodoMarcandoElCierreDeCadaDia() {
+        Campana campana = campana(Instant.parse("2026-09-01T05:00:00Z"));
+        GastoCampana manana = GastoCampana.builder().id(1L).campana(campana)
+                .reportedAt(LocalDateTime.of(2026, 9, 23, 10, 0)).leadsReportados(5).costoTotal(BigDecimal.TEN).build();
+        GastoCampana tarde = GastoCampana.builder().id(2L).campana(campana)
+                .reportedAt(LocalDateTime.of(2026, 9, 23, 15, 0)).leadsReportados(8).costoTotal(BigDecimal.valueOf(30)).build();
+        GastoCampana diaSiguiente = GastoCampana.builder().id(3L).campana(campana)
+                .reportedAt(LocalDateTime.of(2026, 9, 24, 23, 59)).leadsReportados(12).costoTotal(BigDecimal.valueOf(45)).build();
+        when(registroRepository.findByCampanaProveedorIdAndReportedAtGreaterThanEqualAndReportedAtLessThanOrderByReportedAtAscIdAsc(
+                eq(1L), any(), any())).thenReturn(List.of(manana, tarde, diaSiguiente));
+
+        List<CampanaGastoRegistroResponse> registros = service.listarRegistrosPeriodo(
+                LocalDate.of(2026, 9, 23), LocalDate.of(2026, 9, 24), 1L);
+
+        assertThat(registros).extracting(CampanaGastoRegistroResponse::getId).containsExactly(3L, 2L, 1L);
+        assertThat(registros).extracting(CampanaGastoRegistroResponse::isCierreDelDia).containsExactly(true, true, false);
+        assertThat(registros.get(1).getLeadsReportados()).isEqualTo(8);
+        assertThat(registros.get(1).getNombreCampana()).isEqualTo("Campaña prueba");
     }
 
     private Campana campana(Instant createdAt) {

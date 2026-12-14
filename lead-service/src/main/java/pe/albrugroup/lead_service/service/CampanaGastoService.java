@@ -10,6 +10,7 @@ import pe.albrugroup.lead_service.entity.request.ActualizarGastoCampanaRequest;
 import pe.albrugroup.lead_service.entity.request.CampanaGastoRequest;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoCampanaResumenResponse;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoRegistroEstadoResponse;
+import pe.albrugroup.lead_service.entity.response.CampanaGastoRegistroResponse;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoResponse;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoResumenDiarioResponse;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoResumenMensualResponse;
@@ -230,6 +231,32 @@ public class CampanaGastoService {
                 .cantidadPreventas(totalPreventas(campanas)).cantidadVentas(totalVentas(campanas))
                 .costoTotal(totalCosto(campanas)).ultimoReportedAt(ultimoReportedAt(campanas))
                 .campanas(campanas).build();
+    }
+
+    /**
+     * Registros de gasto tal como se cargaron (drawer "Ver gastos"), más recientes primero. Marca el último de
+     * cada campaña y día, que es el cierre que usa Finanzas: sirve para detectar días cerrados temprano.
+     */
+    public List<CampanaGastoRegistroResponse> listarRegistrosPeriodo(
+            LocalDate fechaDesde, LocalDate fechaHasta, Long idProveedor) {
+        validarPeriodo(fechaDesde, fechaHasta);
+        List<GastoCampana> registros = registrosPorPeriodo(rangoPeriodo(fechaDesde, fechaHasta), idProveedor);
+        Set<Long> cierres = registrosPorCampana(registros).values().stream()
+                .flatMap(porCampana -> ultimosPorDia(porCampana).values().stream())
+                .map(GastoCampana::getId)
+                .collect(Collectors.toSet());
+        return registros.stream()
+                .sorted(Comparator.comparing(GastoCampana::getReportedAt).thenComparing(GastoCampana::getId).reversed())
+                .map(registro -> CampanaGastoRegistroResponse.builder()
+                        .id(registro.getId())
+                        .idCampana(registro.getCampana().getId())
+                        .nombreCampana(registro.getCampana().getNombre())
+                        .reportedAt(registro.getReportedAt())
+                        .leadsReportados(registro.getLeadsReportados())
+                        .costoTotal(registro.getCostoTotal())
+                        .cierreDelDia(cierres.contains(registro.getId()))
+                        .build())
+                .toList();
     }
 
     private void validarReportedAt(Campana campana, LocalDateTime reportedAt) {

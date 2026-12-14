@@ -77,6 +77,17 @@ export type CampanaGastoResponse = {
   updatedAt?: string;
 };
 
+/** Registro de gasto tal como se cargó (drawer "Ver gastos"). `cierreDelDia`: último de la campaña ese día. */
+export type CampanaGastoRegistroResponse = {
+  id: number;
+  idCampana: number;
+  nombreCampana: string;
+  reportedAt: string;
+  leadsReportados: number;
+  costoTotal: number;
+  cierreDelDia: boolean;
+};
+
 export type CampanaGastoRegistroEstadoResponse = {
   esPrimerRegistroDelDia: boolean;
   fechaMinima?: string | null;
@@ -414,6 +425,16 @@ export class CommunityLeadService {
     return this.http.get<CampanaGastoResponse[]>(`${this.leadUrl}/campanas/${idCampana}/gastos`, {
       params: this.optionalDateParam('fecha', fecha)
     });
+  }
+
+  listarRegistrosGastoPeriodo(
+    fechaDesde: string,
+    fechaHasta: string,
+    idProveedor?: number | null
+  ): Observable<CampanaGastoRegistroResponse[]> {
+    let params = new HttpParams().set('fechaDesde', fechaDesde).set('fechaHasta', fechaHasta);
+    if (idProveedor != null) params = params.set('idProveedor', idProveedor);
+    return this.http.get<CampanaGastoRegistroResponse[]>(`${this.leadUrl}/campanas/gastos/registros`, { params });
   }
 
   listarCierresDiariosCampanaPeriodo(

@@ -58,6 +58,10 @@
   <section class="finance-overview" aria-label="Resúmenes financieros">
     <app-section-header title="Lectura financiera" description="Cierres del periodo consultado frente al acumulado del mes actual.">
       @if (allowExpenseRegistration()) {
+        <button class="finance-recharge-link" type="button" (click)="facade.openExpenseDrawer()">
+          <i class="pi pi-receipt" aria-hidden="true"></i>
+          Ver gastos
+        </button>
         <button class="finance-recharge-link" type="button" (click)="facade.openRechargeDrawer()">
           <i class="pi pi-wallet" aria-hidden="true"></i>
           Ver recargas
@@ -323,6 +327,115 @@
     </form>
   </p-dialog>
 }
+
+<p-drawer
+  [visible]="facade.expenseDrawerVisible()"
+  position="right"
+  [style]="{ width: 'min(56rem, 96vw)' }"
+  styleClass="finance-expense-drawer"
+  (visibleChange)="!$event && facade.closeExpenseDrawer()"
+>
+  <ng-template #header>
+    <div class="finance-drawer-header">
+      <strong>Gastos</strong>
+      <span>{{ facade.expenseRangeLabel() }} · {{ facade.expenseClosures().length }} cierres</span>
+    </div>
+  </ng-template>
+  <div class="finance-recharge-filters">
+    <div class="finance-recharge-filter">
+      <span class="finance-control-label">Proveedor</span>
+      <p-selectButton
+        [options]="facade.rechargeProviderOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [ngModel]="facade.expenseProviderId()"
+        [ngModelOptions]="{ standalone: true }"
+        (onChange)="onExpenseProviderChange($event.value)"
+      />
+    </div>
+    <div class="finance-recharge-filter">
+      <span class="finance-control-label">Campaña</span>
+      <p-select
+        [options]="facade.expenseCampaignOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [filter]="true"
+        filterBy="label"
+        [ngModel]="facade.expenseCampaignId()"
+        [ngModelOptions]="{ standalone: true }"
+        (onChange)="onExpenseCampaignChange($event.value)"
+        appendTo="body"
+      />
+    </div>
+    <div class="finance-recharge-filter">
+      <span class="finance-control-label">Periodo</span>
+      <app-period-selector
+        [periodo]="facade.expensePeriod()"
+        [dia]="facade.expenseDay()"
+        [hasta]="facade.expenseUntil()"
+        (periodoChange)="onExpensePeriodChange($event)"
+        (rangoChange)="onExpenseRangeChange($event)"
+      />
+    </div>
+  </div>
+  <div class="finance-expense-table">
+    <p-table [value]="facade.expenseClosures()" [loading]="facade.isLoadingExpenses()" [scrollable]="true" scrollHeight="flex" styleClass="finance-table finance-table--history" [tableStyle]="{ 'min-width': '640px' }">
+      <ng-template #header>
+        <tr>
+          <th><span class="finance-hint" pTooltip="Hora del último registro de la campaña ese día: es el que Finanzas toma como total del día." tooltipPosition="top" tabindex="0">Hora de cierre</span></th>
+          <th>Campaña</th>
+          <th>Gasto</th>
+          <th>Leads Meta</th>
+          <th>Registros</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-row let-rowIndex="rowIndex">
+        @let key = facade.expenseKey(row);
+        @let dayRecords = facade.expenseDayRecords().get(key) ?? [];
+        @let expanded = facade.expandedExpenseKey() === key;
+        @if (facade.startsExpenseDay(rowIndex)) {
+          <tr class="finance-expense-day" [class.is-first]="rowIndex === 0">
+            <td colspan="5">{{ facade.expenseDayLabel(row) }}</td>
+          </tr>
+        }
+        <tr>
+          <td class="finance-data">{{ facade.reportTime(row.reportedAt) }}</td>
+          <td class="finance-data">{{ row.nombreCampana }}</td>
+          <td class="finance-data">{{ facade.money(row.costoTotal) }}</td>
+          <td class="finance-data">{{ count(row.leadsReportados) }}</td>
+          <td class="finance-data">
+            <button class="finance-history-button" type="button" [attr.aria-expanded]="expanded" (click)="facade.toggleExpenseHistory(row)">
+              <i class="pi" [class.pi-chevron-down]="!expanded" [class.pi-chevron-up]="expanded" aria-hidden="true"></i>
+              Histórico ({{ dayRecords.length }})
+            </button>
+          </td>
+        </tr>
+        @if (expanded) {
+          <tr class="finance-expense-history">
+            <td colspan="5">
+              <table class="finance-expense-history__table">
+                <thead><tr><th>Hora</th><th>Gasto</th><th>Leads Meta</th></tr></thead>
+                <tbody>
+                  @for (record of dayRecords; track record.id) {
+                    <tr [class.is-close]="record.cierreDelDia">
+                      <td>{{ facade.reportTime(record.reportedAt) }}@if (record.cierreDelDia) { <span class="finance-expense-close">Cierre</span> }</td>
+                      <td>{{ facade.money(record.costoTotal) }}</td>
+                      <td>{{ count(record.leadsReportados) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </td>
+          </tr>
+        }
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr><td colspan="5" class="finance-empty">No hay gastos registrados en este periodo.</td></tr>
+      </ng-template>
+    </p-table>
+  </div>
+</p-drawer>
 
 <p-drawer
   [visible]="facade.rechargeDrawerVisible()"
