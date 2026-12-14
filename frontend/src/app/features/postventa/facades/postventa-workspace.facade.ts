@@ -538,14 +538,16 @@ export class PostventaWorkspaceFacade {
       Servicio: 'estadoServicio'
     };
     const selectedParents = this.selectedSemaforoParents();
-    const selectedChildren = this.selectedSemaforoChildren();
+    // Cada estado (ACTIVO, VENCIDA, ...) es un nodo de primer nivel del tree-select: al marcarlo
+    // llega en `parents`, no en `children`. Se consideran ambas listas.
+    const selectedKeys = new Set([...selectedParents, ...this.selectedSemaforoChildren()]);
     for (const group of this.semaforoGroups) {
       const paramKey = SEMAFORO_GROUP_KEYS[group.label];
       if (!paramKey) continue;
       if (selectedParents.includes(group.label)) {
         result[paramKey] = group.nodes.map(n => n.key);
       } else {
-        const childKeys = group.nodes.filter(n => selectedChildren.includes(n.key)).map(n => n.key);
+        const childKeys = group.nodes.filter(n => selectedKeys.has(n.key)).map(n => n.key);
         if (childKeys.length > 0) {
           result[paramKey] = childKeys;
         }

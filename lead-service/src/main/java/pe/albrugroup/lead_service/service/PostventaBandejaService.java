@@ -3,6 +3,7 @@ package pe.albrugroup.lead_service.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.albrugroup.lead_service.entity.CalendarioFacturacionPostventa;
@@ -102,7 +103,8 @@ public class PostventaBandejaService {
             LocalDate fechaDesde,
             LocalDate fechaHasta
     ) {
-        Pageable pageable = paginationService.toPageable(normalizarOrden(pageRequest), BANDEJA_SORT_FIELDS);
+        Pageable pageable = conDesempateEstable(
+                paginationService.toPageable(normalizarOrden(pageRequest), BANDEJA_SORT_FIELDS));
         ProveedorScopeService.Scope scope = postventaAsesorProveedorService.resolverScopeActual();
         if (scope.vacio()) {
             return PageResponse.from(Page.empty(pageable));
@@ -324,6 +326,20 @@ public class PostventaBandejaService {
                 LocalDate.now(),
                 pageable
         );
+    }
+
+    /**
+     * fechaInstalacion (y los otros campos de orden) tienen muchos empates; sin un desempate unico
+     * Postgres puede devolver la misma fila en dos paginas y omitir otra.
+     */
+    private static Pageable conDesempateEstable(Pageable pageable) {
+        Sort sort = pageable.getSort();
+        if (sort.getOrderFor("id") != null) {
+            return pageable;
+        }
+        Sort.Direction direccion = sort.stream().findFirst().map(Sort.Order::getDirection).orElse(Sort.Direction.DESC);
+        return org.springframework.data.domain.PageRequest.of(
+                pageable.getPageNumber(), pageable.getPageSize(), sort.and(Sort.by(direccion, "id")));
     }
 
     private static List<String> nombresFiltro(List<? extends Enum<?>> valores) {
