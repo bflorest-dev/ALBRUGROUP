@@ -1,18 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="e3f53acc-e56a-483a-9bd8-4a08f240b0f7" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/frontend/src/app/features/personal/components/employee-seniority-report-drawer/employee-seniority-report-drawer.component.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/app/features/personal/components/employee-seniority-report-drawer/employee-seniority-report-drawer.component.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/app/features/personal/components/employee-seniority-report-drawer/employee-seniority-report-drawer.component.scss" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/app/features/personal/components/employee-seniority-report-drawer/employee-seniority-report-drawer.component.scss" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/app/features/personal/components/employee-seniority-report-drawer/employee-seniority-report-drawer.component.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/app/features/personal/components/employee-seniority-report-drawer/employee-seniority-report-drawer.component.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/app/features/personal/pages/personal-workspace-page/personal-workspace-page.component.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/app/features/personal/pages/personal-workspace-page/personal-workspace-page.component.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/app/features/personal/pages/personal-workspace-page/personal-workspace-page.component.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/app/features/personal/pages/personal-workspace-page/personal-workspace-page.component.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/app/features/personal/services/personal-reports.service.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/app/features/personal/services/personal-reports.service.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/controller/EmpleadoController.java" beforeDir="false" afterPath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/controller/EmpleadoController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/service/EmpleadoAntiguedadExcelService.java" beforeDir="false" afterPath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/service/EmpleadoAntiguedadExcelService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/service/EmpleadoService.java" beforeDir="false" afterPath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/service/EmpleadoService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/usecase/IEmpleado.java" beforeDir="false" afterPath="$PROJECT_DIR$/rrhh-service/src/main/java/pe/albrugroup/rrhh_service/usecase/IEmpleado.java" afterDir="false" />
-    </list>
+    <list default="true" id="e3f53acc-e56a-483a-9bd8-4a08f240b0f7" name="Changes" comment="" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />

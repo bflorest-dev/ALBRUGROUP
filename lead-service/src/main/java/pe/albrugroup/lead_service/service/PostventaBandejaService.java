@@ -102,9 +102,6 @@ public class PostventaBandejaService {
             LocalDate fechaDesde,
             LocalDate fechaHasta
     ) {
-        boolean hasSemaforoFilters = hasElements(estadoCliente) || hasElements(estadoCredenciales)
-                || hasElements(estadoPago) || hasElements(estadoServicio);
-
         Pageable pageable = paginationService.toPageable(normalizarOrden(pageRequest), BANDEJA_SORT_FIELDS);
         ProveedorScopeService.Scope scope = postventaAsesorProveedorService.resolverScopeActual();
         if (scope.vacio()) {
@@ -119,7 +116,8 @@ public class PostventaBandejaService {
         LocalDate hasta = busquedaActiva ? FECHA_MAX : (fechaHasta != null ? fechaHasta : FECHA_MAX);
 
         Page<CalendarioFacturacionPostventa> calendarios = listarCalendarios(
-                mesCorteBase, numeroCorteBase, buscarNorm, desde, hasta, pageable, scope
+                mesCorteBase, numeroCorteBase, buscarNorm, desde, hasta, pageable, scope,
+                estadoCliente, estadoCredenciales, estadoPago, estadoServicio
         );
 
         List<Long> leadIds = calendarios.getContent().stream()
@@ -133,30 +131,6 @@ public class PostventaBandejaService {
         Map<Long, PeriodoFacturacionPostventa> periodosVigentes = obtenerPeriodosVigentes(leadIds);
         Map<Long, UltimaGestion> ultimasGestiones = obtenerUltimasGestiones(leadIds);
 
-        List<LeadPostventaBandejaResponse> responses = calendarios.getContent().stream()
-                .map(calendario -> toResponse(
-                        calendario,
-                        ultimasEncuestas.get(calendario.getLead().getId()),
-                        asesoresVentas.get(calendario.getLead().getId()),
-                        estadosPlataforma.getOrDefault(calendario.getLead().getId(), EstadoPlataformaDigitalLead.NO_ENTREGADA),
-                        periodosVigentes.get(calendario.getLead().getId()),
-                        ultimasGestiones.get(calendario.getLead().getId())
-                ))
-                .toList();
-
-        if (hasSemaforoFilters) {
-            List<LeadPostventaBandejaResponse> filtered = responses.stream()
-                    .filter(r -> matchesSemaforo(r, estadoCliente, estadoCredenciales, estadoPago, estadoServicio))
-                    .toList();
-            return PageResponse.<LeadPostventaBandejaResponse>builder()
-                    .content(filtered)
-                    .totalElements((long) filtered.size())
-                    .totalPages(1)
-                    .page(0)
-                    .size(filtered.size())
-                    .build();
-        }
-
         Page<LeadPostventaBandejaResponse> responsePage = calendarios.map(calendario -> toResponse(
                 calendario,
                 ultimasEncuestas.get(calendario.getLead().getId()),
@@ -167,20 +141,6 @@ public class PostventaBandejaService {
         ));
 
         return PageResponse.from(responsePage);
-    }
-
-    private boolean matchesSemaforo(
-            LeadPostventaBandejaResponse r,
-            List<EstadoClientePostventa> estadoCliente,
-            List<EstadoCredencialesPostventa> estadoCredenciales,
-            List<EstadoPagoPeriodoPostventa> estadoPago,
-            List<EstadoServicioPostventa> estadoServicio
-    ) {
-        if (hasElements(estadoCliente) && !estadoCliente.contains(r.getEstadoCliente())) return false;
-        if (hasElements(estadoCredenciales) && !estadoCredenciales.contains(r.getEstadoCredenciales())) return false;
-        if (hasElements(estadoPago) && !estadoPago.contains(r.getEstadoPago())) return false;
-        if (hasElements(estadoServicio) && !estadoServicio.contains(r.getEstadoServicio())) return false;
-        return true;
     }
 
     private static boolean hasElements(List<?> list) {
@@ -331,24 +291,46 @@ public class PostventaBandejaService {
             LocalDate fechaDesde,
             LocalDate fechaHasta,
             Pageable pageable,
-            ProveedorScopeService.Scope scope
+            ProveedorScopeService.Scope scope,
+            List<EstadoClientePostventa> estadoCliente,
+            List<EstadoCredencialesPostventa> estadoCredenciales,
+            List<EstadoPagoPeriodoPostventa> estadoPago,
+            List<EstadoServicioPostventa> estadoServicio
     ) {
-        if (!scope.restringido()) {
-            return mesCorteBase == null || numeroCorteBase == null
-                    ? calendarioRepository.listarBandejaPostventa(
-                            Etapa.POSTVENTA, buscar, fechaDesde, fechaHasta, pageable)
-                    : calendarioRepository.listarBandejaPostventaPorCorte(
-                            Etapa.POSTVENTA, mesCorteBase, numeroCorteBase,
-                            buscar, fechaDesde, fechaHasta, pageable);
+        // Los semaforos se filtran en la query (antes de paginar) para que totalElements y
+        // totalPages reflejen todas las coincidencias, no solo las de la pagina actual.
+        boolean porCorte = mesCorteBase != null && numeroCorteBase != null;
+        boolean filtrarCliente = hasElements(estadoCliente);
+        return calendarioRepository.listarBandejaPostventa(
+                Etapa.POSTVENTA,
+                porCorte,
+                porCorte ? mesCorteBase : FECHA_MIN,
+                porCorte ? numeroCorteBase : -1,
+                scope.restringido(),
+                scope.idsParaQuery(),
+                scope.nombresParaQuery(),
+                buscar,
+                fechaDesde,
+                fechaHasta,
+                filtrarCliente,
+                filtrarCliente ? estadoCliente : List.of(EstadoClientePostventa.ACTIVO),
+                filtrarCliente && estadoCliente.contains(EstadoClientePostventa.ACTIVO),
+                hasElements(estadoCredenciales),
+                nombresFiltro(estadoCredenciales),
+                hasElements(estadoPago),
+                nombresFiltro(estadoPago),
+                hasElements(estadoServicio),
+                nombresFiltro(estadoServicio),
+                LocalDate.now(),
+                pageable
+        );
+    }
+
+    private static List<String> nombresFiltro(List<? extends Enum<?>> valores) {
+        if (!hasElements(valores)) {
+            return List.of("__SIN_FILTRO__");
         }
-        return mesCorteBase == null || numeroCorteBase == null
-                ? calendarioRepository.listarBandejaPostventaPorProveedores(
-                        Etapa.POSTVENTA, scope.idsParaQuery(), scope.nombresParaQuery(),
-                        buscar, fechaDesde, fechaHasta, pageable)
-                : calendarioRepository.listarBandejaPostventaPorCorteYProveedores(
-                        Etapa.POSTVENTA, mesCorteBase, numeroCorteBase,
-                        scope.idsParaQuery(), scope.nombresParaQuery(),
-                        buscar, fechaDesde, fechaHasta, pageable);
+        return valores.stream().map(Enum::name).distinct().toList();
     }
 
     private PageRequest normalizarOrden(PageRequest request) {
