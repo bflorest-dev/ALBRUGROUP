@@ -64,4 +64,10 @@ describe('rutas ADMIN de plataformas', () => {
     expect(route?.canActivate).toBeUndefined();
     expect(route?.component?.name).toBe('NoRoleWorkspacePageComponent');
   });
+
+  it('no expone rutas propias para COMMUNITY_JUNIOR', () => {
+    expect(PLATFORM_ROUTES.some((route) =>
+      (route.data?.['roles'] as string[] | undefined)?.includes('COMMUNITY_JUNIOR')
+    )).toBe(false);
+  });
 });

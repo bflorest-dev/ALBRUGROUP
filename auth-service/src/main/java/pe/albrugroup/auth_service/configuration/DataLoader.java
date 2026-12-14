@@ -458,6 +458,13 @@ public class DataLoader {
         );
         saveRol("COMMUNITY", "Marketing - Generacion y apoyo comercial", communityPermisos);
 
+        // COMMUNITY JUNIOR
+        Set<Permiso> communityJuniorPermisos = Set.of(
+                getPermiso("READ_ASISTENCIAS_SELF"),
+                getPermiso("UPDATE_ASISTENCIAS")
+        );
+        saveRol("COMMUNITY_JUNIOR", "Community Junior - Acceso basico y asistencia", communityJuniorPermisos);
+
         // GTR
         Set<Permiso> asesorGtrPermisos = Set.of(
                 getPermiso("READ_CAMPANA"),

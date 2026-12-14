@@ -15,12 +15,10 @@ import pe.albrugroup.lead_service.entity.response.CampanaGastoResponse;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoResumenPeriodoResponse;
 import pe.albrugroup.lead_service.repository.CampanaRepository;
 import pe.albrugroup.lead_service.repository.EquipoProveedorRepository;
-import pe.albrugroup.lead_service.repository.EventoRepository;
 import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository;
 import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository.ClicCampana;
 import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository.ConversionAtribuida;
 import pe.albrugroup.lead_service.repository.GastoCampanaRepository;
-import pe.albrugroup.lead_service.repository.LeadEtapaResumenRepository;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -44,8 +42,6 @@ class CampanaGastoServiceTest {
     @Mock private GastoCampanaRepository registroRepository;
     @Mock private CampanaRepository campanaRepository;
     @Mock private EquipoProveedorRepository equipoProveedorRepository;
-    @Mock private EventoRepository eventoRepository;
-    @Mock private LeadEtapaResumenRepository leadEtapaResumenRepository;
     @Mock private FinanzasCampanaQueryRepository finanzasRepository;
 
     @InjectMocks private CampanaGastoService service;
@@ -62,10 +58,6 @@ class CampanaGastoServiceTest {
             gasto.setId(7L);
             return gasto;
         });
-        when(registroRepository.save(any(GastoCampana.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(eventoRepository.contarRegistrosPorCampanaYRango(anyLong(), any(), any(), any())).thenReturn(4L);
-        when(leadEtapaResumenRepository.contarPreventasPorCampanaYRango(anyLong(), any(), any(), any(), any())).thenReturn(3L);
-        when(leadEtapaResumenRepository.contarVentasPorCampanaYRango(anyLong(), any(), any(), any(), any(), any())).thenReturn(2L);
         // Lima 16:30 = 21:30Z. Lo posterior al reporte no entra en la respuesta del registro intradia.
         when(finanzasRepository.listarClics(any(), any(), isNull(), eq(1L))).thenReturn(List.of(
                 new ClicCampana(1L, 10L, Instant.parse("2026-09-23T13:00:00Z")),
@@ -134,26 +126,6 @@ class CampanaGastoServiceTest {
     }
 
     @Test
-    void recalculaSoloElUltimoRegistroDeCadaDia() {
-        Campana campana = campana(Instant.parse("2026-09-20T05:00:00Z"));
-        GastoCampana intermedio = GastoCampana.builder().id(8L).campana(campana)
-                .reportedAt(LocalDateTime.of(2026, 9, 23, 9, 0)).cantidadPreventas(1).build();
-        GastoCampana ultimo = GastoCampana.builder().id(9L).campana(campana)
-                .reportedAt(LocalDateTime.of(2026, 9, 23, 18, 0)).cantidadPreventas(2).build();
-        when(registroRepository.findAllByOrderByReportedAtAscIdAsc()).thenReturn(List.of(intermedio, ultimo));
-        when(leadEtapaResumenRepository.contarPreventasPorCampanaYRango(anyLong(), any(), any(), any(), any())).thenReturn(6L);
-        when(leadEtapaResumenRepository.contarVentasPorCampanaYRango(anyLong(), any(), any(), any(), any(), any())).thenReturn(4L);
-
-        int recalculados = service.recalcularUltimosRegistrosHistoricos();
-
-        assertThat(recalculados).isEqualTo(1);
-        assertThat(intermedio.getCantidadVentas()).isNull();
-        assertThat(ultimo.getCantidadPreventas()).isEqualTo(6);
-        assertThat(ultimo.getCantidadVentas()).isEqualTo(4);
-        verify(registroRepository).saveAllAndFlush(List.of(intermedio, ultimo));
-    }
-
-    @Test
     void resumenDelPeriodoUsaEmbudoEnVivoEIncluyeCampanasSinGasto() {
         Campana conGasto = campana(Instant.parse("2026-09-01T05:00:00Z"));
         Campana sinGasto = new Campana();
@@ -161,10 +133,10 @@ class CampanaGastoServiceTest {
         sinGasto.setNombre("Sin gasto");
         GastoCampana intermedio = GastoCampana.builder().id(1L).campana(conGasto)
                 .reportedAt(LocalDateTime.of(2026, 9, 23, 10, 0)).leadsReportados(5)
-                .costoTotal(BigDecimal.valueOf(10)).leadsReales(99).cantidadPreventas(99).build();
+                .costoTotal(BigDecimal.valueOf(10)).build();
         GastoCampana cierre = GastoCampana.builder().id(2L).campana(conGasto)
                 .reportedAt(LocalDateTime.of(2026, 9, 23, 18, 0)).leadsReportados(8)
-                .costoTotal(BigDecimal.valueOf(30)).leadsReales(99).cantidadPreventas(99).build();
+                .costoTotal(BigDecimal.valueOf(30)).build();
         when(registroRepository.findByCampanaProveedorIdAndReportedAtGreaterThanEqualAndReportedAtLessThanOrderByReportedAtAscIdAsc(
                 eq(1L), any(), any())).thenReturn(List.of(intermedio, cierre));
         when(finanzasRepository.listarClics(any(), any(), eq(1L), isNull())).thenReturn(List.of(

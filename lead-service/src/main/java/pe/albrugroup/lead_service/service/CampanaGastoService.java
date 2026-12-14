@@ -6,8 +6,6 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.albrugroup.lead_service.configuration.OperationalDateTime;
 import pe.albrugroup.lead_service.entity.Campana;
 import pe.albrugroup.lead_service.entity.GastoCampana;
-import pe.albrugroup.lead_service.entity.enums.Accion;
-import pe.albrugroup.lead_service.entity.enums.Etapa;
 import pe.albrugroup.lead_service.entity.request.ActualizarGastoCampanaRequest;
 import pe.albrugroup.lead_service.entity.request.CampanaGastoRequest;
 import pe.albrugroup.lead_service.entity.response.CampanaGastoCampanaResumenResponse;
@@ -19,12 +17,10 @@ import pe.albrugroup.lead_service.entity.response.CampanaGastoResumenPeriodoResp
 import pe.albrugroup.lead_service.exception.BadRequestException;
 import pe.albrugroup.lead_service.exception.NotFoundException;
 import pe.albrugroup.lead_service.repository.CampanaRepository;
-import pe.albrugroup.lead_service.repository.EventoRepository;
 import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository;
 import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository.ClicCampana;
 import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository.ConversionAtribuida;
 import pe.albrugroup.lead_service.repository.GastoCampanaRepository;
-import pe.albrugroup.lead_service.repository.LeadEtapaResumenRepository;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -53,23 +49,14 @@ import java.util.stream.Stream;
  * informó en ese momento). Los cierres diarios de un periodo y todos los resúmenes cuentan el día completo,
  * para que la suma de los días cuadre con el total. Las campañas con clics pero sin gasto cargado aparecen
  * con costo 0.</p>
- *
- * <p>Transición: las columnas {@code leads_reales}, {@code cantidad_preventas} y {@code cantidad_ventas}
- * se siguen escribiendo al guardar (son NOT NULL y permiten revertir) pero ya no se leen. Se borran en la
- * Fase 5 del plan 63.</p>
  */
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class CampanaGastoService {
 
-    private static final String TIPIFICACION_PREVENTA = "PREVENTA";
-    private static final String TIPIFICACION_INSTALADO = "INSTALADO";
-
     private final GastoCampanaRepository registroRepository;
     private final CampanaRepository campanaRepository;
-    private final EventoRepository eventoRepository;
-    private final LeadEtapaResumenRepository leadEtapaResumenRepository;
     private final FinanzasCampanaQueryRepository finanzasRepository;
 
     @Transactional
@@ -81,15 +68,10 @@ public class CampanaGastoService {
         GastoCampana registro = GastoCampana.builder()
                 .campana(campana)
                 .leadsReportados(request.getLeadsReportados())
-                .leadsReales(0)
-                .cantidadPreventas(0)
-                .cantidadVentas(0)
                 .costoTotal(request.getCostoTotal())
                 .reportedAt(request.getReportedAt())
                 .build();
-        GastoCampana saved = registroRepository.saveAndFlush(registro);
-        aplicarMetricasActuales(saved);
-        GastoCampana guardado = registroRepository.save(saved);
+        GastoCampana guardado = registroRepository.saveAndFlush(registro);
         return toRegistroResponse(guardado, metricasIntradia(guardado));
     }
 
@@ -111,7 +93,6 @@ public class CampanaGastoService {
         registro.setLeadsReportados(request.getLeadsReportados());
         registro.setCostoTotal(request.getCostoTotal());
         validarLeadsContraRegistroAnterior(idCampana, registro);
-        aplicarMetricasActuales(registro);
         GastoCampana guardado = registroRepository.saveAndFlush(registro);
         return toRegistroResponse(guardado, metricasIntradia(guardado));
     }
@@ -249,49 +230,6 @@ public class CampanaGastoService {
                 .cantidadPreventas(totalPreventas(campanas)).cantidadVentas(totalVentas(campanas))
                 .costoTotal(totalCosto(campanas)).ultimoReportedAt(ultimoReportedAt(campanas))
                 .campanas(campanas).build();
-    }
-
-    /** Recalcula solo el ultimo registro de cada dia y deja null ventas en los intermedios historicos. */
-    @Transactional
-    public int recalcularUltimosRegistrosHistoricos() {
-        List<GastoCampana> registros = registroRepository.findAllByOrderByReportedAtAscIdAsc();
-        Map<String, GastoCampana> ultimos = new LinkedHashMap<>();
-        for (GastoCampana registro : registros) {
-            String clave = registro.getCampana().getId() + "|" + registro.getReportedAt().toLocalDate();
-            ultimos.put(clave, registro);
-        }
-        int recalculados = 0;
-        for (GastoCampana registro : registros) {
-            String clave = registro.getCampana().getId() + "|" + registro.getReportedAt().toLocalDate();
-            if (ultimos.get(clave).getId().equals(registro.getId())) {
-                recalcularFunnel(registro);
-                recalculados++;
-            } else {
-                registro.setCantidadVentas(null);
-            }
-        }
-        registroRepository.saveAllAndFlush(registros);
-        return recalculados;
-    }
-
-    private void aplicarMetricasActuales(GastoCampana registro) {
-        RangoFechas rango = rangoDia(registro.getReportedAt().toLocalDate());
-        Instant hasta = registro.getReportedAt().atZone(OperationalDateTime.ZONE).toInstant();
-        Long idCampana = registro.getCampana().getId();
-        registro.setLeadsReales((int) eventoRepository.contarRegistrosPorCampanaYRango(
-                idCampana, Accion.REGISTRO, rango.inicioInstant(), hasta));
-        recalcularFunnel(registro);
-    }
-
-    private void recalcularFunnel(GastoCampana registro) {
-        Long idCampana = registro.getCampana().getId();
-        RangoFechas rango = rangoDia(registro.getReportedAt().toLocalDate());
-        Instant reportadoHasta = registro.getReportedAt().atZone(OperationalDateTime.ZONE).toInstant();
-        registro.setCantidadPreventas((int) leadEtapaResumenRepository.contarPreventasPorCampanaYRango(
-                idCampana, Etapa.PREVENTA, TIPIFICACION_PREVENTA, rango.inicioInstant(), reportadoHasta));
-        registro.setCantidadVentas((int) leadEtapaResumenRepository.contarVentasPorCampanaYRango(
-                idCampana, Etapa.PREVENTA, Etapa.VENTA, TIPIFICACION_INSTALADO,
-                rango.inicioInstant(), reportadoHasta));
     }
 
     private void validarReportedAt(Campana campana, LocalDateTime reportedAt) {

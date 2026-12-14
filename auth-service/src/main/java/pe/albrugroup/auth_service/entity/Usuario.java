@@ -73,7 +73,7 @@ public class Usuario {
 
     // Equipos a los que pertenece el usuario (partición de datos, ortogonal al rol).
     // Roles operativos: normalmente 1 equipo (ASESOR_VENTAS puede pertenecer a varios);
-    // ADMIN/COMMUNITY: sin equipo (acceso global por permiso).
+    // ADMIN/COMMUNITY/COMMUNITY_JUNIOR: sin equipo (acceso global o minimo por permisos).
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "usuario_equipo",

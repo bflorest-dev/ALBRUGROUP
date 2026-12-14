@@ -24,6 +24,8 @@ class CategoriaPersonalTest {
                 .isEqualTo(CategoriaPersonal.OPERATIVO);
         assertThat(CategoriaPersonal.desdePuestoTrabajo(PuestoTrabajo.OJT))
                 .isEqualTo(CategoriaPersonal.OPERATIVO);
+        assertThat(CategoriaPersonal.desdePuestoTrabajo(PuestoTrabajo.COMMUNITY_JUNIOR))
+                .isEqualTo(CategoriaPersonal.OPERATIVO);
     }
 
     @Test

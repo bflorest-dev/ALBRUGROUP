@@ -38,12 +38,6 @@ public class GastoCampana {
     private Campana campana;
     @Column(nullable = false)
     private Integer leadsReportados;
-    @Column(nullable = false)
-    private Integer leadsReales;
-    @Column(nullable = false)
-    private Integer cantidadPreventas;
-    @Column
-    private Integer cantidadVentas;
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal costoTotal;
     @Column(name = "reported_at", nullable = false)

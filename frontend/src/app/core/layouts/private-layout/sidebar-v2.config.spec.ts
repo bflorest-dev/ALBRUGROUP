@@ -21,6 +21,12 @@ describe('sidebar V2 role configuration', () => {
     ]);
   });
 
+  it('mantiene navegación genérica para COMMUNITY_JUNIOR sin agregar tabs de negocio', () => {
+    expect(sidebarDomainsForRole('COMMUNITY_JUNIOR')).toEqual([
+      expect.objectContaining({ id: 'workspace', label: 'Espacio de trabajo' })
+    ]);
+  });
+
   it('mantiene un dominio genérico para usuarios sin rol', () => {
     expect(sidebarDomainsForRole(null)).toEqual([
       expect.objectContaining({ id: 'workspace', label: 'Espacio de trabajo' })

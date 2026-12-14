@@ -766,7 +766,7 @@ export class PersonalWorkspaceFacade implements OnDestroy {
   private inferCategory(role: string): 'OPERATIVO' | 'ESTRUCTURAL' {
     return ['ASESOR_GTR', 'SUPERVISOR_GTR', 'ASESOR_VENTAS', 'SUPERVISOR_VENTAS', 'OJT', 'FREELANCE',
       'ASESOR_BACKOFFICE', 'SUPERVISOR_BACKOFFICE', 'ASESOR_POSTVENTA', 'SUPERVISOR_POSTVENTA',
-      'MONITOR', 'COMMUNITY'].includes(role) ? 'OPERATIVO' : 'ESTRUCTURAL';
+      'MONITOR', 'COMMUNITY', 'COMMUNITY_JUNIOR'].includes(role) ? 'OPERATIVO' : 'ESTRUCTURAL';
   }
 
   private async loadEmployeeDirectory(): Promise<EmpleadoResponse[]> {

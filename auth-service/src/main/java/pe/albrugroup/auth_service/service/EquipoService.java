@@ -42,8 +42,8 @@ public class EquipoService implements IEquipo {
     private final SessionInvalidationService sessionInvalidationService;
 
         // Roles operativos: su acceso a datos se particiona por equipo. Por defecto pertenecen a
-    // exactamente un equipo (salvo los listados en ROLES_MULTIEQUIPO). ADMIN/COMMUNITY no
-    // son operativos (acceso global por permiso) y van sin equipo. BACKOFFICE y POSTVENTA ya NO se
+    // exactamente un equipo (salvo los listados en ROLES_MULTIEQUIPO). ADMIN/COMMUNITY/
+    // COMMUNITY_JUNIOR no requieren equipo. BACKOFFICE y POSTVENTA ya NO se
     // particionan por equipo sino por proveedor (ver ROLES_GESTIONADOS_POR_PROVEEDOR y lead-service).
     private static final Set<String> ROLES_OPERATIVOS = Set.of(
             "ASESOR_GTR",

@@ -19,6 +19,7 @@ describe('role.constants', () => {
   it('envia a un espacio seguro a usuarios sin rol o con rol aun no implementado', () => {
     expect(homeRouteForRole(null)).toBe(UNASSIGNED_ROLE_HOME_ROUTE);
     expect(homeRouteForRole('CONTADOR')).toBe(UNASSIGNED_ROLE_HOME_ROUTE);
+    expect(homeRouteForRole('COMMUNITY_JUNIOR')).toBe(UNASSIGNED_ROLE_HOME_ROUTE);
     expect(homeRouteForRole('ADMINISTRADOR')).toBe('/app/admin/dashboard');
   });
 });

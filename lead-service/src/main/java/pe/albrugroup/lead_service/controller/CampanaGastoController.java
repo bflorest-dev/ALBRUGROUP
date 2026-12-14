@@ -25,7 +25,6 @@ import pe.albrugroup.lead_service.entity.response.CampanaGastoResumenPeriodoResp
 import pe.albrugroup.lead_service.service.CampanaGastoService;
 
 import java.time.LocalDate;
-import java.util.Map;
 import java.util.List;
 
 @RestController
@@ -137,12 +136,5 @@ public class CampanaGastoController {
     ) {
         var resumen = campanaGastoService.obtenerResumenPeriodoGlobal(fechaDesde, fechaHasta, idProveedor);
         return ResponseEntity.status(HttpStatus.OK).body(resumen);
-    }
-
-    @PostMapping("/gastos/mantenimiento/recalcular-historicos")
-    @PreAuthorize("hasAuthority('RUN_LEAD_ETAPA_BACKFILL')")
-    public ResponseEntity<Map<String, Integer>> recalcularHistoricos() {
-        int recalculados = campanaGastoService.recalcularUltimosRegistrosHistoricos();
-        return ResponseEntity.ok(Map.of("registrosDiariosRecalculados", recalculados));
     }
 }

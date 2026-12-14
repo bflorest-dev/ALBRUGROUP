@@ -1,5 +1,6 @@
 const LABEL_OVERRIDES: Record<string, string> = {
   RRHH: 'RRHH',
+  COMMUNITY_JUNIOR: 'Community Junior',
   ASESOR_VENTAS: 'Asesor de Ventas',
   OJT: 'OJT',
   SUPERVISOR_VENTAS: 'Supervisor de Ventas',

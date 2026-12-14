@@ -99,7 +99,7 @@ const OPERATIVO_ORDER: readonly string[] = [
   'ASESOR_COBRANZA'
 ];
 const ESTRUCTURAL_ORDER: readonly string[] = [
-  'RRHH', 'RECLUTADOR', 'CAPACITADOR', 'COMMUNITY', 'MONITOR', 'DESARROLLADOR', 'CONTADOR'
+  'RRHH', 'RECLUTADOR', 'CAPACITADOR', 'COMMUNITY', 'COMMUNITY_JUNIOR', 'MONITOR', 'DESARROLLADOR', 'CONTADOR'
 ];
 // Etiquetas humanas por rol. Para áreas con un solo nivel (solo asesor) se usa el nombre del área;
 // Ventas distingue supervisor/asesor porque coexisten.
@@ -118,6 +118,7 @@ const ROLE_LABELS: Record<string, string> = {
   RECLUTADOR: 'Reclutador',
   CAPACITADOR: 'Capacitador',
   COMMUNITY: 'Community',
+  COMMUNITY_JUNIOR: 'Community Junior',
   MONITOR: 'Monitor',
   DESARROLLADOR: 'Desarrollador',
   CONTADOR: 'Contador'

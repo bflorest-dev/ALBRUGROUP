@@ -14,6 +14,7 @@ public enum PuestoTrabajo {
     DESARROLLADOR("developer"),
     CONTADOR("accountant"),
     COMMUNITY("community"),
+    COMMUNITY_JUNIOR("community-junior"),
     MONITOR("monitor"),
     SUPERVISOR_VENTAS("supsales"),
     ASESOR_VENTAS("sales"),
