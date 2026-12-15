@@ -21,6 +21,9 @@ import { FinanceWorkspaceFacade } from './finance-workspace.facade';
 import { CampanaGastoResumenMensualResponse, CampanaGastoResumenPeriodoResponse } from '../community/services/community-lead.service';
 import { FinanceRow, SnapshotFinanceRow, formatFinanceDisplay } from '../../shared/utils/campaign-finance.utils';
 
+/** Límites [azul, amarillo] del semáforo de costos; desde el segundo es rojo. */
+const COST_TONE_LIMITS = { lead: [8, 12], conversion: [40, 60] } as const;
+
 @Component({
   selector: 'app-finance-workspace',
   imports: [
@@ -70,7 +73,13 @@ export class FinanceWorkspaceComponent implements OnInit {
     ventas:
       'Leads que llegaron a INSTALADO. Cuentan en la campaña y el día de su último contacto antes de la preventa.',
     real:
-      'Datos del sistema calculados en vivo: contactos de campaña, y preventas y ventas atribuidas al último contacto.'
+      'Datos del sistema calculados en vivo: contactos de campaña, y preventas y ventas atribuidas al último contacto.',
+    gastoCampanas: 'Suma de los cierres diarios de gasto de las campañas (Meta) en el periodo.',
+    gastoCashback:
+      'Cashback de promociones de preventa de los leads instalados en el periodo (por fecha de instalación). ' +
+      'Mismo cálculo que la fila "Cashback promocional · Preventa" del dashboard financiero, en vivo.',
+    gastoTotal: 'Gasto real: gasto de campañas + gasto de cashback.',
+    costoVenta: 'Gasto total (campañas + cashback) entre ventas.'
   } as const;
 
   protected periodTitle(summary: CampanaGastoResumenPeriodoResponse | null): string {
@@ -100,6 +109,30 @@ export class FinanceWorkspaceComponent implements OnInit {
       return '—';
     }
     return `${((numerator / denominator) * 100).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+  }
+
+  /** Monto que puede no llegar (el cashback solo viene con permiso del dashboard financiero). */
+  protected optionalMoney(value: number | null | undefined): string {
+    return value === null || value === undefined ? '—' : this.facade.money(value);
+  }
+
+  /**
+   * Semáforo de costos unitarios (sobre el valor redondeado que se muestra):
+   * lead/contacto: azul < S/ 8, amarillo < S/ 12, rojo desde 12;
+   * preventa/venta: azul < S/ 40, amarillo < S/ 60, rojo desde 60.
+   */
+  protected costToneClass(
+    total: number | null | undefined,
+    quantity: number | null | undefined,
+    kind: 'lead' | 'conversion'
+  ): string {
+    if (total === null || total === undefined || quantity === null || quantity === undefined || quantity <= 0) {
+      return '';
+    }
+    const cost = Math.round((total / quantity) * 100) / 100;
+    const [ok, warn] = COST_TONE_LIMITS[kind];
+    const tone = cost < ok ? 'ok' : cost < warn ? 'warn' : 'bad';
+    return `finance-tone finance-tone--${tone}`;
   }
 
   protected moneyPer(total: number | null | undefined, quantity: number | null | undefined): string {

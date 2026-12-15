@@ -12,6 +12,9 @@
   --finance-reported-wash: #eaf3f8;
   --finance-real: #a85d18;
   --finance-real-wash: #fbf0e3;
+  --finance-tone-ok: #1d5fb8;
+  --finance-tone-warn: #9a6a00;
+  --finance-tone-bad: #c0392b;
   display: block;
   min-width: 0;
 }
@@ -40,6 +43,9 @@
   --finance-reported-wash: #132531;
   --finance-real: #e4a05a;
   --finance-real-wash: #2a2013;
+  --finance-tone-ok: #6fa8f2;
+  --finance-tone-warn: #e5c04a;
+  --finance-tone-bad: #f07a6b;
   color-scheme: dark;
 }
 
@@ -206,8 +212,8 @@
 
 .finance-ledger-row {
   display: grid;
-  grid-template-columns: minmax(11rem, 1.25fr) repeat(8, minmax(7.7rem, 1fr));
-  min-width: 75rem;
+  grid-template-columns: minmax(11rem, 1.25fr) repeat(10, minmax(7.7rem, 1fr));
+  min-width: 90rem;
   border-bottom: 1px solid var(--finance-line);
 }
 
@@ -282,6 +288,34 @@
   color: var(--finance-ink);
   font: 700 1rem/1.15 'Spline Sans Mono', ui-monospace, monospace;
   overflow-wrap: anywhere;
+}
+
+/* Semáforo de costos unitarios: color + punto, para no depender solo del tono. */
+.finance-metric-detail > b.finance-tone {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.3rem;
+}
+
+.finance-metric-detail > b.finance-tone::before {
+  background: currentColor;
+  border-radius: 50%;
+  content: '';
+  flex: none;
+  height: 0.45rem;
+  width: 0.45rem;
+}
+
+.finance-metric-detail > b.finance-tone--ok {
+  color: var(--finance-tone-ok);
+}
+
+.finance-metric-detail > b.finance-tone--warn {
+  color: var(--finance-tone-warn);
+}
+
+.finance-metric-detail > b.finance-tone--bad {
+  color: var(--finance-tone-bad);
 }
 
 .finance-metric--reported strong {

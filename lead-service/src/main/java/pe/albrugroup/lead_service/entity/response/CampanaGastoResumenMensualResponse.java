@@ -27,7 +27,12 @@ public class CampanaGastoResumenMensualResponse {
     private Integer leadsUnicos;
     private Integer cantidadPreventas;
     private Integer cantidadVentas;
+    /** Gasto de campañas: suma de los cierres diarios de gasto cargados (Meta). */
     private BigDecimal costoTotal;
+    /** Cashback de promociones de PREVENTA de los leads instalados en el rango. Solo en resúmenes globales. */
+    private BigDecimal cashbackPreventa;
+    /** Gasto total real = gasto de campañas + cashback de preventa. Solo en resúmenes globales. */
+    private BigDecimal gastoTotal;
     private LocalDateTime ultimoReportedAt;
     private List<CampanaGastoCampanaResumenResponse> campanas;
 }

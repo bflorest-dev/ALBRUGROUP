@@ -209,27 +209,48 @@ public class CampanaGastoService {
     }
 
     public CampanaGastoResumenMensualResponse obtenerResumenMensualGlobal(Integer anio, Integer mes, Long idProveedor) {
+        return obtenerResumenMensualGlobal(anio, mes, idProveedor, false);
+    }
+
+    /**
+     * {@code incluirCashback}: el cashback es dato del dashboard financiero (READ_DASHBOARD_FINANCIERO); los
+     * demás roles con READ_CAMPANA reciben {@code cashbackPreventa} y {@code gastoTotal} en null.
+     */
+    public CampanaGastoResumenMensualResponse obtenerResumenMensualGlobal(
+            Integer anio, Integer mes, Long idProveedor, boolean incluirCashback) {
         YearMonth periodo = resolverPeriodo(anio, mes);
         Globales globales = resumenesGlobales(rangoMes(periodo), idProveedor);
         List<CampanaGastoCampanaResumenResponse> campanas = globales.campanas();
+        BigDecimal gastoCampanas = totalCosto(campanas);
+        BigDecimal cashback = incluirCashback ? cashbackPreventa(periodo.atDay(1), periodo.atEndOfMonth(), idProveedor) : null;
         return CampanaGastoResumenMensualResponse.builder()
                 .anio(periodo.getYear()).mes(periodo.getMonthValue())
                 .leadsReportados(totalLeads(campanas)).leadsReales(totalLeadsReales(campanas)).leadsUnicos(globales.leadsUnicos())
                 .cantidadPreventas(totalPreventas(campanas)).cantidadVentas(totalVentas(campanas))
-                .costoTotal(totalCosto(campanas)).ultimoReportedAt(ultimoReportedAt(campanas))
+                .costoTotal(gastoCampanas).cashbackPreventa(cashback).gastoTotal(cashback == null ? null : gastoCampanas.add(cashback))
+                .ultimoReportedAt(ultimoReportedAt(campanas))
                 .campanas(campanas).build();
     }
 
     public CampanaGastoResumenPeriodoResponse obtenerResumenPeriodoGlobal(
             LocalDate fechaDesde, LocalDate fechaHasta, Long idProveedor) {
+        return obtenerResumenPeriodoGlobal(fechaDesde, fechaHasta, idProveedor, false);
+    }
+
+    /** Ver {@link #obtenerResumenMensualGlobal(Integer, Integer, Long, boolean)} sobre {@code incluirCashback}. */
+    public CampanaGastoResumenPeriodoResponse obtenerResumenPeriodoGlobal(
+            LocalDate fechaDesde, LocalDate fechaHasta, Long idProveedor, boolean incluirCashback) {
         validarPeriodo(fechaDesde, fechaHasta);
         Globales globales = resumenesGlobales(rangoPeriodo(fechaDesde, fechaHasta), idProveedor);
         List<CampanaGastoCampanaResumenResponse> campanas = globales.campanas();
+        BigDecimal gastoCampanas = totalCosto(campanas);
+        BigDecimal cashback = incluirCashback ? cashbackPreventa(fechaDesde, fechaHasta, idProveedor) : null;
         return CampanaGastoResumenPeriodoResponse.builder()
                 .fechaDesde(fechaDesde).fechaHasta(fechaHasta)
                 .leadsReportados(totalLeads(campanas)).leadsReales(totalLeadsReales(campanas)).leadsUnicos(globales.leadsUnicos())
                 .cantidadPreventas(totalPreventas(campanas)).cantidadVentas(totalVentas(campanas))
-                .costoTotal(totalCosto(campanas)).ultimoReportedAt(ultimoReportedAt(campanas))
+                .costoTotal(gastoCampanas).cashbackPreventa(cashback).gastoTotal(cashback == null ? null : gastoCampanas.add(cashback))
+                .ultimoReportedAt(ultimoReportedAt(campanas))
                 .campanas(campanas).build();
     }
 
@@ -445,6 +466,12 @@ public class CampanaGastoService {
         if (anio == null || mes == null) throw new BadRequestException("anio y mes deben enviarse juntos");
         if (mes < 1 || mes > 12) throw new BadRequestException("mes debe estar entre 1 y 12");
         return YearMonth.of(anio, mes);
+    }
+
+    /** Cashback de preventa en vivo (fecha de instalación), con los mismos filtros de rango y proveedor. */
+    private BigDecimal cashbackPreventa(LocalDate desde, LocalDate hasta, Long idProveedor) {
+        BigDecimal monto = finanzasRepository.cashbackPreventa(desde, hasta, idProveedor);
+        return monto == null ? BigDecimal.ZERO : monto;
     }
 
     private RangoFechas rangoDia(LocalDate fecha) {

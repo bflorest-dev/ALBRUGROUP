@@ -6,6 +6,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -122,9 +123,11 @@ public class CampanaGastoController {
     public ResponseEntity<CampanaGastoResumenMensualResponse> obtenerResumenMensualGlobal(
             @RequestParam(required = false) Integer anio,
             @RequestParam(required = false) Integer mes,
-            @RequestParam(required = false) Long idProveedor
+            @RequestParam(required = false) Long idProveedor,
+            Authentication authentication
     ) {
-        var resumen = campanaGastoService.obtenerResumenMensualGlobal(anio, mes, idProveedor);
+        var resumen = campanaGastoService.obtenerResumenMensualGlobal(
+                anio, mes, idProveedor, puedeVerCashback(authentication));
         return ResponseEntity.status(HttpStatus.OK).body(resumen);
     }
 
@@ -133,9 +136,11 @@ public class CampanaGastoController {
     public ResponseEntity<CampanaGastoResumenPeriodoResponse> obtenerResumenPeriodoGlobal(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
-            @RequestParam(required = false) Long idProveedor
+            @RequestParam(required = false) Long idProveedor,
+            Authentication authentication
     ) {
-        var resumen = campanaGastoService.obtenerResumenPeriodoGlobal(fechaDesde, fechaHasta, idProveedor);
+        var resumen = campanaGastoService.obtenerResumenPeriodoGlobal(
+                fechaDesde, fechaHasta, idProveedor, puedeVerCashback(authentication));
         return ResponseEntity.status(HttpStatus.OK).body(resumen);
     }
 
@@ -148,5 +153,11 @@ public class CampanaGastoController {
             @RequestParam(required = false) Long idProveedor
     ) {
         return ResponseEntity.ok(campanaGastoService.listarRegistrosPeriodo(fechaDesde, fechaHasta, idProveedor));
+    }
+
+    /** El cashback (y el gasto total que lo incluye) es dato del dashboard financiero: solo quien lo puede leer. */
+    private static boolean puedeVerCashback(Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "READ_DASHBOARD_FINANCIERO".equals(a.getAuthority()));
     }
 }

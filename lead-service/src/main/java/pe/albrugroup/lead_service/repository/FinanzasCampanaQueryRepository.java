@@ -5,8 +5,10 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -113,6 +115,34 @@ public class FinanzasCampanaQueryRepository {
         return filas.stream()
                 .map(f -> new ConversionAtribuida(((Number) f[0]).longValue(), toInstant(f[1]), (Boolean) f[2]))
                 .toList();
+    }
+
+    /**
+     * Cashback de promociones de PREVENTA de los leads instalados entre {@code desde} y {@code hasta}
+     * (inclusive). Misma fórmula que {@code ResumenFinancieroDiaRepository.cashbackPorEtapa} (fila "Cashback
+     * promocional · Preventa" del dashboard financiero), pero en vivo y por rango, para que no dependa de que
+     * alguien haya recalculado el resumen diario. Proveedor opcional: {@code null} suma todos.
+     */
+    public BigDecimal cashbackPreventa(LocalDate desde, LocalDate hasta, Long idProveedor) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("desde", desde);
+        params.put("hasta", hasta);
+        String sql = """
+                SELECT COALESCE(SUM(cp.monto), 0)
+                  FROM lead l
+                  JOIN lead_seguimiento ls ON ls.id_lead = l.id
+                  JOIN lead_promocion_comercial lpc ON lpc.id_lead = l.id
+                  JOIN promocion_comercial p ON p.id = lpc.id_promocion_comercial
+                  JOIN promocion_cashback_periodo cp ON cp.id_promocion_comercial = p.id
+                 WHERE p.etapa = 'PREVENTA'
+                   AND ls.fecha_instalacion BETWEEN :desde AND :hasta
+                """;
+        if (idProveedor != null) {
+            sql += " AND l.id_proveedor = :idProveedor";
+            params.put("idProveedor", idProveedor);
+        }
+        Object total = bind(em.createNativeQuery(sql), params).getSingleResult();
+        return total instanceof BigDecimal monto ? monto : BigDecimal.ZERO;
     }
 
     private static String fromClics(

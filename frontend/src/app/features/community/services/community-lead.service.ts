@@ -135,6 +135,10 @@ export type CampanaGastoResumenMensualResponse = {
   cantidadPreventas: number;
   cantidadVentas: number | null;
   costoTotal: number;
+  /** Cashback de promociones de PREVENTA (instalaciones del rango). Solo llega con READ_DASHBOARD_FINANCIERO. */
+  cashbackPreventa?: number | null;
+  /** Gasto campañas + cashback de preventa. Solo llega con READ_DASHBOARD_FINANCIERO. */
+  gastoTotal?: number | null;
   ultimoReportedAt?: string | null;
   campanas?: CampanaGastoCampanaResumenResponse[] | null;
 };
@@ -149,6 +153,10 @@ export type CampanaGastoResumenPeriodoResponse = {
   cantidadPreventas: number;
   cantidadVentas: number | null;
   costoTotal: number;
+  /** Cashback de promociones de PREVENTA (instalaciones del rango). Solo llega con READ_DASHBOARD_FINANCIERO. */
+  cashbackPreventa?: number | null;
+  /** Gasto campañas + cashback de preventa. Solo llega con READ_DASHBOARD_FINANCIERO. */
+  gastoTotal?: number | null;
   ultimoReportedAt?: string | null;
   campanas?: CampanaGastoCampanaResumenResponse[] | null;
 };
