@@ -72,6 +72,13 @@ public final class PostventaSemaforoJpql {
                      WHERE per2.lead = l)
             ), 'POR_EMITIR')""";
 
+    /**
+     * Numero del periodo al que se refiere {@link #PAGO} (el mayor del lead): un recibo por periodo, asi
+     * que periodo 2 = recibo R2. NULL si el lead aun no tiene periodos (PAGO cae en POR_EMITIR sin recibo).
+     */
+    public static final String RECIBO_PAGO =
+            "(SELECT MAX(perR.numeroPeriodo) FROM PeriodoFacturacionPostventa perR WHERE perR.lead = l)";
+
     /** SIN_CALIFICAR / INSATISFECHO / SATISFECHO / MUY_SATISFECHO segun la ultima encuesta. */
     public static final String SATISFACCION = """
             COALESCE((

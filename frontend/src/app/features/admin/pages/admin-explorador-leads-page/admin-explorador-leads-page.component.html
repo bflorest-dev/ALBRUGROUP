@@ -327,8 +327,18 @@
           <caption id="explorador-caption" class="sr-only">Leads de {{ facade.proveedorNombre() }}</caption>
           <thead>
             <tr>
+              <th scope="col" class="col-check">
+                <input
+                  type="checkbox"
+                  aria-label="Seleccionar los leads de esta página"
+                  [checked]="estadoPagina() === 'todos'"
+                  [indeterminate]="estadoPagina() === 'algunos'"
+                  [disabled]="!facade.rows().length"
+                  (change)="togglePagina($event)"
+                />
+              </th>
               @for (h of encabezados(); track h.key) {
-                <th scope="col" [attr.aria-sort]="h.ariaSort">
+                <th scope="col" [attr.aria-sort]="h.ariaSort" [class.centro]="h.centro">
                   <button type="button" aria-description="Ordenable" (click)="facade.ordenar(h.key)">
                     <span>{{ h.label }}</span>
                     <i class="sort-icon pi" aria-hidden="true"></i>
@@ -341,7 +351,7 @@
             @for (item of items(); track $index) {
               @if (item.tipo === 'grupo') {
                 <tr class="group-row">
-                  <th scope="rowgroup" [attr.colspan]="encabezados().length">
+                  <th scope="rowgroup" [attr.colspan]="encabezados().length + 1">
                     <button type="button" [attr.aria-expanded]="!item.plegado" (click)="togglePlegado(item.key)">
                       <i class="pi" [class.pi-chevron-down]="!item.plegado" [class.pi-chevron-right]="item.plegado" aria-hidden="true"></i>
                       <span class="group-label">{{ item.label }}</span>
@@ -355,11 +365,19 @@
                   </th>
                 </tr>
               } @else {
-                <tr>
+                <tr [class.row--selected]="facade.seleccion().has(item.id)">
+                  <td class="col-check">
+                    <input
+                      type="checkbox"
+                      [attr.aria-label]="'Seleccionar lead ' + item.nombre"
+                      [checked]="facade.seleccion().has(item.id)"
+                      (click)="toggleFila(item.id, $event)"
+                    />
+                  </td>
                   @for (c of item.celdas; track $index) {
-                    <td [class.mono]="c.mono">
+                    <td [class.mono]="c.mono" [class.centro]="encabezados()[$index].centro">
                       @if (c.tono) {
-                        <span class="pill" [attr.data-tono]="c.tono">{{ c.texto }}</span>
+                        <span class="pill" [attr.data-tono]="c.tono" [attr.title]="c.titulo ?? null">{{ c.texto }}</span>
                       } @else {
                         <span class="cell" [title]="c.texto">{{ c.texto }}</span>
                       }
@@ -378,19 +396,72 @@
           </div>
         }
       </div>
-    </section>
 
-    @if (facade.totalElements() > facade.pageSize) {
-      <nav class="pagination" aria-label="Páginas">
-        <button type="button" aria-label="Página anterior" [disabled]="facade.page() === 0 || facade.isLoading()" (click)="facade.cambiarPagina(facade.page() - 1)">
-          <i class="pi pi-chevron-left" aria-hidden="true"></i>
-        </button>
-        <span class="mono">{{ facade.rangoMostrado() }}</span>
-        <button type="button" aria-label="Página siguiente" [disabled]="facade.page() + 1 >= facade.totalPages() || facade.isLoading()" (click)="facade.cambiarPagina(facade.page() + 1)">
-          <i class="pi pi-chevron-right" aria-hidden="true"></i>
-        </button>
-      </nav>
-    }
+      <footer class="directory-foot">
+        <div class="selection">
+          @if (facade.cantidadSeleccion()) {
+            <span class="selection-count">
+              <strong class="mono">{{ facade.cantidadSeleccion().toLocaleString('es-PE') }}</strong>
+              {{ facade.cantidadSeleccion() === 1 ? 'seleccionado' : 'seleccionados' }}
+            </span>
+            <button
+              type="button"
+              class="btn-copy"
+              [attr.data-estado]="copiaEstado()"
+              [attr.aria-busy]="facade.isCopiando()"
+              (click)="copiarSeleccion()"
+            >
+              @if (facade.isCopiando()) {
+                <span class="spinner spinner--sm" aria-hidden="true"></span>
+              } @else if (copiaEstado() === 'ok') {
+                <i class="pi pi-check" aria-hidden="true"></i>
+              } @else {
+                <i class="pi pi-copy" aria-hidden="true"></i>
+              }
+              Copiar
+            </button>
+            <button type="button" class="btn-link" (click)="limpiarSeleccion()">Quitar selección</button>
+          } @else {
+            <span class="selection-hint">Marca leads para copiarlos · Shift+clic marca un tramo</span>
+          }
+          <!-- Burbuja de aviso: visible y region viva a la vez; fuera de los botones para que se anuncie. -->
+          <span class="copy-tip" role="status" [attr.data-estado]="copiaEstado()">{{ copiaMensaje() }}</span>
+        </div>
+
+        @if (facade.totalElements()) {
+          <nav class="pager" aria-label="Paginación">
+            <button type="button" aria-label="Primera página" [disabled]="facade.page() === 0 || facade.isLoading()" (click)="facade.cambiarPagina(0)">
+              <i class="pi pi-angle-double-left" aria-hidden="true"></i>
+            </button>
+            <button type="button" aria-label="Página anterior" [disabled]="facade.page() === 0 || facade.isLoading()" (click)="facade.cambiarPagina(facade.page() - 1)">
+              <i class="pi pi-angle-left" aria-hidden="true"></i>
+            </button>
+            <label class="pager-current">
+              <span>Página</span>
+              <input
+                class="mono"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                [max]="facade.totalPages()"
+                [value]="facade.page() + 1"
+                [disabled]="facade.totalPages() === 1"
+                aria-label="Número de página"
+                (change)="irAPagina($event)"
+                (keydown.enter)="irAPagina($event)"
+              />
+              <span>de <strong class="mono">{{ facade.totalPages().toLocaleString('es-PE') }}</strong></span>
+            </label>
+            <button type="button" aria-label="Página siguiente" [disabled]="facade.page() + 1 >= facade.totalPages() || facade.isLoading()" (click)="facade.cambiarPagina(facade.page() + 1)">
+              <i class="pi pi-angle-right" aria-hidden="true"></i>
+            </button>
+            <button type="button" aria-label="Última página" [disabled]="facade.page() + 1 >= facade.totalPages() || facade.isLoading()" (click)="facade.cambiarPagina(facade.totalPages() - 1)">
+              <i class="pi pi-angle-double-right" aria-hidden="true"></i>
+            </button>
+          </nav>
+        }
+      </footer>
+    </section>
   }
 
   <!-- Dialogo de columnas -->

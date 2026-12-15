@@ -1,4 +1,9 @@
-:host { display: block; }
+:host {
+  display: block;
+  /* Alto exacto del area de contenido del layout (arranca ~30px abajo y deja 16px de margen):
+     la pagina no hace scroll; solo las filas de la tabla. */
+  height: calc(100dvh - 46px);
+}
 
 /* Tokens compartidos con el resto del modulo admin (Base de Leads). */
 .explorador {
@@ -19,13 +24,20 @@
   --ok: #67c08c;
   --bad: #d56a6a;
 
-  min-height: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--ground);
   color: var(--ink);
   color-scheme: dark;
+  accent-color: var(--signal);
   font: 14px/1.45 'Archivo', 'Segoe UI', sans-serif;
-  padding: 26px 30px 34px;
+  padding: 22px 28px 18px;
 }
+
+/* Todo lo de arriba conserva su alto; la tabla se queda con el resto. */
+.explorador > * { flex: none; }
 
 .explorador *, .explorador *::before, .explorador *::after { box-sizing: border-box; }
 
@@ -324,16 +336,22 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   border: 1px solid var(--line);
   border-radius: 11px;
   overflow: hidden;
-  margin-bottom: 12px;
   transition: opacity .16s ease;
+}
+
+.explorador > .directory {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .directory--loading { opacity: .55; }
 
 .directory-scroll {
+  flex: 1 1 auto;
+  min-height: 160px;
   overflow: auto;
-  max-height: calc(100vh - 330px);
-  min-height: 220px;
   overscroll-behavior: contain;
   scrollbar-color: var(--line-strong) var(--panel-2);
   scrollbar-width: thin;
@@ -384,13 +402,22 @@ thead th button:hover { color: var(--ink); }
 thead th button:focus-visible { outline-offset: -2px; }
 
 /* El icono de orden se deriva de aria-sort (no de clases). */
-.sort-icon { font-size: 10px; opacity: 0; }
+/* Ancho fijo aunque no tenga icono: asi el encabezado no se mueve al pasar el mouse y se puede centrar. */
+.sort-icon { flex: none; width: 10px; font-size: 10px; opacity: 0; }
 thead th button:hover .sort-icon { opacity: .5; }
 thead th button:hover .sort-icon::before { content: '\e914'; } /* pi-sort-alt */
 thead th[aria-sort] button { color: var(--signal-ink); }
 thead th[aria-sort] .sort-icon { opacity: 1; }
 thead th[aria-sort='ascending'] .sort-icon::before { content: '\e91c'; } /* pi-sort-amount-up-alt */
 thead th[aria-sort='descending'] .sort-icon::before { content: '\e919'; } /* pi-sort-amount-down */
+
+/*
+ * Columnas de tags (estado cliente, pago, satisfaccion, credenciales): el tag es mas angosto que su
+ * encabezado, asi que se centran los dos. El icono de orden ocupa espacio aunque no se vea (16px con
+ * el gap): el padding izquierdo extra lo compensa para que el texto del encabezado quede al centro.
+ */
+thead th.centro button { justify-content: center; padding-left: 28px; }
+tbody td.centro { text-align: center; }
 
 tbody td {
   padding: 0 12px;
@@ -489,18 +516,116 @@ tbody tr:not(.group-row):hover td { background: var(--panel-2); }
 
 .empty-state i { font-size: 1.5rem; }
 
-/* ── Paginacion ── */
-.pagination {
+/* ── Columna de seleccion ── */
+.col-check {
+  width: 44px;
+  min-width: 44px;
+  padding: 0 0 0 14px !important;
+  text-align: left;
+}
+
+.col-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+tbody tr.row--selected td { background: color-mix(in srgb, var(--signal) 9%, var(--panel)); }
+tbody tr.row--selected:hover td { background: color-mix(in srgb, var(--signal) 13%, var(--panel-2)); }
+
+/* ── Pie de la tabla: seleccion + paginacion ── */
+.directory-foot {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 4px 0;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-height: 52px;
+  padding: 8px 12px 8px 14px;
+  border-top: 1px solid var(--line-strong);
+  background: var(--panel-2);
+}
+
+.selection {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
   color: var(--ink-2);
   font-size: 12.5px;
 }
 
-.pagination button {
+.selection-count strong { color: var(--signal-ink); font-size: 14px; }
+.selection-hint { color: var(--ink-3); }
+
+.btn-copy {
+  min-inline-size: 24px;
+  min-block-size: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--signal);
+  color: #17120a;
+  font: 700 12.5px 'Archivo';
+  cursor: pointer;
+}
+
+.btn-copy:hover { background: #f0a84c; }
+.btn-copy[data-estado='ok'] { background: var(--ok); }
+
+.btn-link {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: 600 12.5px 'Archivo';
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 4px 2px;
+}
+
+.btn-link:hover { color: var(--ink); }
+
+/* Se oculta con opacity (no display/visibility) para que siga en el arbol de accesibilidad. */
+.copy-tip {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--ground);
+  font: 700 12px 'Archivo';
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 4px;
+  transition: opacity .16s ease, translate .16s ease;
+}
+
+.copy-tip:not(:empty) { opacity: 1; translate: 0 0; }
+.copy-tip[data-estado='error'] { background: #f1a7a7; color: #2a0f0f; }
+
+@media (prefers-reduced-motion: reduce) {
+  .copy-tip { translate: none; transition: opacity .16s ease; }
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.pager button {
   width: 32px;
   height: 32px;
   border-radius: 8px;
@@ -512,7 +637,42 @@ tbody tr:not(.group-row):hover td { background: var(--panel-2); }
   cursor: pointer;
 }
 
-.pagination button:disabled { opacity: .3; cursor: not-allowed; }
+.pager button:hover:not(:disabled) { border-color: var(--line-strong); color: var(--ink); }
+.pager button:disabled { opacity: .3; cursor: not-allowed; }
+
+.pager-current {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 8px;
+  white-space: nowrap;
+}
+
+.pager-current strong { color: var(--ink); }
+
+.pager-current input {
+  width: 58px;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  text-align: center;
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.pager-current input::-webkit-inner-spin-button,
+.pager-current input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+.pager-current input:focus-visible {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
+}
+
+.pager-current input:disabled { opacity: .6; }
 
 /* ── PrimeNG dentro de la pagina ── */
 :host ::ng-deep .explorador {
@@ -914,9 +1074,10 @@ tbody tr:not(.group-row):hover td { background: var(--panel-2); }
 
 /* ── Responsive ── */
 @media (max-width: 900px) {
-  .explorador { padding: 20px 16px; }
+  :host { height: auto; }
+  .explorador { height: auto; overflow: visible; padding: 20px 16px; }
   .field, .field--wide, .field--period, .filter-row--base .field { max-width: none; }
-  .directory-scroll { max-height: none; }
+  .directory-scroll { max-height: 70vh; }
 
   ::ng-deep .explorador-dialog .col-picker { grid-template-columns: 1fr; max-height: none; }
   ::ng-deep .explorador-dialog .col-order { padding-left: 0; border-left: 0; }

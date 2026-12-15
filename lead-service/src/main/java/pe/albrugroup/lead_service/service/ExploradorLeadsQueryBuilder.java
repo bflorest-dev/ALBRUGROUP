@@ -1,5 +1,6 @@
 package pe.albrugroup.lead_service.service;
 
+import pe.albrugroup.lead_service.repository.PostventaSemaforoJpql;
 import org.springframework.data.domain.Sort;
 import pe.albrugroup.lead_service.configuration.OperationalDateTime;
 import pe.albrugroup.lead_service.entity.enums.CampoTipificacion;
@@ -97,9 +98,18 @@ class ExploradorLeadsQueryBuilder {
         for (ColumnaExplorador col : columnas) {
             sb.append(", ").append(expr(col));
         }
+        // PAGO va acompanado del recibo al que se refiere (ultima posicion del SELECT).
+        if (incluyeRecibo()) {
+            sb.append(", ").append(PostventaSemaforoJpql.RECIBO_PAGO);
+        }
         appendFromWhere(sb);
         appendOrderBy(sb);
         return sb.toString();
+    }
+
+    /** true si {@link #dataQuery()} agrega al final el numero de recibo de PAGO. */
+    boolean incluyeRecibo() {
+        return columnas.contains(ColumnaExplorador.PAGO);
     }
 
     String countQuery() {
@@ -290,6 +300,10 @@ class ExploradorLeadsQueryBuilder {
         }
         if (notEmpty(filter.getEstadosCredenciales())) {
             addIn(ColumnaExplorador.CREDENCIALES, "estadosCredenciales", filter.getEstadosCredenciales());
+        }
+        if (notEmpty(filter.getIds())) {
+            where.append(" AND l.id IN :ids");
+            params.put("ids", filter.getIds());
         }
     }
 

@@ -10,6 +10,7 @@ import {
   CREDENCIALES_OPCIONES,
   ESTADO_OPCIONES,
   ExploradorLeadsFacade,
+  MAX_SELECCION,
   PAGO_OPCIONES,
   RANGO_OPCIONES,
   SERVICIO_OPCIONES,
@@ -23,17 +24,21 @@ interface Celda {
   texto: string;
   mono: boolean;
   tono: Tono | null;
+  /** Texto completo al pasar el mouse (cuando el visible es una abreviatura). */
+  titulo?: string;
 }
 
 interface Encabezado {
   key: string;
   label: string;
   ariaSort: 'ascending' | 'descending' | null;
+  /** Columna de tags (estado): encabezado y contenido centrados. */
+  centro: boolean;
 }
 
 type Item =
   | { tipo: 'grupo'; key: string; label: string; cantidad: number | null; continua: boolean; plegado: boolean }
-  | { tipo: 'fila'; id: number; celdas: Celda[] };
+  | { tipo: 'fila'; id: number; nombre: string; celdas: Celda[] };
 
 /** Etiquetas de los codigos que devuelve el backend (mismas que el Excel). */
 const ETIQUETAS: Record<string, string> = {
@@ -59,6 +64,14 @@ const ETIQUETAS: Record<string, string> = {
   ENTREGADAS: 'Entregadas',
   PENDIENTES: 'Pendientes',
   NO_REQUIERE: 'No requiere'
+};
+
+/** PAGO con su recibo: un recibo por periodo, asi que periodo 2 = "Pendiente R2". */
+const PAGO_CORTO: Record<string, string> = {
+  POR_EMITIR: 'Por emitir',
+  PENDIENTE_PAGO: 'Pendiente',
+  VENCIDA: 'Vencida',
+  PAGADA: 'Pagada'
 };
 
 const TONOS: Record<string, Tono> = {
@@ -124,13 +137,35 @@ export class AdminExploradorLeadsPageComponent implements OnInit {
   // ── Dialogo .alb ──
   protected readonly dialogoAlb = signal(false);
 
+  // ── Seleccion y copia ──
+  /** Ultima fila marcada en la pagina: ancla para marcar un rango con Shift+clic. */
+  private anclaSeleccion: number | null = null;
+  /** Mensaje del aviso de copia; es a la vez la burbuja visible y la region `role="status"`. */
+  protected readonly copiaMensaje = signal('');
+  protected readonly copiaEstado = signal<'ok' | 'error' | null>(null);
+  private copiaTimer: ReturnType<typeof setTimeout> | null = null;
+  private ultimoMensaje = '';
+  protected readonly maxSeleccion = MAX_SELECCION;
+
+  protected readonly idsPagina = computed(() => this.facade.rows().map(r => r.id));
+
+  /** Estado del checkbox del encabezado respecto de la pagina visible. */
+  protected readonly estadoPagina = computed<'todos' | 'algunos' | 'ninguno'>(() => {
+    const ids = this.idsPagina();
+    const sel = this.facade.seleccion();
+    const marcados = ids.filter(id => sel.has(id)).length;
+    if (!marcados) return 'ninguno';
+    return marcados === ids.length ? 'todos' : 'algunos';
+  });
+
   protected readonly encabezados = computed<Encabezado[]>(() => {
     const porKey = this.facade.columnasPorKey();
     const orden = this.facade.ordenEfectivo();
     return this.facade.columnasConsulta().map(key => ({
       key,
       label: porKey.get(key)?.label ?? key,
-      ariaSort: orden.key === key ? (orden.direccion === 'ASC' ? 'ascending' : 'descending') : null
+      ariaSort: orden.key === key ? (orden.direccion === 'ASC' ? 'ascending' : 'descending') : null,
+      centro: COLUMNAS_CON_TONO.has(key)
     }));
   });
 
@@ -165,6 +200,7 @@ export class AdminExploradorLeadsPageComponent implements OnInit {
       items.push({
         tipo: 'fila',
         id: row.id,
+        nombre: String(row['LEAD'] ?? row['NOMBRE_TITULAR'] ?? row.id),
         celdas: columnas.map((key, i) => celda(key, tipos[i], row))
       });
     });
@@ -207,6 +243,104 @@ export class AdminExploradorLeadsPageComponent implements OnInit {
   protected setAgrupar(key: string | null): void {
     this.plegados.set(new Set());
     this.facade.setAgruparPor(key);
+  }
+
+  // ── Seleccion ──
+
+  protected toggleFila(id: number, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const ids = this.idsPagina();
+    const idx = ids.indexOf(id);
+    let objetivo = [id];
+    // Shift+clic marca (o desmarca) todo el tramo desde la ultima fila tocada.
+    if ((event as MouseEvent).shiftKey && this.anclaSeleccion !== null) {
+      const desde = Math.min(this.anclaSeleccion, idx);
+      const hasta = Math.max(this.anclaSeleccion, idx);
+      objetivo = ids.slice(desde, hasta + 1);
+    }
+    if (!this.facade.marcar(objetivo, input.checked)) {
+      input.checked = false;
+      this.avisar('error', `Puedes seleccionar hasta ${MAX_SELECCION} leads`);
+      return;
+    }
+    this.anclaSeleccion = idx;
+  }
+
+  protected togglePagina(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    // Con la pagina a medias, el clic completa la pagina (no la vacia).
+    const marcar = this.estadoPagina() !== 'todos';
+    if (!this.facade.marcar(this.idsPagina(), marcar)) {
+      input.checked = false;
+      this.avisar('error', `Puedes seleccionar hasta ${MAX_SELECCION} leads`);
+    }
+    this.anclaSeleccion = null;
+  }
+
+  protected limpiarSeleccion(): void {
+    this.facade.limpiarSeleccion();
+    this.anclaSeleccion = null;
+  }
+
+  /**
+   * Copia la seleccion como fichas: cada dato en su linea con el nombre de su columna ("Lead: 9535…")
+   * y una linea en blanco entre leads. Con una sola columna, una lista simple sin etiquetas. Usa las
+   * columnas, el orden y los formatos que se ven en pantalla, y omite los datos vacios.
+   */
+  protected async copiarSeleccion(): Promise<void> {
+    try {
+      const { columnas, filas } = await this.facade.filasSeleccionadas();
+      if (!filas.length) {
+        this.avisar('error', 'Los leads seleccionados ya no cumplen el filtro');
+        return;
+      }
+      const porKey = this.facade.columnasPorKey();
+      const tipos = columnas.map(k => porKey.get(k)?.tipo ?? 'TEXTO');
+      const limpiar = (t: string) => (t === '—' ? '' : t.replace(/\s*[\r\n]+\s*/g, ' ').trim());
+      const etiquetas = columnas.map(k => porKey.get(k)?.label ?? k);
+      const conEtiqueta = columnas.length > 1;
+      const bloques = filas
+        .map(row =>
+          columnas
+            .map((k, i) => {
+              const valor = limpiar(celda(k, tipos[i], row).texto);
+              if (!valor) return '';
+              return conEtiqueta ? `${etiquetas[i]}: ${valor}` : valor;
+            })
+            .filter(Boolean)
+            .join('\n')
+        )
+        .filter(Boolean);
+      await navigator.clipboard.writeText(bloques.join(columnas.length > 1 ? '\n\n' : '\n'));
+      this.avisar('ok', `${filas.length} ${filas.length === 1 ? 'lead copiado' : 'leads copiados'}`);
+    } catch (e) {
+      console.warn('ExploradorLeads: no se pudo copiar la seleccion', e);
+      this.avisar('error', 'No se pudo copiar');
+    }
+  }
+
+  private avisar(estado: 'ok' | 'error', mensaje: string): void {
+    if (this.copiaTimer) clearTimeout(this.copiaTimer);
+    // VoiceOver omite un mensaje identico al anterior: un espacio duro lo hace distinto sin leerse.
+    const texto = mensaje === this.ultimoMensaje ? mensaje + '\u00A0' : mensaje;
+    this.ultimoMensaje = texto;
+    this.copiaEstado.set(estado);
+    this.copiaMensaje.set('');
+    requestAnimationFrame(() => this.copiaMensaje.set(texto));
+    this.copiaTimer = setTimeout(() => {
+      this.copiaEstado.set(null);
+      this.copiaMensaje.set('');
+    }, 2600);
+  }
+
+  // ── Paginacion ──
+
+  protected irAPagina(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const n = Math.trunc(Number(input.value));
+    const destino = Number.isFinite(n) ? Math.min(Math.max(n, 1), this.facade.totalPages()) : this.facade.page() + 1;
+    input.value = String(destino);
+    if (destino - 1 !== this.facade.page()) this.facade.cambiarPagina(destino - 1);
   }
 
   // ── Dialogo de columnas ──
@@ -283,12 +417,22 @@ function celda(key: string, tipo: TipoColumna, row: ExploradorRow): Celda {
       };
     case 'CORTE':
       return { texto: String(v), mono: true, tono: null };
-    case 'ENUM':
+    case 'ENUM': {
+      const recibo = key === 'PAGO' ? row['PAGO_RECIBO'] : null;
+      if (typeof recibo === 'number') {
+        return {
+          texto: `${PAGO_CORTO[String(v)] ?? etiqueta(String(v))} R${recibo}`,
+          mono: false,
+          tono: TONOS[String(v)] ?? 'muted',
+          titulo: `${etiqueta(String(v))} · recibo del periodo ${recibo}`
+        };
+      }
       return {
         texto: etiqueta(String(v)),
         mono: false,
         tono: COLUMNAS_CON_TONO.has(key) ? TONOS[String(v)] ?? 'muted' : null
       };
+    }
     default:
       return { texto: String(v), mono: COLUMNAS_MONO.has(key), tono: null };
   }

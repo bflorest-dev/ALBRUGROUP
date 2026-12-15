@@ -44,6 +44,8 @@ export interface ExploradorLeadsFilter {
   estadosPago?: EstadoPagoExplorador[];
   estadosServicio?: EstadoServicioExplorador[];
   estadosCredenciales?: EstadoCredencialesExplorador[];
+  /** Restringe a estos leads (seleccion para copiar). Max 1000 en el backend. */
+  ids?: number[];
 }
 
 export interface ExploradorLeadsRequest {

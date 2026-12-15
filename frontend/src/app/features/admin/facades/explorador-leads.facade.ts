@@ -34,6 +34,10 @@ export interface Opcion<T> {
 export const SIN_CORTE = 'SIN_CORTE';
 
 const PAGE_SIZE = 50;
+/** Tope de leads seleccionados (el backend acepta hasta 1000 ids por consulta). */
+export const MAX_SELECCION = 1000;
+/** Tamano de pagina maximo del backend: la copia trae la seleccion en tandas de este tamano. */
+const LOTE_COPIA = 200;
 const DEBOUNCE_MS = 350;
 const STORAGE_COLUMNAS = 'albru_explorador_columnas_';
 
@@ -261,13 +265,15 @@ export class ExploradorLeadsFacade {
   }));
 
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.totalElements() / PAGE_SIZE)));
-  readonly rangoMostrado = computed(() => {
-    const total = this.totalElements();
-    if (!total) return '0';
-    const desde = this.page() * PAGE_SIZE + 1;
-    const hasta = Math.min(total, desde + this.rows().length - 1);
-    return `${desde.toLocaleString('es-PE')}–${hasta.toLocaleString('es-PE')} de ${total.toLocaleString('es-PE')}`;
-  });
+
+  // ── Seleccion ──
+  /**
+   * Ids marcados. Sobrevive a paginar, ordenar, agrupar y cambiar columnas (la copia vuelve a consultar
+   * esos ids con las columnas y el orden actuales); se limpia cuando cambian los filtros.
+   */
+  readonly seleccion = signal<ReadonlySet<number>>(new Set());
+  readonly cantidadSeleccion = computed(() => this.seleccion().size);
+  readonly isCopiando = signal(false);
 
   readonly maxLeadsValido = computed(() => {
     const v = this.maxLeadsPorArchivo();
@@ -444,6 +450,9 @@ export class ExploradorLeadsFacade {
   /** Agenda la busqueda. `resetPagina`: los filtros cambian el universo, se vuelve a la pagina 1. */
   programarBusqueda(resetPagina: boolean, pagina?: number): void {
     if (this.busquedaTimer) clearTimeout(this.busquedaTimer);
+    // Sin pagina explicita y volviendo a la 1 = cambio de filtros (ordenar/agrupar pasan pagina 0):
+    // el universo cambia, asi que la seleccion anterior ya no aplica.
+    if (resetPagina && pagina === undefined) this.limpiarSeleccion();
     const destino = pagina ?? (resetPagina ? 0 : this.page());
     this.busquedaTimer = setTimeout(() => void this.buscar(destino), DEBOUNCE_MS);
   }
@@ -637,6 +646,48 @@ export class ExploradorLeadsFacade {
     } finally {
       if (id === this.cortesId) this.isLoadingCortes.set(false);
     }
+  }
+
+  // ── Seleccion ──
+
+  /** Marca o desmarca leads. Devuelve false si se pasaria del tope (entonces no marca ninguno). */
+  marcar(ids: number[], marcado: boolean): boolean {
+    const next = new Set(this.seleccion());
+    for (const id of ids) {
+      if (marcado) next.add(id);
+      else next.delete(id);
+    }
+    if (marcado && next.size > MAX_SELECCION) return false;
+    this.seleccion.set(next);
+    return true;
+  }
+
+  limpiarSeleccion(): void {
+    if (this.seleccion().size) this.seleccion.set(new Set());
+  }
+
+  /**
+   * Vuelve a consultar los leads seleccionados con las columnas, el orden y la agrupacion actuales,
+   * para que lo copiado sea igual a lo que se ve aunque los leads esten en otras paginas.
+   */
+  async filasSeleccionadas(): Promise<{ columnas: string[]; filas: ExploradorRow[] }> {
+    const base = this.armarRequest(0);
+    const ids = [...this.seleccion()];
+    if (!base || !ids.length) return { columnas: [], filas: [] };
+    base.filter.ids = ids;
+    base.size = LOTE_COPIA;
+    const filas: ExploradorRow[] = [];
+    const paginas = Math.ceil(ids.length / LOTE_COPIA);
+    this.isCopiando.set(true);
+    try {
+      for (let p = 0; p < paginas; p++) {
+        const res = await firstValueFrom(this.service.buscar({ ...base, page: p }));
+        filas.push(...res.content);
+      }
+    } finally {
+      this.isCopiando.set(false);
+    }
+    return { columnas: this.columnasDeRequest(base), filas };
   }
 
   // ── Descargas ──

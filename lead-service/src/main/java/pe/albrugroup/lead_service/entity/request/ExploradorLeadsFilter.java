@@ -2,6 +2,7 @@ package pe.albrugroup.lead_service.entity.request;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 import pe.albrugroup.lead_service.entity.enums.CampoTipificacion;
@@ -48,6 +49,15 @@ public class ExploradorLeadsFilter {
     private List<String> estadosPago;
     private List<String> estadosServicio;
     private List<String> estadosCredenciales;
+
+    /**
+     * Restringe el resultado a estos leads (seleccion del usuario para copiar). Se aplica ademas de los
+     * demas filtros, asi que un id que ya no cumple el filtro simplemente no vuelve.
+     */
+    @Size(max = ExploradorLeadsFilter.MAX_IDS)
+    private List<Long> ids;
+
+    public static final int MAX_IDS = 1000;
 
     @Getter @Setter
     public static class CorteRef {

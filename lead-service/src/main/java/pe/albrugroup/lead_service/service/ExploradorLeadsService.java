@@ -147,7 +147,7 @@ public class ExploradorLeadsService {
             b.params().forEach(q::setParameter);
             q.setFirstResult((int) offset);
             q.setMaxResults(request.getSize());
-            content = q.getResultList().stream().map(row -> toJsonRow(row, plan.columnas())).toList();
+            content = q.getResultList().stream().map(row -> toJsonRow(row, plan.columnas(), b.incluyeRecibo())).toList();
         }
         return new ExploradorLeadsPageResponse(content, total, request.getPage(), request.getSize(), grupos);
     }
@@ -193,9 +193,15 @@ public class ExploradorLeadsService {
             }
 
             int rowIdx = 1;
+            boolean conRecibo = b.incluyeRecibo();
             for (Object[] r : rows) {
                 Row row = sheet.createRow(rowIdx++);
                 for (int c = 0; c < cols.size(); c++) {
+                    if (conRecibo && cols.get(c) == ColumnaExplorador.PAGO && r[c + 1] != null) {
+                        // Igual que en pantalla: "Pendiente R2", no solo "Pendiente de pago".
+                        row.createCell(c).setCellValue(etiquetaPago(r[c + 1].toString(), r[r.length - 1]));
+                        continue;
+                    }
                     escribirCelda(row, c, cols.get(c), r[c + 1], dateStyle, dateTimeStyle);
                 }
             }
@@ -424,13 +430,30 @@ public class ExploradorLeadsService {
 
     // ── Formato de valores ──
 
-    private Map<String, Object> toJsonRow(Object[] row, List<ColumnaExplorador> columnas) {
+    private Map<String, Object> toJsonRow(Object[] row, List<ColumnaExplorador> columnas, boolean conRecibo) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", row[0]);
         for (int i = 0; i < columnas.size(); i++) {
             map.put(columnas.get(i).name(), valorJson(columnas.get(i), row[i + 1]));
         }
+        // Numero de recibo (= periodo) al que se refiere PAGO; el frontend muestra "Pendiente R2".
+        if (conRecibo) {
+            map.put("PAGO_RECIBO", row[row.length - 1]);
+        }
         return map;
+    }
+
+    /** Etiqueta corta de PAGO con su recibo: PENDIENTE_PAGO + 2 -> "Pendiente R2". Sin recibo, la larga. */
+    static String etiquetaPago(String estado, Object recibo) {
+        if (!(recibo instanceof Number n)) return humanizar(estado);
+        String corta = switch (estado) {
+            case "PENDIENTE_PAGO" -> "Pendiente";
+            case "VENCIDA" -> "Vencida";
+            case "PAGADA" -> "Pagada";
+            case "POR_EMITIR" -> "Por emitir";
+            default -> humanizar(estado);
+        };
+        return corta + " R" + n.intValue();
     }
 
     /** Valor tal cual se envia al frontend (y se usa como clave de grupo). */
