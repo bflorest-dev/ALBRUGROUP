@@ -1,5 +1,5 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
 import { MultiSelectModule } from 'primeng/multiselect';
@@ -115,7 +115,7 @@ const FECHA_HORA = new Intl.DateTimeFormat('es-PE', {
   styleUrl: './admin-explorador-leads-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AdminExploradorLeadsPageComponent implements OnInit {
+export class AdminExploradorLeadsPageComponent implements OnInit, OnDestroy {
   protected readonly facade = inject(ExploradorLeadsFacade);
 
   protected readonly vistaOpciones = VISTA_OPCIONES;
@@ -224,6 +224,11 @@ export class AdminExploradorLeadsPageComponent implements OnInit {
       .map(k => porKey.get(k))
       .filter((c): c is ExploradorColumna => !!c);
   });
+
+  /** Salir del tab borra los filtros guardados; recargar la pagina no pasa por aqui y los conserva. */
+  ngOnDestroy(): void {
+    this.facade.olvidarFiltros();
+  }
 
   ngOnInit(): void {
     void this.facade.init();

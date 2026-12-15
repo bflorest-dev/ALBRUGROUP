@@ -40,6 +40,34 @@ export const MAX_SELECCION = 1000;
 const LOTE_COPIA = 200;
 const DEBOUNCE_MS = 350;
 const STORAGE_COLUMNAS = 'albru_explorador_columnas_';
+/**
+ * Filtros de la sesion: sobreviven a recargar la pagina (sessionStorage) y se borran al salir del tab
+ * (`olvidarFiltros()` desde el ngOnDestroy de la pagina, que una recarga no dispara).
+ */
+const STORAGE_FILTROS = 'albru_explorador_filtros';
+const VISTAS: VistaExplorador[] = ['PREVENTA', 'VENTA', 'POSTVENTA', 'COBRANZA', 'INSTALADAS'];
+
+interface FiltrosGuardados {
+  idProveedor: number;
+  vista: VistaExplorador;
+  fechaTipo: FechaExplorador;
+  periodo: MetricsPeriodo;
+  dia: string | null;
+  hasta: string | null;
+  estados: EstadoSeguimiento[];
+  rango: CampoTipificacion;
+  codigosTipificacion: string[];
+  codigosSubtipificacion: string[];
+  cortesSeleccionados: string[];
+  estadosCliente: EstadoClientePostventa[];
+  estadosPago: EstadoPagoExplorador[];
+  estadosServicio: EstadoServicioExplorador[];
+  estadosCredenciales: EstadoCredencialesExplorador[];
+  ordenarPor: string | null;
+  direccion: 'ASC' | 'DESC';
+  agruparPor: string | null;
+  page: number;
+}
 
 export const VISTA_OPCIONES: Opcion<VistaExplorador>[] = [
   { label: 'Preventa', value: 'PREVENTA' },
@@ -185,6 +213,10 @@ export class ExploradorLeadsFacade {
   private tipificacionesId = 0;
   private cortesId = 0;
   private columnasId = 0;
+  /** Pagina a la que volver tras restaurar los filtros guardados (se usa una sola vez). */
+  private paginaRestaurada: number | null = null;
+  /** false despues de salir del tab: una busqueda o carga que termine tarde ya no vuelve a guardar. */
+  private guardarActivo = true;
 
   readonly listo = computed(() => this.idProveedor() != null && this.vista() != null);
   readonly fechaOpciones = computed(() => FECHAS_POR_VISTA[this.vista() ?? 'PREVENTA'] ?? []);
@@ -309,6 +341,97 @@ export class ExploradorLeadsFacade {
     }
     this.catalogError.set(errores.length ? `No se pudieron cargar: ${errores.join(' y ')}.` : null);
     this.isLoadingCatalog.set(false);
+    this.restaurarFiltros();
+  }
+
+  // ── Filtros guardados (recarga de pagina) ──
+
+  private guardarFiltros(page: number): void {
+    if (!this.guardarActivo) return;
+    const idProveedor = this.idProveedor();
+    const vista = this.vista();
+    try {
+      if (idProveedor == null || vista == null) {
+        sessionStorage.removeItem(STORAGE_FILTROS);
+        return;
+      }
+      const data: FiltrosGuardados = {
+        idProveedor,
+        vista,
+        fechaTipo: this.fechaTipo(),
+        periodo: this.periodo(),
+        dia: this.dia(),
+        hasta: this.hasta(),
+        estados: this.estados(),
+        rango: this.rango(),
+        codigosTipificacion: this.codigosTipificacion(),
+        codigosSubtipificacion: this.codigosSubtipificacion(),
+        cortesSeleccionados: this.cortesSeleccionados(),
+        estadosCliente: this.estadosCliente(),
+        estadosPago: this.estadosPago(),
+        estadosServicio: this.estadosServicio(),
+        estadosCredenciales: this.estadosCredenciales(),
+        ordenarPor: this.ordenarPor(),
+        direccion: this.direccion(),
+        agruparPor: this.agruparPor(),
+        page
+      };
+      sessionStorage.setItem(STORAGE_FILTROS, JSON.stringify(data));
+    } catch (e) {
+      console.warn('ExploradorLeads: no se pudieron guardar los filtros', e);
+    }
+  }
+
+  /** Vuelve a aplicar los filtros guardados (tras recargar). Si no valen, se descartan sin ruido. */
+  private restaurarFiltros(): void {
+    let data: FiltrosGuardados | null = null;
+    try {
+      const raw = sessionStorage.getItem(STORAGE_FILTROS);
+      data = raw ? (JSON.parse(raw) as FiltrosGuardados) : null;
+    } catch (e) {
+      console.warn('ExploradorLeads: filtros guardados invalidos, se descartan', e);
+    }
+    if (!data) return;
+    const proveedorExiste = this.proveedores().some(p => p.id === data.idProveedor);
+    if (!proveedorExiste || !VISTAS.includes(data.vista)) {
+      sessionStorage.removeItem(STORAGE_FILTROS);
+      return;
+    }
+    this.idProveedor.set(data.idProveedor);
+    this.vista.set(data.vista);
+    this.fechaTipo.set(data.fechaTipo);
+    this.periodo.set(data.periodo);
+    this.dia.set(data.dia);
+    this.hasta.set(data.hasta);
+    this.estados.set(data.estados ?? []);
+    this.rango.set(data.rango ?? 'MAYOR');
+    this.codigosTipificacion.set(data.codigosTipificacion ?? []);
+    this.codigosSubtipificacion.set(data.codigosSubtipificacion ?? []);
+    this.cortesSeleccionados.set(data.cortesSeleccionados ?? []);
+    this.estadosCliente.set(data.estadosCliente ?? []);
+    this.estadosPago.set(data.estadosPago ?? []);
+    this.estadosServicio.set(data.estadosServicio ?? []);
+    this.estadosCredenciales.set(data.estadosCredenciales ?? []);
+    this.ordenarPor.set(data.ordenarPor ?? null);
+    this.direccion.set(data.direccion ?? 'DESC');
+    this.agruparPor.set(data.agruparPor ?? null);
+    this.paginaRestaurada = Number.isInteger(data.page) && data.page > 0 ? data.page : null;
+    void this.cargarColumnas();
+    void this.cargarCatalogosDeVista();
+  }
+
+  /** Al salir del tab: los filtros no se conservan para la proxima visita. */
+  olvidarFiltros(): void {
+    this.guardarActivo = false;
+    if (this.busquedaTimer) {
+      clearTimeout(this.busquedaTimer);
+      this.busquedaTimer = null;
+    }
+    try {
+      sessionStorage.removeItem(STORAGE_FILTROS);
+    } catch (e) {
+      console.warn('ExploradorLeads: no se pudieron borrar los filtros guardados', e);
+    }
   }
 
   // ── Cambios de filtros persistentes ──
@@ -453,6 +576,7 @@ export class ExploradorLeadsFacade {
     // el universo cambia, asi que la seleccion anterior ya no aplica.
     if (resetPagina && pagina === undefined) this.limpiarSeleccion();
     const destino = pagina ?? (resetPagina ? 0 : this.page());
+    this.guardarFiltros(destino);
     this.busquedaTimer = setTimeout(() => void this.buscar(destino), DEBOUNCE_MS);
   }
 
@@ -474,6 +598,12 @@ export class ExploradorLeadsFacade {
     try {
       const res = await firstValueFrom(this.service.buscar(request));
       if (id !== this.busquedaId) return;
+      // Pagina guardada que ya no existe (hay menos leads que al recargar): ir a la ultima.
+      if (!res.content.length && res.totalElements > 0 && pagina > 0) {
+        const ultima = Math.ceil(res.totalElements / PAGE_SIZE) - 1;
+        this.guardarFiltros(ultima);
+        return this.buscar(ultima);
+      }
       this.rows.set(res.content);
       this.grupos.set(res.grupos ?? []);
       this.totalElements.set(res.totalElements);
@@ -580,7 +710,10 @@ export class ExploradorLeadsFacade {
       if (id !== this.columnasId) return;
       this.catalogoColumnas.set(catalogo);
       this.columnasVisibles.set(this.columnasGuardadas(vista, catalogo));
-      this.programarBusqueda(true);
+      const pagina = this.paginaRestaurada;
+      this.paginaRestaurada = null;
+      // Al restaurar se vuelve a la pagina guardada (sin limpiar nada); si no, a la 1.
+      this.programarBusqueda(true, pagina ?? undefined);
     } catch (e) {
       if (id !== this.columnasId) return;
       this.catalogError.set(mensajeError(e, 'No se pudo cargar el catálogo de columnas.'));
