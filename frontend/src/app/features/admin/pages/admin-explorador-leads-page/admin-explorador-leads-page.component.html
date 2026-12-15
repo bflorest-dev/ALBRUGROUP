@@ -1,0 +1,530 @@
+<main class="explorador" data-theme="dark">
+  <header class="page-head">
+    <h1>Explorador de Leads</h1>
+    <p>Filtra por proveedor y etapa, elige las columnas que quieres ver y descarga el resultado.</p>
+  </header>
+
+  <!-- Filtros -->
+  <section class="control-rail" aria-label="Filtros">
+    <div class="filter-row filter-row--base">
+      <label class="field">
+        <span class="field-label">Proveedor</span>
+        <p-select
+          [options]="facade.proveedorOpciones()"
+          [ngModel]="facade.idProveedor()"
+          (ngModelChange)="facade.setProveedor($event ?? null)"
+          [loading]="facade.isLoadingCatalog()"
+          placeholder="Seleccionar"
+          appendTo="body"
+          panelStyleClass="explorador-panel"
+          ariaLabel="Proveedor"
+        />
+      </label>
+
+      <label class="field">
+        <span class="field-label">Etapa</span>
+        <p-select
+          [options]="vistaOpciones"
+          [ngModel]="facade.vista()"
+          (ngModelChange)="facade.setVista($event ?? null)"
+          placeholder="Seleccionar"
+          appendTo="body"
+          panelStyleClass="explorador-panel"
+          ariaLabel="Etapa"
+        />
+      </label>
+
+      @if (facade.listo()) {
+        <button type="button" class="btn-ghost btn-ghost--end" (click)="facade.limpiarFiltros()">
+          <i class="pi pi-filter-slash" aria-hidden="true"></i>
+          Limpiar filtros
+        </button>
+      }
+    </div>
+
+    @if (facade.listo()) {
+      <div class="filter-row filter-row--vista">
+        @if (facade.usaPeriodo() && facade.vista() !== 'INSTALADAS') {
+          <label class="field">
+            <span class="field-label">Fecha de</span>
+            <p-select
+              [options]="facade.fechaOpciones()"
+              [ngModel]="facade.fechaTipo()"
+              (ngModelChange)="facade.setFechaTipo($event)"
+              appendTo="body"
+              panelStyleClass="explorador-panel"
+              ariaLabel="Fecha de"
+            />
+          </label>
+        }
+
+        @if (facade.usaPeriodo()) {
+          <div class="field field--period">
+            <span class="field-label">{{ facade.vista() === 'INSTALADAS' ? 'Periodo de instalación' : 'Periodo' }}</span>
+            <app-period-selector
+              [periodo]="facade.periodo()"
+              [dia]="facade.dia()"
+              [hasta]="facade.hasta()"
+              (periodoChange)="facade.setPeriodo($event)"
+              (rangoChange)="facade.setRango($event)"
+            />
+          </div>
+        }
+
+        @if (facade.usaTipificacion()) {
+          <label class="field">
+            <span class="field-label">Estado</span>
+            <p-multiselect
+              [options]="estadoOpciones"
+              [ngModel]="facade.estados()"
+              (ngModelChange)="facade.actualizar(facade.estados, $event ?? [])"
+              placeholder="Todos"
+              [maxSelectedLabels]="2"
+              selectedItemsLabel="{0} estados"
+              [showToggleAll]="false"
+              [filter]="false"
+              appendTo="body"
+              panelStyleClass="explorador-panel"
+              ariaLabel="Estado"
+            />
+          </label>
+
+          @if (facade.vista() === 'PREVENTA') {
+            <label class="field">
+              <span class="field-label">Tipificación</span>
+              <p-select
+                [options]="rangoOpciones"
+                [ngModel]="facade.rango()"
+                (ngModelChange)="facade.actualizar(facade.rango, $event)"
+                appendTo="body"
+                panelStyleClass="explorador-panel"
+                ariaLabel="Rango de tipificación"
+              />
+            </label>
+          }
+
+          <label class="field field--wide">
+            <span class="field-label">{{ facade.vista() === 'PREVENTA' ? 'Código de tipificación' : 'Tipificación (última)' }}</span>
+            <p-multiselect
+              [options]="facade.tipificacionOpciones()"
+              [ngModel]="facade.codigosTipificacion()"
+              (ngModelChange)="facade.setTipificaciones($event ?? [])"
+              [loading]="facade.isLoadingTipificaciones()"
+              [placeholder]="facade.isLoadingTipificaciones() ? 'Cargando…' : 'Todas'"
+              [maxSelectedLabels]="2"
+              selectedItemsLabel="{0} tipificaciones"
+              appendTo="body"
+              panelStyleClass="explorador-panel"
+              ariaLabel="Tipificación"
+            />
+          </label>
+
+          <label class="field field--wide">
+            <span class="field-label">Subtipificación</span>
+            <p-multiselect
+              [options]="facade.subtipificacionOpciones()"
+              [ngModel]="facade.codigosSubtipificacion()"
+              (ngModelChange)="facade.actualizar(facade.codigosSubtipificacion, $event ?? [])"
+              [disabled]="!facade.subtipificacionOpciones().length"
+              [placeholder]="facade.isLoadingTipificaciones() ? 'Cargando…' : 'Todas'"
+              [maxSelectedLabels]="2"
+              selectedItemsLabel="{0} subtipificaciones"
+              appendTo="body"
+              panelStyleClass="explorador-panel"
+              ariaLabel="Subtipificación"
+            />
+          </label>
+        }
+
+        @if (facade.usaCorte()) {
+          <label class="field field--wide">
+            <span class="field-label">Corte</span>
+            <p-multiselect
+              [options]="facade.corteOpciones()"
+              [ngModel]="facade.cortesSeleccionados()"
+              (ngModelChange)="facade.actualizar(facade.cortesSeleccionados, $event ?? [])"
+              [loading]="facade.isLoadingCortes()"
+              [placeholder]="facade.isLoadingCortes() ? 'Cargando…' : 'Todos'"
+              [maxSelectedLabels]="2"
+              selectedItemsLabel="{0} cortes"
+              appendTo="body"
+              panelStyleClass="explorador-panel"
+              ariaLabel="Corte"
+            />
+          </label>
+        }
+
+        @if (facade.vista() === 'POSTVENTA' || facade.vista() === 'INSTALADAS') {
+          <label class="field">
+            <span class="field-label">Estado del cliente</span>
+            <p-multiselect
+              [options]="clienteOpciones"
+              [ngModel]="facade.estadosCliente()"
+              (ngModelChange)="facade.actualizar(facade.estadosCliente, $event ?? [])"
+              placeholder="Todos"
+              [maxSelectedLabels]="2"
+              selectedItemsLabel="{0} estados"
+              [showToggleAll]="false"
+              [filter]="false"
+              appendTo="body"
+              panelStyleClass="explorador-panel"
+              ariaLabel="Estado del cliente"
+            />
+          </label>
+        }
+
+        @if (facade.vista() === 'POSTVENTA') {
+          <label class="field">
+            <span class="field-label">Pago</span>
+            <p-multiselect
+              [options]="pagoOpciones"
+              [ngModel]="facade.estadosPago()"
+              (ngModelChange)="facade.actualizar(facade.estadosPago, $event ?? [])"
+              placeholder="Todos"
+              [maxSelectedLabels]="1"
+              selectedItemsLabel="{0} estados"
+              [showToggleAll]="false"
+              [filter]="false"
+              appendTo="body"
+              panelStyleClass="explorador-panel"
+              ariaLabel="Pago"
+            />
+          </label>
+
+          <label class="field">
+            <span class="field-label">Satisfacción</span>
+            <p-multiselect
+              [options]="servicioOpciones"
+              [ngModel]="facade.estadosServicio()"
+              (ngModelChange)="facade.actualizar(facade.estadosServicio, $event ?? [])"
+              placeholder="Todas"
+              [maxSelectedLabels]="1"
+              selectedItemsLabel="{0} niveles"
+              [showToggleAll]="false"
+              [filter]="false"
+              appendTo="body"
+              panelStyleClass="explorador-panel"
+              ariaLabel="Satisfacción"
+            />
+          </label>
+
+          <label class="field">
+            <span class="field-label">Credenciales</span>
+            <p-multiselect
+              [options]="credencialesOpciones"
+              [ngModel]="facade.estadosCredenciales()"
+              (ngModelChange)="facade.actualizar(facade.estadosCredenciales, $event ?? [])"
+              placeholder="Todas"
+              [maxSelectedLabels]="1"
+              selectedItemsLabel="{0} estados"
+              [showToggleAll]="false"
+              [filter]="false"
+              appendTo="body"
+              panelStyleClass="explorador-panel"
+              ariaLabel="Credenciales"
+            />
+          </label>
+        }
+      </div>
+    }
+  </section>
+
+  @if (facade.catalogError()) {
+    <p class="notice notice--error" role="alert">
+      <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+      {{ facade.catalogError() }}
+    </p>
+  }
+
+  @if (!facade.listo()) {
+    <section class="empty-guide">
+      <i class="pi pi-filter" aria-hidden="true"></i>
+      <h2>Elige un proveedor y una etapa</h2>
+      <p>Los filtros cambian según la etapa: tipificaciones en Preventa y Venta, cortes y estados del cliente en Postventa y Cobranza, y fecha de instalación en Instaladas.</p>
+    </section>
+  } @else {
+    <!-- Barra de resultados -->
+    <section class="toolbar" aria-label="Resultados y descargas">
+      <div class="toolbar-view">
+        <div class="toolbar-count" aria-live="polite">
+          @if (facade.isLoading()) {
+            <span class="spinner spinner--sm" aria-hidden="true"></span>
+            <span>Buscando…</span>
+          } @else {
+            <strong class="mono">{{ facade.totalElements().toLocaleString('es-PE') }}</strong>
+            <span>leads</span>
+          }
+        </div>
+
+        <span class="toolbar-sep" aria-hidden="true"></span>
+
+        <button type="button" class="btn-columns" (click)="abrirColumnas()" [disabled]="!facade.catalogoColumnas()">
+          <i class="pi pi-sliders-h" aria-hidden="true"></i>
+          Elegir columnas
+          <span class="badge mono" aria-label="columnas visibles">{{ facade.columnasVisibles().length }}</span>
+        </button>
+
+        <label class="inline-field">
+          <span class="inline-label">Agrupar por</span>
+          <p-select
+            [options]="facade.agruparOpciones()"
+            [ngModel]="facade.agruparPor()"
+            (ngModelChange)="setAgrupar($event ?? null)"
+            appendTo="body"
+            panelStyleClass="explorador-panel"
+            ariaLabel="Agrupar por"
+          />
+        </label>
+      </div>
+
+      <div class="toolbar-export">
+        <span class="inline-label">Descargar</span>
+        <button
+          type="button"
+          class="btn-primary"
+          (click)="facade.exportarExcel()"
+          [disabled]="!facade.totalElements() || facade.isExportingExcel()"
+        >
+          @if (facade.isExportingExcel()) {
+            <span class="spinner spinner--sm" aria-hidden="true"></span>
+          } @else {
+            <i class="pi pi-file-excel" aria-hidden="true"></i>
+          }
+          Excel
+        </button>
+
+        <button
+          type="button"
+          class="btn-ghost"
+          (click)="dialogoAlb.set(true)"
+          [disabled]="!facade.totalElements()"
+        >
+          <i class="pi pi-lock" aria-hidden="true"></i>
+          Archivo .alb
+        </button>
+      </div>
+    </section>
+
+    @if (facade.exportError()) {
+      <p class="notice notice--error" role="alert">
+        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+        {{ facade.exportError() }}
+      </p>
+    }
+
+    @if (facade.error()) {
+      <p class="notice notice--error" role="alert">
+        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+        {{ facade.error() }}
+      </p>
+    }
+
+    <!-- Tabla -->
+    <section class="directory" [class.directory--loading]="facade.isLoading()">
+      <p class="sr-only" role="status">{{ estadoTabla() }}</p>
+      <div class="directory-scroll" role="region" aria-labelledby="explorador-caption" tabindex="0">
+        <table>
+          <caption id="explorador-caption" class="sr-only">Leads de {{ facade.proveedorNombre() }}</caption>
+          <thead>
+            <tr>
+              @for (h of encabezados(); track h.key) {
+                <th scope="col" [attr.aria-sort]="h.ariaSort">
+                  <button type="button" aria-description="Ordenable" (click)="facade.ordenar(h.key)">
+                    <span>{{ h.label }}</span>
+                    <i class="sort-icon pi" aria-hidden="true"></i>
+                  </button>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track $index) {
+              @if (item.tipo === 'grupo') {
+                <tr class="group-row">
+                  <th scope="rowgroup" [attr.colspan]="encabezados().length">
+                    <button type="button" [attr.aria-expanded]="!item.plegado" (click)="togglePlegado(item.key)">
+                      <i class="pi" [class.pi-chevron-down]="!item.plegado" [class.pi-chevron-right]="item.plegado" aria-hidden="true"></i>
+                      <span class="group-label">{{ item.label }}</span>
+                      @if (item.cantidad !== null) {
+                        <span class="group-count mono">{{ item.cantidad.toLocaleString('es-PE') }}</span>
+                      }
+                      @if (item.continua) {
+                        <span class="group-cont">continúa de la página anterior</span>
+                      }
+                    </button>
+                  </th>
+                </tr>
+              } @else {
+                <tr>
+                  @for (c of item.celdas; track $index) {
+                    <td [class.mono]="c.mono">
+                      @if (c.tono) {
+                        <span class="pill" [attr.data-tono]="c.tono">{{ c.texto }}</span>
+                      } @else {
+                        <span class="cell" [title]="c.texto">{{ c.texto }}</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+
+        @if (!facade.isLoading() && !facade.rows().length) {
+          <div class="empty-state">
+            <i class="pi pi-inbox" aria-hidden="true"></i>
+            <span>Ningún lead coincide con estos filtros.</span>
+          </div>
+        }
+      </div>
+    </section>
+
+    @if (facade.totalElements() > facade.pageSize) {
+      <nav class="pagination" aria-label="Páginas">
+        <button type="button" aria-label="Página anterior" [disabled]="facade.page() === 0 || facade.isLoading()" (click)="facade.cambiarPagina(facade.page() - 1)">
+          <i class="pi pi-chevron-left" aria-hidden="true"></i>
+        </button>
+        <span class="mono">{{ facade.rangoMostrado() }}</span>
+        <button type="button" aria-label="Página siguiente" [disabled]="facade.page() + 1 >= facade.totalPages() || facade.isLoading()" (click)="facade.cambiarPagina(facade.page() + 1)">
+          <i class="pi pi-chevron-right" aria-hidden="true"></i>
+        </button>
+      </nav>
+    }
+  }
+
+  <!-- Dialogo de columnas -->
+  <p-dialog
+    header="Elegir columnas"
+    [visible]="dialogoColumnas()"
+    (visibleChange)="dialogoColumnas.set($event)"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [dismissableMask]="true"
+    styleClass="explorador-dialog explorador-dialog--columnas"
+    appendTo="body"
+  >
+    <div class="col-picker">
+      <section class="col-available" aria-label="Columnas disponibles">
+        @for (g of grupoColumnas(); track g.grupo) {
+          <fieldset class="col-group">
+            <legend>{{ g.label }}</legend>
+            @for (c of g.columnas; track c.key) {
+              <label class="col-check">
+                <input
+                  type="checkbox"
+                  [checked]="borradorSet().has(c.key)"
+                  (change)="toggleColumna(c.key, $any($event.target).checked)"
+                />
+                <span>{{ c.label }}</span>
+              </label>
+            }
+          </fieldset>
+        }
+      </section>
+
+      <section class="col-order" aria-labelledby="col-order-title">
+        <h3 id="col-order-title">Orden <span class="mono">{{ borrador().length }}</span></h3>
+        <p class="col-hint">Arrastra desde el asa o usa las flechas.</p>
+        <ol cdkDropList class="col-list" (cdkDropListDropped)="soltar($event)" [cdkDropListData]="borrador()">
+          @for (c of borradorDetalle(); track c.key; let i = $index, last = $last) {
+            <li cdkDrag cdkDragLockAxis="y" class="col-item">
+              <span class="col-handle" cdkDragHandle aria-hidden="true"><i class="pi pi-bars"></i></span>
+              <span class="col-name">{{ c.label }}</span>
+              <span class="col-moves">
+                <button type="button" [attr.aria-label]="'Subir ' + c.label" [disabled]="i === 0" (click)="mover(i, -1)">
+                  <i class="pi pi-arrow-up" aria-hidden="true"></i>
+                </button>
+                <button type="button" [attr.aria-label]="'Bajar ' + c.label" [disabled]="last" (click)="mover(i, 1)">
+                  <i class="pi pi-arrow-down" aria-hidden="true"></i>
+                </button>
+                <button type="button" [attr.aria-label]="'Quitar ' + c.label" (click)="toggleColumna(c.key, false)">
+                  <i class="pi pi-times" aria-hidden="true"></i>
+                </button>
+              </span>
+            </li>
+          }
+        </ol>
+        <p class="sr-only" aria-live="polite">{{ anuncio() }}</p>
+      </section>
+    </div>
+
+    <ng-template #footer>
+      <button type="button" class="btn-ghost" (click)="restablecerColumnas()">Restablecer</button>
+      <span class="footer-spacer"></span>
+      <button type="button" class="btn-ghost" (click)="dialogoColumnas.set(false)">Cancelar</button>
+      <button type="button" class="btn-primary" [disabled]="!borrador().length" (click)="aplicarColumnas()">Aplicar</button>
+    </ng-template>
+  </p-dialog>
+
+  <!-- Dialogo .alb -->
+  <p-dialog
+    header="Archivo encriptado para el GTR"
+    [visible]="dialogoAlb()"
+    (visibleChange)="dialogoAlb.set($event)"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    styleClass="explorador-dialog explorador-dialog--alb"
+    appendTo="body"
+  >
+    <p class="alb-intro">
+      Se exportan los <strong class="mono">{{ facade.totalElements().toLocaleString('es-PE') }}</strong> leads del filtro actual,
+      con el formato fijo que se sube al sistema (las columnas elegidas no aplican).
+    </p>
+    <div class="alb-fields">
+      <label class="field">
+        <span class="field-label">Origen</span>
+        <p-select
+          [options]="facade.origenes()"
+          [ngModel]="facade.origenCodigo()"
+          (ngModelChange)="facade.origenCodigo.set($event)"
+          optionLabel="nombre"
+          optionValue="codigo"
+          appendTo="body"
+          panelStyleClass="explorador-panel"
+          ariaLabel="Origen"
+        />
+      </label>
+      <label class="field">
+        <span class="field-label">Leads por archivo</span>
+        <input
+          class="input mono"
+          type="number"
+          min="50"
+          max="5000"
+          step="50"
+          [ngModel]="facade.maxLeadsPorArchivo()"
+          (ngModelChange)="facade.maxLeadsPorArchivo.set($event)"
+          [attr.aria-invalid]="!facade.maxLeadsValido()"
+          aria-describedby="alb-hint"
+        />
+        <span id="alb-hint" class="field-hint" [class.field-hint--error]="!facade.maxLeadsValido()">
+          @if (facade.maxLeadsValido()) {
+            {{ facade.archivosEstimados() }} {{ facade.archivosEstimados() === 1 ? 'archivo' : 'archivos' }} en un .zip
+          } @else {
+            Debe ser entre 50 y 5000
+          }
+        </span>
+      </label>
+    </div>
+
+    <ng-template #footer>
+      <button type="button" class="btn-ghost" (click)="dialogoAlb.set(false)">Cancelar</button>
+      <button
+        type="button"
+        class="btn-primary"
+        [disabled]="facade.isExportingAlb() || !facade.maxLeadsValido()"
+        (click)="confirmarAlb()"
+      >
+        @if (facade.isExportingAlb()) {
+          <span class="spinner spinner--sm" aria-hidden="true"></span>
+        } @else {
+          <i class="pi pi-download" aria-hidden="true"></i>
+        }
+        Descargar .zip
+      </button>
+    </ng-template>
+  </p-dialog>
+</main>

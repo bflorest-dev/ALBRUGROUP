@@ -81,70 +81,14 @@ public interface CalendarioFacturacionPostventaRepository extends JpaRepository<
                    OR l.estadoClientePostventa IN :estadoCliente
                    OR (l.estadoClientePostventa IS NULL AND :clienteIncluyeActivo = true))
               AND (:filtrarCredenciales = false
-                   OR (CASE
-                         WHEN l.plataformaDigitalOfrecida IS NULL THEN 'NO_REQUIERE'
-                         ELSE COALESCE((
-                             SELECT CASE
-                                      WHEN ent.estado IN (
-                                          pe.albrugroup.lead_service.entity.enums.EstadoEntregaCredencial.CANCELADA,
-                                          pe.albrugroup.lead_service.entity.enums.EstadoEntregaCredencial.REEMPLAZADA,
-                                          pe.albrugroup.lead_service.entity.enums.EstadoEntregaCredencial.EXPIRADA
-                                      ) THEN 'PENDIENTES'
-                                      WHEN cred.estado IN (
-                                          pe.albrugroup.lead_service.entity.enums.EstadoCredencialPlataforma.EXPIRADA,
-                                          pe.albrugroup.lead_service.entity.enums.EstadoCredencialPlataforma.SUSPENDIDA
-                                      ) THEN 'PENDIENTES'
-                                      ELSE 'ENTREGADAS'
-                                    END
-                             FROM EntregaCredencialPlataforma ent
-                             JOIN ent.credencial cred
-                             WHERE ent.lead = l
-                               AND NOT EXISTS (
-                                   SELECT 1 FROM EntregaCredencialPlataforma ent2
-                                   WHERE ent2.lead = l
-                                     AND (ent2.createdAt > ent.createdAt
-                                          OR (ent2.createdAt = ent.createdAt AND ent2.id > ent.id)))
-                         ), 'PENDIENTES')
-                       END) IN :estadoCredenciales)
+                   OR """ + " " + PostventaSemaforoJpql.CREDENCIALES + """
+                    IN :estadoCredenciales)
               AND (:filtrarPago = false
-                   OR COALESCE((
-                         SELECT CASE
-                                  WHEN per.estado IN (
-                                      pe.albrugroup.lead_service.entity.enums.EstadoPeriodoFacturacionPostventa.CERRADO_PAGO_CLIENTE,
-                                      pe.albrugroup.lead_service.entity.enums.EstadoPeriodoFacturacionPostventa.CERRADO_PAGO_EMPRESA
-                                  ) THEN 'PAGADA'
-                                  WHEN per.estado IN (
-                                      pe.albrugroup.lead_service.entity.enums.EstadoPeriodoFacturacionPostventa.CERRADO_BAJA,
-                                      pe.albrugroup.lead_service.entity.enums.EstadoPeriodoFacturacionPostventa.CERRADO_BAJA_ADEUDO
-                                  ) THEN 'VENCIDA'
-                                  WHEN COALESCE(per.fechaVencimientoConfirmado, per.fechaVencimientoEstimado) < :hoy
-                                      THEN 'VENCIDA'
-                                  WHEN COALESCE(per.fechaEmisionConfirmada, per.fechaEmisionEstimada) > :hoy
-                                      THEN 'POR_EMITIR'
-                                  ELSE 'PENDIENTE_PAGO'
-                                END
-                         FROM PeriodoFacturacionPostventa per
-                         WHERE per.lead = l
-                           AND per.numeroPeriodo = (
-                               SELECT MAX(per2.numeroPeriodo) FROM PeriodoFacturacionPostventa per2
-                               WHERE per2.lead = l)
-                       ), 'POR_EMITIR') IN :estadoPago)
+                   OR """ + " " + PostventaSemaforoJpql.PAGO + """
+                    IN :estadoPago)
               AND (:filtrarServicio = false
-                   OR COALESCE((
-                         SELECT CASE
-                                  WHEN enc.calificacion IS NULL THEN 'SIN_CALIFICAR'
-                                  WHEN enc.calificacion <= 6 THEN 'INSATISFECHO'
-                                  WHEN enc.calificacion <= 8 THEN 'SATISFECHO'
-                                  ELSE 'MUY_SATISFECHO'
-                                END
-                         FROM EncuestaPostventa enc
-                         WHERE enc.lead = l
-                           AND NOT EXISTS (
-                               SELECT 1 FROM EncuestaPostventa enc2
-                               WHERE enc2.lead = l
-                                 AND (enc2.createdAt > enc.createdAt
-                                      OR (enc2.createdAt = enc.createdAt AND enc2.id > enc.id)))
-                       ), 'SIN_CALIFICAR') IN :estadoServicio)
+                   OR """ + " " + PostventaSemaforoJpql.SATISFACCION + """
+                    IN :estadoServicio)
             """)
     Page<CalendarioFacturacionPostventa> listarBandejaPostventa(
             @Param("etapa") Etapa etapa,

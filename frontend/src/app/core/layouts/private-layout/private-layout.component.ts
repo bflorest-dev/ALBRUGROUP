@@ -381,6 +381,7 @@ export class PrivateLayoutComponent implements AfterViewInit {
           ]
         },
         { domainId: 'operation', label: 'Operaciones', route: '/app/admin/operaciones', icon: 'pi pi-wrench', exact: true },
+        { domainId: 'operation', label: 'Explorador de Leads', route: '/app/admin/explorador-leads', icon: 'pi pi-table', exact: true },
         { domainId: 'operation', label: 'Base de Leads', route: '/app/admin/base-leads', icon: 'pi pi-download', exact: true },
         { domainId: 'overview', label: 'Buscador Universal', route: '/app/admin/buscador-universal', icon: 'pi pi-search', exact: true }
       ];
