@@ -17,7 +17,7 @@ import { EstadoAsistencia } from '../../../shared/models/schedule/estado-asisten
 import { AttendanceRealtimeService } from '../../../core/services/attendance-realtime.service';
 import { PresenceRealtimeService } from '../../../core/services/presence-realtime.service';
 import { UsuarioResponse } from '../../../shared/models/auth/usuario-response';
-import { OrigenResponse } from '../../admin/services/base-leads.service';
+import { OrigenResponse } from '../../../shared/models/common/origen.models';
 import { PresenceRealtimeEvent } from '../../../shared/models/gateway/presence-realtime-event';
 import {
   AdicionalResponse,

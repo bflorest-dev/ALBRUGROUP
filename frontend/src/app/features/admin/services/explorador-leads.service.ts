@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_CONSTANTS } from '../../../core/constants/api.constants';
+import { OrigenResponse } from '../../../shared/models/common/origen.models';
 import { CampoTipificacion } from '../../../shared/models/preventa/preventa.models';
 
 /** "Etapa" del explorador. INSTALADAS lista todo lead con fecha de instalacion, sin mirar su etapa. */
@@ -107,6 +108,12 @@ export interface ExploradorCortesResponse {
 export class ExploradorLeadsService {
   private readonly http = inject(HttpClient);
   private readonly url = `${API_CONSTANTS.gatewayBaseUrl}/leads/admin/explorador-leads`;
+  private readonly origenesUrl = `${API_CONSTANTS.gatewayBaseUrl}/leads/origenes`;
+
+  /** Origenes para el .alb (catalogo general de lead-service). */
+  listarOrigenes(): Observable<OrigenResponse[]> {
+    return this.http.get<OrigenResponse[]>(this.origenesUrl);
+  }
 
   columnas(vista: VistaExplorador): Observable<ExploradorColumnasResponse> {
     return this.http.get<ExploradorColumnasResponse>(`${this.url}/columnas`, {

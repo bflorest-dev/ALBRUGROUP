@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { API_CONSTANTS } from '../../../core/constants/api.constants';
 import { PageResponse } from '../../../shared/models/common/page-response';
 import { UsuarioResponse } from '../../../shared/models/auth/usuario-response';
-import { OrigenResponse } from '../../admin/services/base-leads.service';
+import { OrigenResponse } from '../../../shared/models/common/origen.models';
 import { VentaDetallePage } from '../../admin/services/dashboard-venta.service';
 import {
   AdicionalResponse,

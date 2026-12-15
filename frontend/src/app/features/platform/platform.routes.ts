@@ -20,9 +20,7 @@ import { DashboardPreventaStageComponent } from '../admin/components/dashboard-p
 import { DashboardFunnelStageComponent } from '../admin/components/dashboard-funnel-stage/dashboard-funnel-stage.component';
 import { DashboardVentaStageComponent } from '../admin/components/dashboard-venta-stage/dashboard-venta-stage.component';
 import { ComisionVentaStageComponent } from '../admin/components/comision-venta-stage/comision-venta-stage.component';
-import { AdminBaseLeadsPageComponent } from '../admin/pages/admin-base-leads-page/admin-base-leads-page.component';
 import { AdminExploradorLeadsPageComponent } from '../admin/pages/admin-explorador-leads-page/admin-explorador-leads-page.component';
-import { AdminBuscadorUniversalPageComponent } from '../admin/pages/admin-buscador-universal-page/admin-buscador-universal-page.component';
 import { AdminDataOpsPageComponent } from '../admin/pages/admin-data-ops-page/admin-data-ops-page.component';
 import {
   AdminTipificacionesPageComponent,
@@ -310,22 +308,9 @@ export const PLATFORM_ROUTES: Routes = [
       roles: ['ADMINISTRADOR']
     }
   },
-  {
-    path: 'admin/base-leads',
-    component: AdminBaseLeadsPageComponent,
-    canActivate: [roleGuard],
-    data: {
-      roles: ['ADMINISTRADOR']
-    }
-  },
-  {
-    path: 'admin/buscador-universal',
-    component: AdminBuscadorUniversalPageComponent,
-    canActivate: [roleGuard],
-    data: {
-      roles: ['ADMINISTRADOR']
-    }
-  },
+  // Tabs viejos, reemplazados por el Explorador de Leads: las URLs guardadas siguen llegando.
+  { path: 'admin/base-leads', pathMatch: 'full', redirectTo: 'admin/explorador-leads' },
+  { path: 'admin/buscador-universal', pathMatch: 'full', redirectTo: 'admin/explorador-leads' },
   {
     path: 'admin/plataformas',
     pathMatch: 'full',

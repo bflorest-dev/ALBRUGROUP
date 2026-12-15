@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_CONSTANTS } from '../../../core/constants/api.constants';
 import { CampoConfigItem, UbigeoItem } from '../../../shared/models/preventa/preventa.models';
-import { OrigenResponse } from '../../admin/services/base-leads.service';
+import { OrigenResponse } from '../../../shared/models/common/origen.models';
 import {
   SubsanacionActaResumen,
   SubsanacionImpacto,

@@ -17,7 +17,7 @@ import {
   LeadSupervisorSinEquipoResponse,
   PreventaLeadService
 } from '../../preventa/services/preventa-lead.service';
-import { OrigenResponse } from '../../admin/services/base-leads.service';
+import { OrigenResponse } from '../../../shared/models/common/origen.models';
 import { GtrTeamCampaignService } from '../services/gtr-team-campaign.service';
 import { AsesorGtrPresenceResponse, PresenceService } from '../../../core/services/presence.service';
 import { CurrentUserProviderScopeService } from '../../../core/services/current-user-provider-scope.service';

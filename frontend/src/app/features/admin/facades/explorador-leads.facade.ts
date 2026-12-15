@@ -6,7 +6,7 @@ import { MetricsRango, localToday, monthStart, weekStart } from '../../../shared
 import { CampoTipificacion, TipificacionResponse } from '../../../shared/models/preventa/preventa.models';
 import { AdminEquipoService, ProveedorLite } from '../services/admin-equipo.service';
 import { AdminTipificacionService } from '../services/admin-tipificacion.service';
-import { BaseLeadsService, OrigenResponse } from '../services/base-leads.service';
+import { OrigenResponse } from '../../../shared/models/common/origen.models';
 import {
   EstadoClientePostventa,
   EstadoCredencialesExplorador,
@@ -124,7 +124,6 @@ export class ExploradorLeadsFacade {
   private readonly service = inject(ExploradorLeadsService);
   private readonly equipoService = inject(AdminEquipoService);
   private readonly tipificacionService = inject(AdminTipificacionService);
-  private readonly baseLeadsService = inject(BaseLeadsService);
 
   // ── Filtros persistentes ──
   readonly idProveedor = signal<number | null>(null);
@@ -291,7 +290,7 @@ export class ExploradorLeadsFacade {
     this.catalogError.set(null);
     const [proveedores, origenes] = await Promise.allSettled([
       firstValueFrom(this.equipoService.listarProveedoresIncluyendoInactivos()),
-      firstValueFrom(this.baseLeadsService.listarOrigenes())
+      firstValueFrom(this.service.listarOrigenes())
     ]);
     const errores: string[] = [];
     if (proveedores.status === 'fulfilled') {

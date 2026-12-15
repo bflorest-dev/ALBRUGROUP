@@ -16,7 +16,7 @@ import { finalize, firstValueFrom } from 'rxjs';
 import { DireccionCatalogoService } from '../../../../core/services/direccion-catalogo.service';
 import { EquiposNavService } from '../../../../core/services/equipos-nav.service';
 import { DateFieldComponent } from '../../../../shared/components/date-field/date-field.component';
-import { OrigenResponse } from '../../../admin/services/base-leads.service';
+import { OrigenResponse } from '../../../../shared/models/common/origen.models';
 import { CampoConfigItem, TipoDomicilioOption, UbigeoItem } from '../../../../shared/models/preventa/preventa.models';
 import {
   SubsanacionImpacto,
