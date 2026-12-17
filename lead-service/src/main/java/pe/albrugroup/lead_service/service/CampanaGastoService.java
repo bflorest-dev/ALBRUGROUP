@@ -213,7 +213,7 @@ public class CampanaGastoService {
     }
 
     /**
-     * {@code incluirCashback}: el cashback es dato del dashboard financiero (READ_DASHBOARD_FINANCIERO); los
+     * {@code incluirCashback}: el cashback solo lo ve quien tiene READ_FINANZAS_CASHBACK; los
      * demás roles con READ_CAMPANA reciben {@code cashbackPreventa} y {@code gastoTotal} en null.
      */
     public CampanaGastoResumenMensualResponse obtenerResumenMensualGlobal(

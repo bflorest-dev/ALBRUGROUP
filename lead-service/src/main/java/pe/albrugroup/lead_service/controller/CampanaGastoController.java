@@ -155,9 +155,9 @@ public class CampanaGastoController {
         return ResponseEntity.ok(campanaGastoService.listarRegistrosPeriodo(fechaDesde, fechaHasta, idProveedor));
     }
 
-    /** El cashback (y el gasto total que lo incluye) es dato del dashboard financiero: solo quien lo puede leer. */
+    /** El cashback (y el gasto total que lo incluye) solo para quien tiene READ_FINANZAS_CASHBACK (ADMINISTRADOR, COMMUNITY). */
     private static boolean puedeVerCashback(Authentication authentication) {
         return authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(a -> "READ_DASHBOARD_FINANCIERO".equals(a.getAuthority()));
+                .anyMatch(a -> "READ_FINANZAS_CASHBACK".equals(a.getAuthority()));
     }
 }

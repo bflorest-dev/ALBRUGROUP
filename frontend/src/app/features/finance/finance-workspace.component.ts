@@ -111,7 +111,7 @@ export class FinanceWorkspaceComponent implements OnInit {
     return `${((numerator / denominator) * 100).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
   }
 
-  /** Monto que puede no llegar (el cashback solo viene con permiso del dashboard financiero). */
+  /** Monto que puede no llegar (el cashback solo viene con READ_FINANZAS_CASHBACK). */
   protected optionalMoney(value: number | null | undefined): string {
     return value === null || value === undefined ? '—' : this.facade.money(value);
   }
