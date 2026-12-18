@@ -5,6 +5,7 @@ import {
   canOpenScheduleEditor,
   canEditScheduleForEmployee,
   canEditVigenteContract,
+  canManageContractLifecycle,
   canViewContractSection,
   dayEditorViewFor,
   scopeCapabilitiesForRoles,
@@ -35,6 +36,12 @@ describe('capacidades de ámbito del drawer de PERSONAL', () => {
     expect(canViewContractSection('ADMINISTRADOR')).toBe(true);
     expect(canViewContractSection('RRHH')).toBe(true);
     expect(canViewContractSection(null)).toBe(false);
+  });
+
+  it('permite gestionar el ciclo de baja a administrador y RRHH', () => {
+    expect(canManageContractLifecycle('ADMINISTRADOR')).toBe(true);
+    expect(canManageContractLifecycle('RRHH')).toBe(true);
+    expect(canManageContractLifecycle('RECLUTADOR')).toBe(false);
   });
 
   it('distingue el primer contrato de una recontratación por el historial contractual', () => {

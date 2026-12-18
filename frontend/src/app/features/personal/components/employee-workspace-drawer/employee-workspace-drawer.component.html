@@ -1133,6 +1133,8 @@
           } @else {
             <button type="button" class="danger-button push-right" (click)="openDismissConfirmation()">Dar de baja</button>
           }
+        } @else if (canManageContractLifecycle() && current.employee.estadoOperativo !== 'INACTIVO') {
+          <button type="button" class="danger-button push-right" (click)="openDismissConfirmation()">Dar de baja</button>
         }
       } @else if (section() === 'contrato' && canViewContract()) {
         @if (!isInactiveEmployee()) {

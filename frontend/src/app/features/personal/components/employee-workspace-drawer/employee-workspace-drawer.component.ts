@@ -129,6 +129,10 @@ export function canViewContractSection(activeRole: string | null): boolean {
   return activeRole === 'ADMINISTRADOR' || activeRole === 'RRHH';
 }
 
+export function canManageContractLifecycle(activeRole: string | null): boolean {
+  return canViewContractSection(activeRole);
+}
+
 export function canEditScheduleForEmployee(
   activeRole: string | null,
   hasSchedule: boolean,
@@ -593,6 +597,10 @@ export class EmployeeWorkspaceDrawerComponent {
     return canViewContractSection(this.session.getActiveRole());
   }
 
+  protected canManageContractLifecycle(): boolean {
+    return canManageContractLifecycle(this.session.getActiveRole());
+  }
+
   protected isInactiveEmployee(): boolean {
     return this.row()?.employee.estadoOperativo === 'INACTIVO';
   }
@@ -830,7 +838,7 @@ export class EmployeeWorkspaceDrawerComponent {
 
   protected async confirmDismiss(): Promise<void> {
     const row = this.row();
-    if (!row || !this.canManageRoles() || this.dismissForm.invalid) return;
+    if (!row || !this.canManageContractLifecycle() || this.dismissForm.invalid) return;
     this.isDismissing.set(true);
     this.clearActionFeedback();
     try {
