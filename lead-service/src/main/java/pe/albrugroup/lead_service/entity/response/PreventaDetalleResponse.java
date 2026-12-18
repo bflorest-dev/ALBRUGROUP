@@ -20,6 +20,7 @@ public record PreventaDetalleResponse(
         String nombreCompleto,
         String nombreAsesor,
         Instant tipificadoAt,
-        String nombreCampana
+        String nombreCampana,
+        String estadoFinanciero
 ) {
 }

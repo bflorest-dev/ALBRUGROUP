@@ -57,6 +57,25 @@ public class LeadEtapaResumenService {
         });
     }
 
+    /**
+     * Registra una salida de etapa que no puede perderse. Algunos leads historicos pueden no tener
+     * resumen de la etapa; en ese caso se crea una fila minima para conservar la evidencia de salida.
+     */
+    public void registrarSalidaEtapaObligatoria(Long idLead, Etapa etapa, Instant at) {
+        repository.findByIdLeadAndEtapa(idLead, etapa).ifPresentOrElse(
+                resumen -> {
+                    resumen.setFechaSalidaEtapa(at);
+                    repository.save(resumen);
+                },
+                () -> repository.save(LeadEtapaResumen.builder()
+                        .idLead(idLead)
+                        .etapa(etapa)
+                        .fechaSalidaEtapa(at)
+                        .numeroPasadas(1)
+                        .build())
+        );
+    }
+
     /** Cada tipificacion de la etapa: primera (set-once), ultima, mayor rango, contador y ultimo gestor. */
     public void registrarTipificacion(
             Long idLead,

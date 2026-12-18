@@ -105,11 +105,14 @@
             <span class="v">{{ ig.ingresosTotal }}</span><span class="c">Total leads</span>
           </div>
           <div class="metric-grid">
-            <div class="metric"><span class="metric-value">{{ ig.ingresosPreventas }}</span><span class="metric-label">Preventas</span><span class="metric-help">Tipificación</span></div>
+            <button type="button" class="metric clickable" [disabled]="ig.ingresosPreventas === 0" (click)="abrirDetalle('INGRESADOS', 'PREVENTAS')"
+              [attr.title]="ig.ingresosPreventas > 0 ? 'Ver todas las preventas' : 'No hay preventas en este período'">
+              <span class="metric-value">{{ ig.ingresosPreventas }}</span><span class="metric-label">Preventas</span><span class="metric-help">Tipificación</span>
+            </button>
             <div class="metric"><span class="metric-value">{{ ig.ingresosCompletas }}</span><span class="metric-label">Completas</span><span class="metric-help">Subtipificación</span></div>
-            <button type="button" class="metric metric--valid clickable" [disabled]="ig.ingresosValidas === 0" (click)="abrirDetalle('INGRESADOS')"
+            <button type="button" class="metric metric--valid clickable" [disabled]="ig.ingresosValidas === 0" (click)="abrirDetalle('INGRESADOS', 'VALIDAS')"
               [attr.title]="ig.ingresosValidas > 0 ? 'Ver el detalle de las válidas' : 'No hay válidas en este período'">
-              <span class="metric-value">{{ ig.ingresosValidas }}</span><span class="metric-label">Válidas</span><span class="metric-help">Etapa actual · {{ ig.ingresosValidasPct | number: '1.1-1' }}%</span>
+              <span class="metric-value">{{ ig.ingresosValidas }}</span><span class="metric-label">Válidas</span><span class="metric-help">Hito financiero · {{ ig.ingresosValidasPct | number: '1.1-1' }}%</span>
             </button>
           </div>
         </div>
@@ -120,11 +123,14 @@
             <span class="v">{{ ig.gestionTotal }}</span><span class="c">Total leads</span>
           </div>
           <div class="metric-grid">
-            <div class="metric"><span class="metric-value">{{ ig.gestionPreventas }}</span><span class="metric-label">Preventas</span><span class="metric-help">Tipificación</span></div>
+            <button type="button" class="metric clickable" [disabled]="ig.gestionPreventas === 0" (click)="abrirDetalle('GESTIONADOS', 'PREVENTAS')"
+              [attr.title]="ig.gestionPreventas > 0 ? 'Ver todas las preventas' : 'No hay preventas en este período'">
+              <span class="metric-value">{{ ig.gestionPreventas }}</span><span class="metric-label">Preventas</span><span class="metric-help">Tipificación</span>
+            </button>
             <div class="metric"><span class="metric-value">{{ ig.gestionCompletas }}</span><span class="metric-label">Completas</span><span class="metric-help">Subtipificación</span></div>
-            <button type="button" class="metric metric--valid clickable" [disabled]="ig.gestionValidas === 0" (click)="abrirDetalle('GESTIONADOS')"
+            <button type="button" class="metric metric--valid clickable" [disabled]="ig.gestionValidas === 0" (click)="abrirDetalle('GESTIONADOS', 'VALIDAS')"
               [attr.title]="ig.gestionValidas > 0 ? 'Ver el detalle de las válidas' : 'No hay válidas en este período'">
-              <span class="metric-value">{{ ig.gestionValidas }}</span><span class="metric-label">Válidas</span><span class="metric-help">Etapa actual · {{ ig.gestionValidasPct | number: '1.1-1' }}%</span>
+              <span class="metric-value">{{ ig.gestionValidas }}</span><span class="metric-label">Válidas</span><span class="metric-help">Hito financiero · {{ ig.gestionValidasPct | number: '1.1-1' }}%</span>
             </button>
           </div>
         </div>
@@ -294,13 +300,13 @@
   [modal]="true"
   [draggable]="false"
   [dismissableMask]="true"
-  [style]="{ width: '820px', maxWidth: '95vw' }"
+  [style]="{ width: '960px', maxWidth: '96vw' }"
   styleClass="resumen-detalle-dialog"
 >
   <ng-template pTemplate="header">
     <div class="detalle-head">
       <div class="detalle-title-row">
-        <span class="detalle-title">Válidas con mérito</span>
+        <span class="detalle-title">{{ detalleTitulo() }}</span>
         @if (!detalleLoading() && !detalleError()) {
           <span class="detalle-badge">{{ detalle().length }}</span>
         }
@@ -314,18 +320,18 @@
   </ng-template>
 
   @if (detalleError()) {
-    <p class="detalle-empty">No se pudo cargar el detalle de válidas.</p>
+    <p class="detalle-empty">No se pudo cargar el detalle de {{ detalleTipo() === 'VALIDAS' ? 'válidas' : 'preventas' }}.</p>
   } @else if (detalleLoading()) {
     <p class="detalle-empty">Cargando detalle...</p>
   } @else if (!detalle().length) {
-    <p class="detalle-empty">No hay válidas en este período.</p>
+    <p class="detalle-empty">No hay {{ detalleTipo() === 'VALIDAS' ? 'válidas' : 'preventas' }} en este período.</p>
   } @else {
     <div class="detalle-scroll">
       <table class="detalle">
         <thead>
           <tr>
             <th class="n">#</th><th>Lead</th><th>Documento</th><th>Nombre</th>
-            <th>Asesor</th><th>Hora</th><th>Campaña</th>
+            <th>Asesor</th><th>Hora</th><th>Campaña</th><th>Estado</th>
           </tr>
         </thead>
         <tbody>
@@ -365,12 +371,17 @@
               </td>
               <td class="n">{{ hora(row.tipificadoAt) }}</td>
               <td>{{ row.nombreCampana || 'Sin campaña' }}</td>
+              <td>
+                <span class="estado-financiero" [class]="estadoFinancieroClase(row.estadoFinanciero)">
+                  {{ estadoFinancieroLabel(row.estadoFinanciero) }}
+                </span>
+              </td>
             </tr>
           }
         </tbody>
       </table>
     </div>
-    <p class="detalle-count">{{ detalle().length }} preventa(s)</p>
+    <p class="detalle-count">{{ detalle().length }} {{ detalleConteoLabel() }}</p>
   }
 </p-dialog>
 

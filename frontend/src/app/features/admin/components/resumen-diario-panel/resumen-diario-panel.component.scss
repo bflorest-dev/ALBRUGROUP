@@ -491,7 +491,7 @@ th.n {
   opacity: 0.9;
 }
 
-/* Solo Válidas abre el detalle, porque el endpoint devuelve el conjunto con mérito. */
+/* Preventas y Válidas abren sus respectivos detalles. */
 button.metric.clickable {
   appearance: none;
   background: none;
@@ -1210,6 +1210,32 @@ tr.is-win .est-name {
     font-size: 12.5px;
     color: var(--faint);
     text-align: right;
+  }
+
+  .estado-financiero {
+    display: inline-block;
+    max-width: 190px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 1.25;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .estado-financiero--valida {
+    color: var(--win);
+    background: color-mix(in srgb, var(--win) 14%, transparent);
+  }
+
+  .estado-financiero--desaprobada {
+    color: #d6534c;
+    background: color-mix(in srgb, #d6534c 14%, transparent);
+  }
+
+  .estado-financiero--pendiente {
+    color: var(--muted);
+    background: color-mix(in srgb, var(--muted) 12%, transparent);
   }
 }
 

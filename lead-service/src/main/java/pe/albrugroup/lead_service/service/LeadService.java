@@ -140,6 +140,7 @@ import pe.albrugroup.lead_service.repository.ProveedorRepository;
 import pe.albrugroup.lead_service.repository.DistritoRepository;
 import pe.albrugroup.lead_service.repository.EncuestaPostventaRepository;
 import pe.albrugroup.lead_service.repository.EventoRepository;
+import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository;
 import pe.albrugroup.lead_service.repository.FreelanceVentaReenvioRepository;
 import pe.albrugroup.lead_service.repository.FreelanceVentaOrigenRepository;
 import pe.albrugroup.lead_service.repository.LeadEtapaResumenRepository;
@@ -7721,34 +7722,47 @@ public class LeadService {
         return total > 0 ? Math.round((cantidad * 10000.0) / total) / 100.0 : 0.0;
     }
 
-    /**
-     * Detalle de preventas detrás del contador de un card del RESUMEN DIARIO. {@code modo} elige el
-     * card: GESTIONADOS = preventas ocurridas en el período (por evento de tipificación); INGRESADOS =
-     * cohorte de registro del día cuya tipificación {@code campo} es PREVENTA. Cada fila es un lead
-     * (deduplicado). Ordenado por hora de la preventa.
-     */
+    /** Detalle de todas las preventas de la cohorte seleccionada en el resumen diario. */
     public List<PreventaDetalleResponse> obtenerPreventasDetalle(
             Long idEquipo, ModoConteo modo, CampoTipificacion campo, LocalDate desde, LocalDate hasta) {
+        return obtenerPreventasDetalle(idEquipo, modo, campo, desde, hasta, false);
+    }
+
+    /** Detalle de las preventas de la cohorte que alcanzaron el hito financiero válido. */
+    public List<PreventaDetalleResponse> obtenerValidasDetalle(
+            Long idEquipo, ModoConteo modo, CampoTipificacion campo, LocalDate desde, LocalDate hasta) {
+        return obtenerPreventasDetalle(idEquipo, modo, campo, desde, hasta, true);
+    }
+
+    private List<PreventaDetalleResponse> obtenerPreventasDetalle(
+            Long idEquipo, ModoConteo modo, CampoTipificacion campo, LocalDate desde, LocalDate hasta,
+            boolean soloValidas) {
         OperationalDateTime.InstantRange rango = resolverRangoRanking(desde, hasta);
         RankingEquipoScope equipos = resolverEquiposRanking(idEquipo);
 
         List<Object[]> filas = modo == ModoConteo.GESTIONADOS
                 ? leadEtapaResumenRepository.preventasDetalleGestionadasPorMerito(
-                        Etapa.PREVENTA, "PREVENTA", rango.inicio(), rango.fin(),
+                        Etapa.PREVENTA, "PREVENTA", campo.name(), rango.inicio(), rango.fin(),
+                        Accion.TIPIFICACION, Etapa.VENTA,
+                        FinanzasCampanaQueryRepository.CODIGOS_PREVENTA,
+                        soloValidas,
                         equipos.filtrar(), equipos.ids())
                 : leadEtapaResumenRepository.preventasDetalleIngresadasPorMerito(
-                        ACCIONES_INGRESO, Etapa.PREVENTA, "PREVENTA", rango.inicio(), rango.fin(),
+                        ACCIONES_INGRESO, Etapa.PREVENTA, "PREVENTA", campo.name(), rango.inicio(), rango.fin(),
+                        Accion.TIPIFICACION, Etapa.VENTA,
+                        FinanzasCampanaQueryRepository.CODIGOS_PREVENTA,
+                        soloValidas,
                         equipos.filtrar(), equipos.ids());
 
-        // Las filas vienen por fechaMerito DESC: la primera de cada lead es su preventa meritoria.
+        // Cada fila representa el evento PREVENTA seleccionado por el campo solicitado.
         // Columnas: [idLead, lead, usermeta, numeroDocumento, nombreCompleto, nombreAsesor,
-        // tipificadoAt, nombreCampana].
+        // tipificadoAt, nombreCampana, estadoFinanciero].
         Map<Long, PreventaDetalleResponse> porLead = new LinkedHashMap<>();
         for (Object[] fila : filas) {
             Long idLead = (Long) fila[0];
             porLead.putIfAbsent(idLead, new PreventaDetalleResponse(
                     idLead, (String) fila[1], (String) fila[2], (String) fila[3], (String) fila[4],
-                    (String) fila[5], (Instant) fila[6], (String) fila[7]));
+                    (String) fila[5], (Instant) fila[6], (String) fila[7], (String) fila[8]));
         }
         return porLead.values().stream()
                 .sorted(Comparator.comparing(PreventaDetalleResponse::tipificadoAt,

@@ -48,12 +48,13 @@ export class ResumenDiarioPanelComponent implements OnInit {
   protected readonly facade = inject(ResumenDiarioFacade);
   private readonly detalleService = inject(ResumenDiarioService);
 
-  // Modal de detalle de válidas (drill-down del contador de válidas de los cards).
+  // Modal de detalle de preventas y válidas (drill-down de ambos contadores de los cards).
   protected readonly detalleVisible = signal(false);
   protected readonly detalleLoading = signal(false);
   protected readonly detalleError = signal(false);
   protected readonly detalle = signal<PreventaDetalle[]>([]);
   private readonly detalleModo = signal<GestionModo>('GESTIONADOS');
+  protected readonly detalleTipo = signal<'PREVENTAS' | 'VALIDAS'>('VALIDAS');
 
   protected readonly rankingDetalleVisible = signal(false);
   protected readonly rankingDetalleLoading = signal(false);
@@ -83,6 +84,14 @@ export class ResumenDiarioPanelComponent implements OnInit {
   /** Card del que se abrió el detalle (para el subtítulo del modal). */
   protected readonly detalleCard = computed(() =>
     this.detalleModo() === 'INGRESADOS' ? 'Ingresos del día' : 'Gestión del día'
+  );
+
+  protected readonly detalleTitulo = computed(() =>
+    this.detalleTipo() === 'VALIDAS' ? 'Válidas financieras' : 'Preventas del período'
+  );
+
+  protected readonly detalleConteoLabel = computed(() =>
+    this.detalleTipo() === 'VALIDAS' ? 'válida(s)' : 'preventa(s)'
   );
 
   readonly externalControls = input(false);
@@ -268,17 +277,24 @@ export class ResumenDiarioPanelComponent implements OnInit {
     this.facade.start();
   }
 
-  /** Abre el modal con el detalle de leads detrás del contador de válidas del card indicado. */
-  protected async abrirDetalle(modo: GestionModo): Promise<void> {
+  /** Abre el detalle de todas las preventas o solo de las válidas del card indicado. */
+  protected async abrirDetalle(
+    modo: GestionModo,
+    tipo: 'PREVENTAS' | 'VALIDAS'
+  ): Promise<void> {
     this.detalleModo.set(modo);
+    this.detalleTipo.set(tipo);
     this.detalleVisible.set(true);
     this.detalleLoading.set(true);
     this.detalleError.set(false);
     this.detalle.set([]);
     try {
       const range = resolveMetricsRange(this.periodo() ?? 'dia', this.dia(), this.hasta());
+      const obtenerDetalle = tipo === 'VALIDAS'
+        ? this.detalleService.obtenerValidasDetalle.bind(this.detalleService)
+        : this.detalleService.obtenerPreventasDetalle.bind(this.detalleService);
       const filas = await firstValueFrom(
-        this.detalleService.obtenerPreventasDetalle(
+        obtenerDetalle(
           this.idEquipo(),
           modo,
           this.campo() ?? 'ULTIMA',
@@ -291,6 +307,28 @@ export class ResumenDiarioPanelComponent implements OnInit {
       this.detalleError.set(true);
     } finally {
       this.detalleLoading.set(false);
+    }
+  }
+
+  protected estadoFinancieroLabel(estado: PreventaDetalle['estadoFinanciero']): string {
+    switch (estado) {
+      case 'VALIDA':
+        return 'Aprobado';
+      case 'DESAPROBADA':
+        return 'Desaprobado';
+      default:
+        return 'Pendiente';
+    }
+  }
+
+  protected estadoFinancieroClase(estado: PreventaDetalle['estadoFinanciero']): string {
+    switch (estado) {
+      case 'VALIDA':
+        return 'estado-financiero--valida';
+      case 'DESAPROBADA':
+        return 'estado-financiero--desaprobada';
+      default:
+        return 'estado-financiero--pendiente';
     }
   }
 

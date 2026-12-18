@@ -466,7 +466,7 @@ public class PreventaController {
         return ResponseEntity.ok(leadService.obtenerTipificacionesPorHora(idEquipo, dia));
     }
 
-    // 2.6. Detalle de preventas detrás de un card del RESUMEN (modo = Ingresos/Gestión del día)
+    // 2.6. Detalle de todas las preventas detrás del contador PREVENTAS del RESUMEN
     @GetMapping("/resumen-diario/preventas-detalle") @PreAuthorize("hasAuthority('READ_LEADS_GTR')")
     public ResponseEntity<List<PreventaDetalleResponse>> obtenerPreventasDetalle(
             @RequestParam(required = false) Long idEquipo,
@@ -477,6 +477,20 @@ public class PreventaController {
     ) {
         var rango = metricasPeriodoGuard.protegerRango(desde, hasta);
         return ResponseEntity.ok(leadService.obtenerPreventasDetalle(idEquipo, modo, campo, rango.desde(), rango.hasta()));
+    }
+
+    // 2.6.1. Detalle de preventas con hito financiero válido detrás del contador VALIDAS
+    @GetMapping("/resumen-diario/validas-detalle") @PreAuthorize("hasAuthority('READ_LEADS_GTR')")
+    public ResponseEntity<List<PreventaDetalleResponse>> obtenerValidasDetalle(
+            @RequestParam(required = false) Long idEquipo,
+            @RequestParam(defaultValue = "GESTIONADOS") ModoConteo modo,
+            @RequestParam(defaultValue = "ULTIMA") CampoTipificacion campo,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta
+    ) {
+        var rango = metricasPeriodoGuard.protegerRango(desde, hasta);
+        return ResponseEntity.ok(leadService.obtenerValidasDetalle(
+                idEquipo, modo, campo, rango.desde(), rango.hasta()));
     }
 
     // 2.7. Detalle de una fila del ranking de asesores del RESUMEN DIARIO

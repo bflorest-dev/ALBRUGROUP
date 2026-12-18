@@ -49,7 +49,7 @@ export interface ResumenSubtipCampanaCelda {
 }
 
 /**
- * Una fila del detalle de válidas detrás de un card. `lead` y `usermeta` vienen por separado; el
+ * Una fila del detalle de preventas detrás de un card. `lead` y `usermeta` vienen por separado; el
  * modal los apila en una sola columna (lead con énfasis, usermeta debajo). En INGRESADOS `rolAsesor`
  * llega nulo.
  */
@@ -62,6 +62,7 @@ export interface PreventaDetalle {
   nombreAsesor: string | null;
   tipificadoAt: string | null;
   nombreCampana: string | null;
+  estadoFinanciero: 'VALIDA' | 'DESAPROBADA' | 'PENDIENTE';
 }
 
 /** Detalle de una fila del ranking: unión de leads asignados y/o preventas del asesor. */
@@ -183,10 +184,7 @@ export class ResumenDiarioService {
     );
   }
 
-  /**
-   * Detalle de leads detrás del contador de válidas de un card. `modo` elige el card:
-   * GESTIONADOS o INGRESADOS, con la misma semántica de cohorte del resumen.
-   */
+  /** Detalle de todas las preventas de un card, con la misma cohorte del resumen diario. */
   obtenerPreventasDetalle(
     idEquipo: number | null,
     modo: GestionModo,
@@ -206,6 +204,30 @@ export class ResumenDiarioService {
     }
     return this.http.get<PreventaDetalle[]>(
       `${this.leadsUrl}/preventa/resumen-diario/preventas-detalle`,
+      { params }
+    );
+  }
+
+  /** Detalle de preventas que alcanzaron el hito financiero válido. */
+  obtenerValidasDetalle(
+    idEquipo: number | null,
+    modo: GestionModo,
+    campo: GestionCampoTipi,
+    desde?: string,
+    hasta?: string
+  ): Observable<PreventaDetalle[]> {
+    let params = new HttpParams().set('modo', modo).set('campo', campo);
+    if (idEquipo !== null && idEquipo !== undefined) {
+      params = params.set('idEquipo', idEquipo);
+    }
+    if (desde) {
+      params = params.set('desde', desde);
+    }
+    if (hasta) {
+      params = params.set('hasta', hasta);
+    }
+    return this.http.get<PreventaDetalle[]>(
+      `${this.leadsUrl}/preventa/resumen-diario/validas-detalle`,
       { params }
     );
   }

@@ -400,45 +400,126 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
 
     @Query("""
             SELECT l.id, l.lead, l.usermeta, dp.numeroDocumentoTitularServicio, dp.nombreTitularServicio,
-                   r.nombreAsesorMerito, r.fechaMerito, c.nombre
+                   r.nombreAsesorMerito,
+                   CASE
+                       WHEN :campo = 'PRIMERA' THEN r.primeraTipificacionAt
+                       WHEN :campo = 'MAYOR' THEN r.mayorRangoAt
+                       ELSE r.ultimaTipificacionAt
+                   END,
+                   c.nombre,
+                   CASE
+                       WHEN EXISTS (
+                           SELECT 1
+                           FROM Evento valido
+                           WHERE valido.idLead = l.id
+                             AND valido.accion = :accionTipificacion
+                             AND valido.etapa = :etapaVenta
+                             AND valido.tipificacion IN :codigosPreventa
+                       ) THEN 'VALIDA'
+                       WHEN venta.ultimaCodigoTipificacion = 'NO RECUPERABLE' THEN 'DESAPROBADA'
+                       ELSE 'PENDIENTE'
+                   END
             FROM Lead l
             JOIN LeadEtapaResumen r ON r.idLead = l.id AND r.etapa = :etapa
+            LEFT JOIN LeadEtapaResumen venta ON venta.idLead = l.id AND venta.etapa = :etapaVenta
             LEFT JOIN l.datosPreventa dp
             LEFT JOIN l.campana c
-            WHERE r.mayorRangoCodigoTipificacion = :codigoTipificacion
-              AND (r.mayorRangoCodigoSubtipificacion IS NULL OR r.mayorRangoCodigoSubtipificacion <> 'INCOMPLETA')
-              AND r.fechaMerito >= :inicio
-              AND r.fechaMerito < :fin
-              AND l.etapa <> :etapa
+            WHERE (
+                    (:campo = 'PRIMERA'
+                     AND r.primeraCodigoTipificacion = :codigoTipificacion
+                     AND r.primeraTipificacionAt >= :inicio
+                     AND r.primeraTipificacionAt < :fin)
+                 OR (:campo = 'ULTIMA'
+                     AND r.ultimaCodigoTipificacion = :codigoTipificacion
+                     AND r.ultimaTipificacionAt >= :inicio
+                     AND r.ultimaTipificacionAt < :fin)
+                 OR (:campo = 'MAYOR'
+                     AND r.mayorRangoCodigoTipificacion = :codigoTipificacion
+                     AND r.mayorRangoAt >= :inicio
+                     AND r.mayorRangoAt < :fin)
+              )
+              AND (:soloValidas = false OR EXISTS (
+                  SELECT 1
+                  FROM Evento valido
+                  WHERE valido.idLead = l.id
+                    AND valido.accion = :accionTipificacion
+                    AND valido.etapa = :etapaVenta
+                    AND valido.tipificacion IN :codigosPreventa
+              ))
               AND (:filtrarEquipos = false OR l.idEquipo IN :equipoIds)
             ORDER BY r.fechaMerito DESC
             """)
     List<Object[]> preventasDetalleGestionadasPorMerito(
             @Param("etapa") Etapa etapa,
             @Param("codigoTipificacion") String codigoTipificacion,
+            @Param("campo") String campo,
             @Param("inicio") Instant inicio,
             @Param("fin") Instant fin,
+            @Param("accionTipificacion") Accion accionTipificacion,
+            @Param("etapaVenta") Etapa etapaVenta,
+            @Param("codigosPreventa") Collection<String> codigosPreventa,
+            @Param("soloValidas") boolean soloValidas,
             @Param("filtrarEquipos") boolean filtrarEquipos,
             @Param("equipoIds") java.util.Collection<Long> equipoIds
     );
 
     @Query("""
             SELECT l.id, l.lead, l.usermeta, dp.numeroDocumentoTitularServicio, dp.nombreTitularServicio,
-                   r.nombreAsesorMerito, r.fechaMerito, c.nombre
-            FROM Evento e
-            JOIN Lead l ON l.id = e.idLead
+                   r.nombreAsesorMerito,
+                   CASE
+                       WHEN :campo = 'PRIMERA' THEN r.primeraTipificacionAt
+                       WHEN :campo = 'MAYOR' THEN r.mayorRangoAt
+                       ELSE r.ultimaTipificacionAt
+                   END,
+                   c.nombre,
+                   CASE
+                       WHEN EXISTS (
+                           SELECT 1
+                           FROM Evento valido
+                           WHERE valido.idLead = l.id
+                             AND valido.accion = :accionTipificacion
+                             AND valido.etapa = :etapaVenta
+                             AND valido.tipificacion IN :codigosPreventa
+                       ) THEN 'VALIDA'
+                       WHEN venta.ultimaCodigoTipificacion = 'NO RECUPERABLE' THEN 'DESAPROBADA'
+                       ELSE 'PENDIENTE'
+                   END
+            FROM Lead l
             JOIN LeadEtapaResumen r ON r.idLead = l.id AND r.etapa = :etapa
+            LEFT JOIN LeadEtapaResumen venta ON venta.idLead = l.id AND venta.etapa = :etapaVenta
             LEFT JOIN l.datosPreventa dp
             LEFT JOIN l.campana c
-            WHERE e.accion IN :accionesIngreso
-              AND l.origen.esOrganico = true
-              AND e.createdAt >= :inicio
-              AND e.createdAt < :fin
-              AND r.mayorRangoCodigoTipificacion = :codigoTipificacion
-              AND (r.mayorRangoCodigoSubtipificacion IS NULL OR r.mayorRangoCodigoSubtipificacion <> 'INCOMPLETA')
-              AND r.fechaMerito >= :inicio
-              AND r.fechaMerito < :fin
-              AND l.etapa <> :etapa
+            WHERE l.origen.esOrganico = true
+              AND EXISTS (
+                  SELECT 1
+                  FROM Evento ingreso
+                  WHERE ingreso.idLead = l.id
+                    AND ingreso.accion IN :accionesIngreso
+                    AND ingreso.createdAt >= :inicio
+                    AND ingreso.createdAt < :fin
+              )
+              AND (
+                    (:campo = 'PRIMERA'
+                     AND r.primeraCodigoTipificacion = :codigoTipificacion
+                     AND r.primeraTipificacionAt >= :inicio
+                     AND r.primeraTipificacionAt < :fin)
+                 OR (:campo = 'ULTIMA'
+                     AND r.ultimaCodigoTipificacion = :codigoTipificacion
+                     AND r.ultimaTipificacionAt >= :inicio
+                     AND r.ultimaTipificacionAt < :fin)
+                 OR (:campo = 'MAYOR'
+                     AND r.mayorRangoCodigoTipificacion = :codigoTipificacion
+                     AND r.mayorRangoAt >= :inicio
+                     AND r.mayorRangoAt < :fin)
+              )
+              AND (:soloValidas = false OR EXISTS (
+                  SELECT 1
+                  FROM Evento valido
+                  WHERE valido.idLead = l.id
+                    AND valido.accion = :accionTipificacion
+                    AND valido.etapa = :etapaVenta
+                    AND valido.tipificacion IN :codigosPreventa
+              ))
               AND (:filtrarEquipos = false OR l.idEquipo IN :equipoIds)
             ORDER BY r.fechaMerito DESC
             """)
@@ -446,8 +527,13 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
             @Param("accionesIngreso") Collection<Accion> accionesIngreso,
             @Param("etapa") Etapa etapa,
             @Param("codigoTipificacion") String codigoTipificacion,
+            @Param("campo") String campo,
             @Param("inicio") Instant inicio,
             @Param("fin") Instant fin,
+            @Param("accionTipificacion") Accion accionTipificacion,
+            @Param("etapaVenta") Etapa etapaVenta,
+            @Param("codigosPreventa") Collection<String> codigosPreventa,
+            @Param("soloValidas") boolean soloValidas,
             @Param("filtrarEquipos") boolean filtrarEquipos,
             @Param("equipoIds") java.util.Collection<Long> equipoIds
     );

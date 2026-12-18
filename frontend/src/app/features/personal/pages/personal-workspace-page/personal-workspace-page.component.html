@@ -27,13 +27,20 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
         <i class="ti" [class.ti-sun]="theme() === 'light'" [class.ti-moon]="theme() === 'dark'"></i>
         <span>{{ theme() === 'light' ? 'Claro' : 'Oscuro' }}</span>
       </button>
-      @if (canExportAttendance()) {
+      @if (canExportAttendance() || canViewConversionReport()) {
         <div class="report-split" (click)="$event.stopPropagation()">
-          <button class="secondary-action report-split__main" [class.report-split__main--solo]="!(canViewSeniorityReport() || canViewSalaryReport())" type="button" (click)="openReportDrawer()">
-            <i class="ti ti-file-spreadsheet" aria-hidden="true"></i>
-            Reporte asistencias
-          </button>
-          @if (canViewSeniorityReport() || canViewSalaryReport()) {
+          @if (canExportAttendance()) {
+            <button class="secondary-action report-split__main" type="button" (click)="openReportDrawer()">
+              <i class="ti ti-file-spreadsheet" aria-hidden="true"></i>
+              Reporte asistencias
+            </button>
+          } @else {
+            <button class="secondary-action report-split__main" type="button" (click)="openConversionReportDrawer()">
+              <i class="ti ti-chart-bar" aria-hidden="true"></i>
+              Reporte de ventas
+            </button>
+          }
+          @if (canViewSeniorityReport() || canViewSalaryReport() || canViewConversionReport()) {
             <button class="secondary-action report-split__toggle" type="button" aria-label="Más reportes" [attr.aria-expanded]="reportMenuOpen()" aria-haspopup="menu" (click)="toggleReportMenu($event)">
               <i class="ti ti-chevron-down" aria-hidden="true"></i>
             </button>
@@ -47,6 +54,12 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
                   <button type="button" role="menuitem" (click)="openSalaryReportDrawer()">
                     <i class="ti ti-cash" aria-hidden="true"></i>
                     Reporte de sueldos
+                  </button>
+                }
+                @if (canViewConversionReport()) {
+                  <button type="button" role="menuitem" (click)="openConversionReportDrawer()">
+                    <i class="ti ti-chart-bar" aria-hidden="true"></i>
+                    Reporte de conversión de ventas
                   </button>
                 }
               </div>
@@ -271,6 +284,11 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   <app-employee-seniority-report-drawer
     [visible]="seniorityReportVisible() || salaryReportVisible()"
     [reportType]="salaryReportVisible() ? 'salary' : 'seniority'"
+    [theme]="theme()"
+    (closed)="closeEmployeeReportDrawer()"
+  />
+  <app-sales-conversion-report-drawer
+    [visible]="conversionReportVisible()"
     [theme]="theme()"
     (closed)="closeEmployeeReportDrawer()"
   />

@@ -1,0 +1,155 @@
+@if (visible()) {
+  <button class="report-scrim" type="button" aria-label="Cerrar reporte de conversión" (click)="requestClose()"></button>
+  <aside class="conversion-drawer" role="dialog" aria-modal="true" aria-labelledby="conversion-report-title" [attr.data-theme]="theme()">
+    <header>
+      <div>
+        <h2 id="conversion-report-title">Reporte de conversión de ventas</h2>
+        <p>Rendimiento de asesores por fecha de cada hito comercial.</p>
+      </div>
+      <button class="close-button" type="button" aria-label="Cerrar" (click)="requestClose()"><i class="ti ti-x" aria-hidden="true"></i></button>
+    </header>
+
+    <div class="drawer-content" [attr.aria-busy]="loading()">
+      <div class="period-tools">
+        <div class="filter-field">
+          <span>Proveedor</span>
+          <details #providerFilterMenu class="report-select">
+            <summary class="report-select__summary" aria-haspopup="listbox" [attr.aria-expanded]="providerFilterMenu.open" aria-controls="conversion-provider-menu">
+              <span class="report-select__trigger"><strong>{{ providerFilterLabel() }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
+            </summary>
+            <div id="conversion-provider-menu" class="report-select__menu" role="listbox" aria-label="Filtrar por proveedor">
+              <button class="report-select__option" type="button" role="option" [attr.aria-selected]="providerFilter() === 'ALL'" [class.active]="providerFilter() === 'ALL'" (click)="selectProviderFilter('ALL', providerFilterMenu)">
+                <span>Todos</span>
+                @if (providerFilter() === 'ALL') { <i class="ti ti-check" aria-hidden="true"></i> }
+              </button>
+              @for (option of providerOptions(); track option.key) {
+                <button class="report-select__option" type="button" role="option" [attr.aria-selected]="providerFilter() === option.key" [class.active]="providerFilter() === option.key" (click)="selectProviderFilter(option.key, providerFilterMenu)">
+                  <span>{{ option.label }}</span>
+                  @if (providerFilter() === option.key) { <i class="ti ti-check" aria-hidden="true"></i> }
+                </button>
+              }
+            </div>
+          </details>
+        </div>
+        <div class="filter-field">
+          <span>Año</span>
+          <details #yearFilterMenu class="report-select">
+            <summary class="report-select__summary" aria-haspopup="listbox" [attr.aria-expanded]="yearFilterMenu.open" aria-controls="conversion-year-menu">
+              <span class="report-select__trigger"><strong>{{ year() }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
+            </summary>
+            <div id="conversion-year-menu" class="report-select__menu" role="listbox" aria-label="Seleccionar año">
+              @for (option of years; track option) {
+                <button class="report-select__option" type="button" role="option" [attr.aria-selected]="year() === option" [class.active]="year() === option" (click)="selectYear(option, yearFilterMenu)">
+                  <span>{{ option }}</span>
+                  @if (year() === option) { <i class="ti ti-check" aria-hidden="true"></i> }
+                </button>
+              }
+            </div>
+          </details>
+        </div>
+        <div class="filter-field">
+          <span>Mes</span>
+          <details #monthFilterMenu class="report-select">
+            <summary class="report-select__summary" aria-haspopup="listbox" [attr.aria-expanded]="monthFilterMenu.open" aria-controls="conversion-month-menu">
+              <span class="report-select__trigger"><strong>{{ monthLabel() }}</strong><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
+            </summary>
+            <div id="conversion-month-menu" class="report-select__menu" role="listbox" aria-label="Seleccionar mes">
+              @for (option of months; track option; let index = $index) {
+                <button class="report-select__option" type="button" role="option" [attr.aria-selected]="month() === index + 1" [class.active]="month() === index + 1" (click)="selectMonth(index + 1, monthFilterMenu)">
+                  <span>{{ option }}</span>
+                  @if (month() === index + 1) { <i class="ti ti-check" aria-hidden="true"></i> }
+                </button>
+              }
+            </div>
+          </details>
+        </div>
+        <div class="period-caption">{{ monthLabel() }} {{ year() }}</div>
+      </div>
+
+      @if (loading()) {
+        <div class="state" role="status"><span class="spinner" aria-hidden="true"></span><p>Cargando conversión…</p></div>
+      } @else if (errorMessage()) {
+        <div class="state error" role="alert"><i class="ti ti-alert-triangle" aria-hidden="true"></i><p>{{ errorMessage() }}</p><button class="btn-secondary" type="button" (click)="loadReport()">Reintentar</button></div>
+      } @else if (report(); as data) {
+        <section class="summary" aria-label="Resumen de conversión">
+          <div class="summary-cell"><strong>{{ filteredSummary().gestionados }}</strong><span>Gestionados</span></div>
+          <div class="summary-cell"><strong>{{ filteredSummary().preventas }}</strong><span>Preventas válidas</span><small>{{ percent(filteredSummary().porcentajeGestionadosAPreventas) }}</small></div>
+          <div class="summary-cell"><strong>{{ filteredSummary().ventas }}</strong><span>Ventas</span><small>{{ percent(filteredSummary().porcentajePreventasAVentas) }}</small></div>
+          <div class="summary-cell"><strong>{{ filteredSummary().comisionados }}</strong><span>Comisionados</span><small>{{ percent(filteredSummary().porcentajeVentasAComisionados) }}</small></div>
+        </section>
+
+        <div class="table-heading"><span>{{ totalLabel() }}</span><span class="table-filter-context">{{ providerFilter() === 'ALL' ? 'Todos los proveedores' : 'Proveedor filtrado' }} · {{ sortDescription() }}</span></div>
+        @if (!filteredRows().length) {
+          <div class="state"><i class="ti ti-chart-bar-off" aria-hidden="true"></i><p>No hay conversiones para este periodo.</p></div>
+        } @else {
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Detalle de conversión por asesor">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Proveedor</th>
+                  <th scope="col" [attr.aria-sort]="sortState('name')">
+                    <button class="sort-header" type="button" (click)="toggleSort('name')" [attr.aria-label]="sortHeaderLabel('name')">
+                      <span>Asesor</span><i class="ti" [class.ti-arrows-sort]="sortField() !== 'name'" [class.ti-arrow-up]="sortField() === 'name' && sortDirection() === 'ASC'" [class.ti-arrow-down]="sortField() === 'name' && sortDirection() === 'DESC'" aria-hidden="true"></i>
+                    </button>
+                  </th>
+                  <th scope="col" [attr.aria-sort]="sortState('gestionados')">
+                    <button class="sort-header" type="button" (click)="toggleSort('gestionados')" [attr.aria-label]="sortHeaderLabel('gestionados')">
+                      <span>Gestionados</span><i class="ti" [class.ti-arrows-sort]="sortField() !== 'gestionados'" [class.ti-arrow-up]="sortField() === 'gestionados' && sortDirection() === 'ASC'" [class.ti-arrow-down]="sortField() === 'gestionados' && sortDirection() === 'DESC'" aria-hidden="true"></i>
+                    </button>
+                  </th>
+                  <th scope="col" [attr.aria-sort]="sortState('preventas')">
+                    <button class="sort-header" type="button" (click)="toggleSort('preventas')" [attr.aria-label]="sortHeaderLabel('preventas')">
+                      <span>Preventas válidas</span><i class="ti" [class.ti-arrows-sort]="sortField() !== 'preventas'" [class.ti-arrow-up]="sortField() === 'preventas' && sortDirection() === 'ASC'" [class.ti-arrow-down]="sortField() === 'preventas' && sortDirection() === 'DESC'" aria-hidden="true"></i>
+                    </button>
+                  </th>
+                  <th scope="col" [attr.aria-sort]="sortState('ventas')">
+                    <button class="sort-header" type="button" (click)="toggleSort('ventas')" [attr.aria-label]="sortHeaderLabel('ventas')">
+                      <span>Ventas</span><i class="ti" [class.ti-arrows-sort]="sortField() !== 'ventas'" [class.ti-arrow-up]="sortField() === 'ventas' && sortDirection() === 'ASC'" [class.ti-arrow-down]="sortField() === 'ventas' && sortDirection() === 'DESC'" aria-hidden="true"></i>
+                    </button>
+                  </th>
+                  <th scope="col" [attr.aria-sort]="sortState('comisionados')">
+                    <button class="sort-header" type="button" (click)="toggleSort('comisionados')" [attr.aria-label]="sortHeaderLabel('comisionados')">
+                      <span>Comisionados</span><i class="ti" [class.ti-arrows-sort]="sortField() !== 'comisionados'" [class.ti-arrow-up]="sortField() === 'comisionados' && sortDirection() === 'ASC'" [class.ti-arrow-down]="sortField() === 'comisionados' && sortDirection() === 'DESC'" aria-hidden="true"></i>
+                    </button>
+                  </th>
+                  <th scope="col" [attr.aria-sort]="sortState('gestionadosAPreventas')" title="Porcentaje de leads gestionados que llegaron a preventa">
+                    <button class="sort-header" type="button" (click)="toggleSort('gestionadosAPreventas')" [attr.aria-label]="sortHeaderLabel('gestionadosAPreventas')">
+                      <span>Gestión → preventa</span><i class="ti" [class.ti-arrows-sort]="sortField() !== 'gestionadosAPreventas'" [class.ti-arrow-up]="sortField() === 'gestionadosAPreventas' && sortDirection() === 'ASC'" [class.ti-arrow-down]="sortField() === 'gestionadosAPreventas' && sortDirection() === 'DESC'" aria-hidden="true"></i>
+                    </button>
+                  </th>
+                  <th scope="col" [attr.aria-sort]="sortState('preventasAVentas')" title="Porcentaje de preventas válidas que llegaron a venta">
+                    <button class="sort-header" type="button" (click)="toggleSort('preventasAVentas')" [attr.aria-label]="sortHeaderLabel('preventasAVentas')">
+                      <span>Preventa → venta</span><i class="ti" [class.ti-arrows-sort]="sortField() !== 'preventasAVentas'" [class.ti-arrow-up]="sortField() === 'preventasAVentas' && sortDirection() === 'ASC'" [class.ti-arrow-down]="sortField() === 'preventasAVentas' && sortDirection() === 'DESC'" aria-hidden="true"></i>
+                    </button>
+                  </th>
+                  <th scope="col" [attr.aria-sort]="sortState('ventasAComisionados')" title="Porcentaje de ventas que llegaron a comisión">
+                    <button class="sort-header" type="button" (click)="toggleSort('ventasAComisionados')" [attr.aria-label]="sortHeaderLabel('ventasAComisionados')">
+                      <span>Venta → comisión</span><i class="ti" [class.ti-arrows-sort]="sortField() !== 'ventasAComisionados'" [class.ti-arrow-up]="sortField() === 'ventasAComisionados' && sortDirection() === 'ASC'" [class.ti-arrow-down]="sortField() === 'ventasAComisionados' && sortDirection() === 'DESC'" aria-hidden="true"></i>
+                    </button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of filteredRows(); track rowKey(row)) {
+                  <tr>
+                    <td>{{ providerLabel(row.nombreProveedor) }}</td>
+                    <td><strong>{{ display(row.nombreAsesor) }}</strong></td>
+                    <td>{{ row.gestionados }}</td>
+                    <td>{{ row.preventas }}</td>
+                    <td>{{ row.ventas }}</td>
+                    <td>{{ row.comisionados }}</td>
+                    <td class="metric-percent">{{ percent(row.porcentajeGestionadosAPreventas) }}</td>
+                    <td class="metric-percent">{{ percent(row.porcentajePreventasAVentas) }}</td>
+                    <td class="metric-percent">{{ percent(row.porcentajeVentasAComisionados) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </div>
+
+    <footer class="drawer-footer"><button class="btn-secondary" type="button" (click)="requestClose()">Cerrar</button><button class="btn-primary" type="button" [disabled]="loading() || exporting() || !visibleRows()" (click)="downloadExcel()">@if (exporting()) { Preparando… } @else { <i class="ti ti-file-spreadsheet" aria-hidden="true"></i> Descargar Excel }</button></footer>
+  </aside>
+}

@@ -53,6 +53,7 @@ public class FacturacionPostventaService {
     private final CalculadoraFacturacionPostventaResolver calculadoraResolver;
     private final PostventaAsesorProveedorService postventaAsesorProveedorService;
     private final LeadSeguimientoService leadSeguimientoService;
+    private final LeadEtapaResumenService leadEtapaResumenService;
 
     public List<PeriodoFacturacionPostventaResponse> listarPeriodosPorLead(Long idLead) {
         return periodoRepository.findByLeadIdOrderByNumeroPeriodoAsc(idLead).stream()
@@ -155,7 +156,7 @@ public class FacturacionPostventaService {
         if (debeCrearSiguientePeriodo(saved, request.getCrearSiguientePeriodo())) {
             crearSiguientePeriodo(saved);
         } else if (debeEnviarACobranzaPorPermanencia(saved)) {
-            enviarLeadACobranza(saved.getLead());
+            enviarLeadACobranza(saved.getLead(), saved.getFechaCierre());
         }
 
         return toResponse(saved);
@@ -171,7 +172,7 @@ public class FacturacionPostventaService {
         if (debeCrearSiguientePeriodo(saved, null)) {
             crearSiguientePeriodo(saved);
         } else if (debeEnviarACobranzaPorPermanencia(saved)) {
-            enviarLeadACobranza(saved.getLead());
+            enviarLeadACobranza(saved.getLead(), saved.getFechaCierre());
         }
     }
 
@@ -451,9 +452,11 @@ public class FacturacionPostventaService {
                 && periodo.getNumeroPeriodo() >= mesesPermanencia;
     }
 
-    private void enviarLeadACobranza(Lead lead) {
+    private void enviarLeadACobranza(Lead lead, Instant cuando) {
+        Instant salidaPostventa = cuando == null ? OperationalDateTime.now() : cuando;
+        leadEtapaResumenService.registrarSalidaEtapaObligatoria(lead.getId(), Etapa.POSTVENTA, salidaPostventa);
         lead.setEtapa(Etapa.COBRANZA);
-        lead.setLastEntryAt(OperationalDateTime.now());
+        lead.setLastEntryAt(salidaPostventa);
         lead.setEstado(EstadoSeguimiento.NUEVO);
         lead.setIdAsesorAsignado(null);
         lead.setNombreAsesorAsignado(null);

@@ -1294,14 +1294,26 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
      * INGRESADOS agrega la cohorte orgánica de REGISTRO/NUEVA_OPORTUNIDAD; GESTIONADOS omite esa
      * condición. La tipificación/subtipificación se obtiene del evento y la etapa actual del lead.
      * Columnas: [idEquipo, completas, validas, preventas].
+     * Válidas sigue siendo una métrica de la cohorte del dashboard, pero su condición de
+     * conversión usa el mismo hito que Finanzas: TIPIFICACION en VENTA con código INGRESADO,
+     * PROGRAMADO o INSTALADO. No exige atribución a campaña porque este resumen incluye todos
+     * los orígenes.
      */
     @Query(value = """
             SELECT seleccion.id_equipo,
                    COUNT(*) FILTER (WHERE BTRIM(seleccion.subtipificacion) = 'COMPLETA') AS completas,
-                   COUNT(*) FILTER (WHERE seleccion.etapa_actual <> 'PREVENTA') AS validas,
+                   COUNT(*) FILTER (WHERE EXISTS (
+                       SELECT 1
+                         FROM evento valido
+                        WHERE valido.id_lead = seleccion.id_lead
+                          AND valido.accion = 'TIPIFICACION'
+                          AND valido.etapa = 'VENTA'
+                          AND valido.tipificacion IN (:codigosPreventa)
+                   )) AS validas,
                    COUNT(*) AS preventas
             FROM (
                 SELECT DISTINCT ON (e.id_lead)
+                       e.id_lead,
                        l.id_equipo,
                        e.tipificacion,
                        e.subtipificacion,
@@ -1346,6 +1358,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
             @Param("campo") String campo,
             @Param("inicio") Instant inicio,
             @Param("fin") Instant fin,
+            @Param("codigosPreventa") Collection<String> codigosPreventa,
             @Param("filtrarProveedores") boolean filtrarProveedores,
             @Param("proveedorIds") Collection<Long> proveedorIds
     );

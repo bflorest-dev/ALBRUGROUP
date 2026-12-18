@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { API_CONSTANTS } from '../../../core/constants/api.constants';
 import { EmpleadoAntiguedadResponse } from '../../../shared/models/rrhh/empleado-antiguedad-response';
 import { EmpleadoSueldoResponse } from '../../../shared/models/rrhh/empleado-sueldo-response';
+import { ReporteConversionVentasResponse } from '../../../shared/models/preventa/reporte-conversion-ventas-response';
 
 export interface SeniorityReportFilters {
   rolPrincipal?: string;
@@ -20,6 +21,7 @@ export class PersonalReportsService {
   private readonly http = inject(HttpClient);
   private readonly seniorityUrl = `${API_CONSTANTS.gatewayBaseUrl}/rrhh/empleados/reportes/antiguedad`;
   private readonly salaryUrl = `${API_CONSTANTS.gatewayBaseUrl}/rrhh/empleados/reportes/sueldos`;
+  private readonly conversionUrl = `${API_CONSTANTS.gatewayBaseUrl}/leads/reportes/conversion-ventas`;
 
   getAntiguedad(filters?: SeniorityReportFilters): Observable<EmpleadoAntiguedadResponse[]> {
     return this.http.get<EmpleadoAntiguedadResponse[]>(this.seniorityUrl, {
@@ -43,6 +45,21 @@ export class PersonalReportsService {
   exportSueldos(filters?: SalaryReportFilters): Observable<Blob> {
     return this.http.get(this.salaryUrl + '/export-excel', {
       params: this.buildParams(filters),
+      responseType: 'blob'
+    });
+  }
+
+  getConversionVentas(anio: number, mes: number): Observable<ReporteConversionVentasResponse> {
+    return this.http.get<ReporteConversionVentasResponse>(this.conversionUrl, {
+      params: new HttpParams().set('anio', anio).set('mes', mes)
+    });
+  }
+
+  exportConversionVentas(anio: number, mes: number, idProveedor?: number | null): Observable<Blob> {
+    let params = new HttpParams().set('anio', anio).set('mes', mes);
+    if (idProveedor !== null && idProveedor !== undefined) params = params.set('idProveedor', idProveedor);
+    return this.http.get(this.conversionUrl + '/export-excel', {
+      params,
       responseType: 'blob'
     });
   }

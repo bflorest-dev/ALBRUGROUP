@@ -26,6 +26,7 @@ import pe.albrugroup.lead_service.entity.response.LeadGtrAgrupacionItemResponse;
 import pe.albrugroup.lead_service.entity.response.LeadGtrAgrupacionesResponse;
 import pe.albrugroup.lead_service.entity.response.PageResponse;
 import pe.albrugroup.lead_service.entity.response.ResumenPreventaMetricasEquipoResponse;
+import pe.albrugroup.lead_service.repository.FinanzasCampanaQueryRepository;
 import pe.albrugroup.lead_service.exception.BadRequestException;
 import pe.albrugroup.lead_service.exception.NotFoundException;
 import pe.albrugroup.lead_service.repository.EventoRepository;
@@ -622,6 +623,7 @@ public class EventoService {
 
         return eventoRepository.resumirPreventasParaResumenDiario(
                         ingresados, campo.name(), inicio, fin,
+                        FinanzasCampanaQueryRepository.CODIGOS_PREVENTA,
                         proveedorScope.restringido(), proveedorScope.idsParaQuery())
                 .stream()
                 .map(fila -> new ResumenPreventaMetricasEquipoResponse(
