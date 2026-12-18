@@ -134,12 +134,11 @@ class DashboardVentaServiceTest {
         verify(resumenRepository).dashboardVentaEstado(any(), any(), org.mockito.ArgumentMatchers.eq(7L), any(), any());
         verify(resumenRepository).dashboardVentaRanking(
                 any(), any(), any(), org.mockito.ArgumentMatchers.eq(7L), any(), any(),
-                any(), any(), any(), any(), any(), any());
+                any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     private void prepararSupervisorVentas() {
         when(currentUser.roles()).thenReturn(List.of("SUPERVISOR_VENTAS"));
-        when(currentUser.tieneVisibilidadGlobalEquipos()).thenReturn(false);
         when(currentUser.equipos()).thenReturn(List.of(7L));
     }
 }

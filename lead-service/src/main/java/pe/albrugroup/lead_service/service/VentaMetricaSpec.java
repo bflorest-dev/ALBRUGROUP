@@ -144,8 +144,15 @@ public final class VentaMetricaSpec {
                 p.put("inicio", ctx.inicio());
                 p.put("fin", ctx.fin());
                 p.put("idAsesor", ctx.idAsesor());
-                w = "rp.idAsesorMerito = :idAsesor "
-                        + "AND rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin";
+                p.put("codigoInstalado", INSTALADO);
+                p.put("desdeDate", ctx.desdeDate());
+                p.put("hastaDateExcl", ctx.hastaDateExcl());
+                // Mismo universo que dashboardVentaRanking: preventas del período + instaladas del período
+                // (por fechaInstalacion, aunque la preventa sea de un período anterior).
+                w = "rp.idAsesorMerito = :idAsesor AND ("
+                        + "(rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin) "
+                        + "OR (rv.ultimaCodigoTipificacion = :codigoInstalado "
+                        + "AND c.fechaInstalacion >= :desdeDate AND c.fechaInstalacion < :hastaDateExcl))";
             }
             case TRAMOS -> {
                 p.put("dias", ctx.tramoDias());

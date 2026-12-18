@@ -226,7 +226,7 @@ public class DashboardVentaService {
 
         List<RankingAsesor> ranking = construirRanking(
                 resumenRepository.dashboardVentaRanking(
-                        Etapa.VENTA, Etapa.PREVENTA, idProveedor, equipoScope, inicio, fin,
+                        Etapa.VENTA, Etapa.PREVENTA, idProveedor, equipoScope, inicio, fin, desdeR, hastaExcl,
                         TIPIFICACION_INGRESADO, TIPIFICACION_PROGRAMADO, TIPIFICACION_SUBSANABLE,
                         TIPIFICACION_NO_RECUPERABLE, TIPIFICACION_INSTALADO,
                         TIPIFICACIONES_INGRESADO_O_MAS));

@@ -56,6 +56,12 @@ class VentaMetricaSpecTest {
                 .contains("rp.idAsesorMerito = :idAsesor")
                 .contains("rp.fechaMerito >= :inicio")
                 .contains("rp.fechaMerito < :fin")
+                .contains("OR (rv.ultimaCodigoTipificacion = :codigoInstalado")
+                .contains("c.fechaInstalacion >= :desdeDate")
                 .doesNotContain("rv.fechaIngresoEtapa");
+        assertThat(spec.params())
+                .containsEntry("codigoInstalado", "INSTALADO")
+                .containsEntry("desdeDate", LocalDate.of(2026, 8, 1))
+                .containsEntry("hastaDateExcl", LocalDate.of(2026, 9, 1));
     }
 }

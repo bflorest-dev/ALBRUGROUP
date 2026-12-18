@@ -734,68 +734,49 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
             @Param("codigoProgramado") String codigoProgramado
     );
 
-    // Q6 — ranking por asesor de mérito de PREVENTA, métricas independientes por fecha real de cada hecho.
-    // Columnas: [0] idAsesor, [1] nombre, [2] prefijoUbigeo,
-    //           [3] preventas     (rv.fechaIngresoEtapa ∈ período),
-    //           [4] registradas   (rv.mayorRangoAt ∈ período + mayorRangoOrden >= :ordenIngresado),
-    //           [5] instaladas    (c.fechaInstalacion ∈ período),
-    //           [6] regEInstaladas (registradas ∩ instaladas del mismo período).
-    // Universo = OR de las 3 condiciones de fecha para acotar el scan sin usar embudo.
+    // Q6 — ranking por asesor de mérito de PREVENTA. Columnas: [0] idAsesor, [1] nombre, [2] prefijoUbigeo,
+    //   [3] preventas, [4] registradas, [5] programadas, [6] subsanables, [7] rechazadas — cohorte por
+    //       rp.fechaMerito ∈ período, clasificada por la última tipificación VENTA actual;
+    //   [8] instaladas — c.fechaInstalacion ∈ período (calendario activo) y última = INSTALADO, SIN importar
+    //       cuándo fue la preventa. Mismo anclaje que la card "Instaladas" y que Mis Preventas del asesor
+    //       (cuadranteAsesorInstaladas): si cambia uno, cambiar los otros;
+    //   [9] instaladas del cohorte (preventa ∈ período ∩ instalada ∈ período).
+    // Universo = mérito en período OR instalado en período. El detalle (VentaMetricaSpec.RANKING) usa el mismo OR.
     @Query("""
             SELECT rp.idAsesorMerito, rp.nombreAsesorMerito, SUBSTRING(d.ubigeoDomicilio, 1, 2),
-                   COUNT(l.id),
-                   SUM(CASE WHEN rv.ultimaCodigoTipificacion = :codigoIngresado THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN rv.ultimaCodigoTipificacion = :codigoProgramado THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN rv.ultimaCodigoTipificacion = :codigoSubsanable THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN rv.ultimaCodigoTipificacion = :codigoNoRecuperable
-                                  AND rv.mayorRangoCodigoTipificacion IN :codigosIngresadoOMas
-                            THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN rv.ultimaCodigoTipificacion = :codigoInstalado THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN rv.ultimaCodigoTipificacion = :codigoInstalado THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN SUBSTRING(d.ubigeoDomicilio, 1, 2) IN ('15', '07') THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN SUBSTRING(d.ubigeoDomicilio, 1, 2) IN ('15', '07')
+                   SUM(CASE WHEN rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin THEN 1 ELSE 0 END),
+                   SUM(CASE WHEN rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin
                                   AND rv.ultimaCodigoTipificacion = :codigoIngresado THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN SUBSTRING(d.ubigeoDomicilio, 1, 2) IN ('15', '07')
+                   SUM(CASE WHEN rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin
                                   AND rv.ultimaCodigoTipificacion = :codigoProgramado THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN SUBSTRING(d.ubigeoDomicilio, 1, 2) IN ('15', '07')
+                   SUM(CASE WHEN rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin
                                   AND rv.ultimaCodigoTipificacion = :codigoSubsanable THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN SUBSTRING(d.ubigeoDomicilio, 1, 2) IN ('15', '07')
+                   SUM(CASE WHEN rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin
                                   AND rv.ultimaCodigoTipificacion = :codigoNoRecuperable
                                   AND rv.mayorRangoCodigoTipificacion IN :codigosIngresadoOMas
                             THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN SUBSTRING(d.ubigeoDomicilio, 1, 2) IN ('15', '07')
-                                  AND rv.ultimaCodigoTipificacion = :codigoInstalado THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN d.ubigeoDomicilio IS NOT NULL AND d.ubigeoDomicilio <> ''
-                                  AND SUBSTRING(d.ubigeoDomicilio, 1, 2) NOT IN ('15', '07')
+                   SUM(CASE WHEN rv.ultimaCodigoTipificacion = :codigoInstalado
+                                  AND c.fechaInstalacion >= :desdeDate AND c.fechaInstalacion < :hastaDateExcl
                             THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN d.ubigeoDomicilio IS NOT NULL AND d.ubigeoDomicilio <> ''
-                                  AND SUBSTRING(d.ubigeoDomicilio, 1, 2) NOT IN ('15', '07')
-                                  AND rv.ultimaCodigoTipificacion = :codigoIngresado THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN d.ubigeoDomicilio IS NOT NULL AND d.ubigeoDomicilio <> ''
-                                  AND SUBSTRING(d.ubigeoDomicilio, 1, 2) NOT IN ('15', '07')
-                                  AND rv.ultimaCodigoTipificacion = :codigoProgramado THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN d.ubigeoDomicilio IS NOT NULL AND d.ubigeoDomicilio <> ''
-                                  AND SUBSTRING(d.ubigeoDomicilio, 1, 2) NOT IN ('15', '07')
-                                  AND rv.ultimaCodigoTipificacion = :codigoSubsanable THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN d.ubigeoDomicilio IS NOT NULL AND d.ubigeoDomicilio <> ''
-                                  AND SUBSTRING(d.ubigeoDomicilio, 1, 2) NOT IN ('15', '07')
-                                  AND rv.ultimaCodigoTipificacion = :codigoNoRecuperable
-                                  AND rv.mayorRangoCodigoTipificacion IN :codigosIngresadoOMas
-                            THEN 1 ELSE 0 END),
-                   SUM(CASE WHEN d.ubigeoDomicilio IS NOT NULL AND d.ubigeoDomicilio <> ''
-                                  AND SUBSTRING(d.ubigeoDomicilio, 1, 2) NOT IN ('15', '07')
-                                  AND rv.ultimaCodigoTipificacion = :codigoInstalado THEN 1 ELSE 0 END)
+                   SUM(CASE WHEN rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin
+                                  AND rv.ultimaCodigoTipificacion = :codigoInstalado
+                                  AND c.fechaInstalacion >= :desdeDate AND c.fechaInstalacion < :hastaDateExcl
+                            THEN 1 ELSE 0 END)
             FROM Lead l
             JOIN LeadEtapaResumen rv ON rv.idLead = l.id AND rv.etapa = :etapaVenta
             JOIN LeadEtapaResumen rp ON rp.idLead = l.id AND rp.etapa = :etapaPreventa
             JOIN l.plan pl
             JOIN pl.proveedor pr
             LEFT JOIN l.direccion d
+            LEFT JOIN CalendarioFacturacionPostventa c ON c.lead = l AND c.activo = true
             WHERE pr.id = :idProveedor
               AND (:idEquipo IS NULL OR l.idEquipo = :idEquipo)
               AND rp.idAsesorMerito IS NOT NULL
-              AND rp.fechaMerito >= :inicio
-              AND rp.fechaMerito < :fin
+              AND (
+                    (rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin)
+                 OR (rv.ultimaCodigoTipificacion = :codigoInstalado
+                     AND c.fechaInstalacion >= :desdeDate AND c.fechaInstalacion < :hastaDateExcl)
+              )
             GROUP BY rp.idAsesorMerito, rp.nombreAsesorMerito, SUBSTRING(d.ubigeoDomicilio, 1, 2)
             """)
     List<Object[]> dashboardVentaRanking(
@@ -805,6 +786,8 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
             @Param("idEquipo") Long idEquipo,
             @Param("inicio") Instant inicio,
             @Param("fin") Instant fin,
+            @Param("desdeDate") java.time.LocalDate desdeDate,
+            @Param("hastaDateExcl") java.time.LocalDate hastaDateExcl,
             @Param("codigoIngresado") String codigoIngresado,
             @Param("codigoProgramado") String codigoProgramado,
             @Param("codigoSubsanable") String codigoSubsanable,
