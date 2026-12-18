@@ -13,7 +13,7 @@ import { SectionHeaderComponent } from '../../../../shared/components/section-he
 import { CurrentUserTeamScopeService } from '../../../../core/services/current-user-team-scope.service';
 import { OperationalGateService } from '../../../../core/services/operational-gate.service';
 import { SessionService } from '../../../../core/services/session.service';
-import { esEquipoOperativo } from '../../../../shared/utils/equipos-operativos';
+import { etiquetaEquipoOperativo, esEquipoOperativo } from '../../../../shared/utils/equipos-operativos';
 import { MetricsRango, resolveMetricsRange } from '../../../../shared/utils/metrics-period';
 import { GestionCampoTipi } from '../../services/admin-gestion-campana.service';
 import { AfluenciaHoraPanelComponent } from '../afluencia-hora-panel/afluencia-hora-panel.component';
@@ -124,7 +124,7 @@ export class DashboardPreventaStageComponent implements OnInit {
     ...this.equipos()
       .filter((equipo) => equipo.activo !== false)
       .filter((equipo) => esEquipoOperativo(equipo.nombre))
-      .map((equipo) => ({ label: equipo.nombre, value: equipo.id }))
+      .map((equipo) => ({ label: etiquetaEquipoOperativo(equipo.nombre), value: equipo.id }))
       .sort((left, right) => left.label.localeCompare(right.label))
   ]);
   protected readonly showEquipoSelector = computed(() => !this.isTeamScopedDashboard());
@@ -503,7 +503,7 @@ export class DashboardPreventaStageComponent implements OnInit {
         return;
       }
       this.equipos.set(equipos);
-      this.equipoNombreById.set(new Map(equipos.map((equipo) => [equipo.id, equipo.nombre])));
+      this.equipoNombreById.set(new Map(equipos.map((equipo) => [equipo.id, etiquetaEquipoOperativo(equipo.nombre)])));
       this.equipoColorById.set(
         new Map(equipos.filter((equipo) => equipo.color).map((equipo) => [equipo.id, equipo.color as string]))
       );

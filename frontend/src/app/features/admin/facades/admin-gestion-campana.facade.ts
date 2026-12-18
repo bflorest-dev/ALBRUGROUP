@@ -4,7 +4,7 @@ import { Subscription, catchError, forkJoin, map, of, startWith, switchMap } fro
 import { CurrentUserTeamScopeService } from '../../../core/services/current-user-team-scope.service';
 import { CatalogoResponse } from '../../../shared/models/preventa/preventa.models';
 import { SessionService } from '../../../core/services/session.service';
-import { esEquipoOperativo } from '../../../shared/utils/equipos-operativos';
+import { etiquetaEquipoOperativo, esEquipoOperativo } from '../../../shared/utils/equipos-operativos';
 import { resolveMetricsRange } from '../../../shared/utils/metrics-period';
 import { LeadRealtimeService } from '../../preventa/services/lead-realtime.service';
 import { AdminEquipoService } from '../services/admin-equipo.service';
@@ -243,11 +243,11 @@ export class AdminGestionCampanaFacade implements OnDestroy {
             data: {
               celdas,
               catalogo,
-              nombresEquipo: new Map(equipos.map((equipo) => [equipo.id, equipo.nombre])),
+              nombresEquipo: new Map(equipos.map((equipo) => [equipo.id, etiquetaEquipoOperativo(equipo.nombre)])),
               equipoOptions: equipos
                 .filter((equipo) => equipo.activo !== false)
                 .filter((equipo) => esEquipoOperativo(equipo.nombre))
-                .map((equipo) => ({ label: equipo.nombre, value: equipo.id }))
+                .map((equipo) => ({ label: etiquetaEquipoOperativo(equipo.nombre), value: equipo.id }))
                 .sort((left, right) => left.label.localeCompare(right.label))
             }
           })),

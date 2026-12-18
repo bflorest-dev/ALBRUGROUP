@@ -7,6 +7,7 @@ import { resolveMetricsRange } from '../../../shared/utils/metrics-period';
 import { MetricsPeriodo } from '../../../shared/components/period-selector/period-selector.component';
 import { LeadRealtimeService } from '../../preventa/services/lead-realtime.service';
 import { AdminEquipoService } from '../services/admin-equipo.service';
+import { etiquetaEquipoOperativo } from '../../../shared/utils/equipos-operativos';
 import { GestionCampoTipi, GestionModo } from '../services/admin-gestion-campana.service';
 import {
   ResumenAsesor,
@@ -150,7 +151,7 @@ export class ResumenDiarioFacade implements OnDestroy {
                 resumen,
                 equipoInfo: {
                   idEquipo: criteria.idEquipo,
-                  nombre: equipo?.nombre ?? (criteria.idEquipo == null ? 'Todos los equipos' : `Equipo ${criteria.idEquipo}`),
+                  nombre: equipo ? etiquetaEquipoOperativo(equipo.nombre) : (criteria.idEquipo == null ? 'Todos los equipos' : `Equipo ${criteria.idEquipo}`),
                   color: equipo?.color ?? null
                 }
               }
