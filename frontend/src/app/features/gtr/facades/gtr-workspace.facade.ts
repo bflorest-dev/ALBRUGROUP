@@ -60,6 +60,7 @@ import {
   UbigeoItem
 } from '../../../shared/models/preventa/preventa.models';
 import { LeadCommercialDataTab } from '../../../shared/components/lead-commercial-data-tabs/lead-commercial-data-tabs.component';
+import { looksLikeIdentificationDocument } from '../../../shared/utils/identification-document';
 import { buildTelUrl, buildWhatsAppUrl, formatLeadIdentity, normalizeUsermeta } from '../../../shared/utils/phone-link';
 import { PRIORITY_CAMPAIGN_LABEL, isPriorityCampaignName } from '../../../shared/utils/priority-campaign';
 import { providerLogo as resolveProviderLogo } from '../../../shared/utils/provider-logo';
@@ -225,6 +226,10 @@ const PERU_PHONE_PREFIX = '+51';
 const PERU_LEAD_PATTERN = /^9\d{8}$/;
 const INTERNATIONAL_LEAD_PATTERN = /^\d{6,10}$/;
 const USERMETA_PATTERN = /^@?[A-Za-z0-9._-]+$/;
+
+function identificationDocumentValidator(control: AbstractControl): { identificationDocument: true } | null {
+  return looksLikeIdentificationDocument(String(control.value ?? '')) ? { identificationDocument: true } : null;
+}
 const RESTRICT_RETROACTIVE_INTAKE_BY_TIME = true;
 const DEFAULT_PLAN_OFERTA_FILTERS: PlanOfertaFilterState = {
   tienePrecioPromocional: true,
@@ -583,9 +588,9 @@ export class GtrWorkspaceFacade {
     idLead: [0, [Validators.required, Validators.min(1)]],
     prefijo: [PERU_PHONE_PREFIX, [Validators.pattern(/^\+\d{1,3}$/)]],
     lead: ['', [Validators.pattern(PERU_LEAD_PATTERN)]],
-    usermeta: ['', [Validators.pattern(USERMETA_PATTERN)]],
+    usermeta: ['', [Validators.pattern(USERMETA_PATTERN), identificationDocumentValidator]],
     numeroDocumentoTitularServicio: ['', [Validators.maxLength(11)]],
-    direccion: ['']
+    direccion: ['', [identificationDocumentValidator]]
   }, { validators: GtrWorkspaceFacade.optionalIdentityValidator });
 
   readonly datosForm = this.fb.group({
@@ -4059,7 +4064,7 @@ export class GtrWorkspaceFacade {
     if (this.snapshotForm.controls.lead.invalid) {
       return this.intakeNumberInvalidMessage();
     }
-    if (this.snapshotForm.controls.usermeta.invalid) {
+    if (this.snapshotForm.controls.usermeta.hasError('pattern')) {
       return 'El usuario WhatsApp solo puede usar letras, numeros, punto, guion y guion bajo.';
     }
     return null;
