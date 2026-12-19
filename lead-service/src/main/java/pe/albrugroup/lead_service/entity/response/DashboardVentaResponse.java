@@ -77,7 +77,7 @@ public record DashboardVentaResponse(
      */
     public record Contadores(
             // Cards — cada uno con su propio anclaje temporal:
-            long preventasCompletas,      // cohorte fechaIngresoEtapa; todos menos NO RECUPERABLE que nunca ingresó — UI: "Preventas"
+            long preventasCompletas,      // cohorte fechaIngresoEtapa; todos menos el rechazo terminal (ClasificacionVenta) que nunca ingresó — UI: "Preventas"
             long ventasRegistradas,       // ultimaTipificacionAt ∈ período; ultima == INGRESADO — UI: "Registradas"
             long ventasInstaladas,        // fechaInstalacion ∈ período — UI: "Instaladas"
             long ventasRechazadas,        // ultimaTipificacionAt ∈ período; ultima ∈ rechazo Y mayorRango ≥ INGRESADO — UI: "Rechazadas"

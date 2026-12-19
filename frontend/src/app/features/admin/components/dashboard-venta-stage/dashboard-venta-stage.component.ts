@@ -124,6 +124,11 @@ const ESTADO_META: Record<string, { label: string; color: string; orden: number 
   SUBIDO: { label: 'Ingresado', color: 'info', orden: 1 },
   SUBSANABLE: { label: 'Subsanable', color: 'warning', orden: 2 },
   'NO RECUPERABLE': { label: 'No recuperable', color: 'danger', orden: 3 },
+  // Matriz WIN (mismo bloque que en ClasificacionVenta del backend): GRABADO→sin ingresar,
+  // RECUPERABLE→subsanable, NO GESTIONABLE→rechazada.
+  GRABADO: { label: 'Grabado', color: 'faint', orden: 0 },
+  RECUPERABLE: { label: 'Recuperable', color: 'warning', orden: 2 },
+  'NO GESTIONABLE': { label: 'No gestionable', color: 'danger', orden: 3 },
   PROGRAMADO: { label: 'Programado', color: 'secondary', orden: 4 },
   INSTALADO: { label: 'Instalada', color: 'success', orden: 5 }
 };

@@ -134,7 +134,7 @@ class DashboardVentaServiceTest {
         verify(resumenRepository).dashboardVentaEstado(any(), any(), org.mockito.ArgumentMatchers.eq(7L), any(), any());
         verify(resumenRepository).dashboardVentaRanking(
                 any(), any(), any(), org.mockito.ArgumentMatchers.eq(7L), any(), any(),
-                any(), any(), any(), any(), any(), any(), any(), any());
+                any(), any(), any(), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyInt());
     }
 
     private void prepararSupervisorVentas() {

@@ -22,15 +22,13 @@ public final class VentaMetricaSpec {
 
     private VentaMetricaSpec() {}
 
-    public static final String INSTALADO = "INSTALADO";
-    public static final String PROGRAMADO = "PROGRAMADO";
-    public static final String INGRESADO = "INGRESADO";
-    public static final String NO_RECUPERABLE = "NO RECUPERABLE";
-    public static final String SUBSANABLE = "SUBSANABLE";
-    public static final String SIN_INGRESAR = "SIN INGRESAR";
-    public static final Set<String> INGRESADO_O_MAS = Set.of(INGRESADO, PROGRAMADO, INSTALADO);
-    public static final Set<String> RECHAZO = Set.of(SUBSANABLE, NO_RECUPERABLE);
-    public static final Set<String> PROGRAMADA_O_MAS = Set.of(PROGRAMADO, INSTALADO);
+    // Códigos y bloques: fuente única en ClasificacionVenta (mismo mapeo que los contadores).
+    public static final String INSTALADO = ClasificacionVenta.INSTALADO;
+    public static final String PROGRAMADO = ClasificacionVenta.PROGRAMADO;
+    public static final String INGRESADO = ClasificacionVenta.INGRESADO;
+    public static final String SIN_INGRESAR = ClasificacionVenta.SIN_INGRESAR;
+    public static final Set<String> RECHAZO = ClasificacionVenta.CODIGOS_RECHAZO;
+    public static final Set<String> PROGRAMADA_O_MAS = ClasificacionVenta.CODIGOS_PROGRAMADA_O_MAS;
 
     /** Contexto de período/calificadores ya resuelto (instantes de Lima, fechas, etc.). */
     public record Ctx(
@@ -55,15 +53,15 @@ public final class VentaMetricaSpec {
             case PREVENTAS -> {
                 p.put("inicio", ctx.inicio());
                 p.put("fin", ctx.fin());
-                p.put("codigoNoRecuperable", NO_RECUPERABLE);
-                p.put("codigosIngresadoOMas", INGRESADO_O_MAS);
+                p.put("codigosRechazoTerminal", ClasificacionVenta.CODIGOS_RECHAZO_TERMINAL);
+                p.put("ordenIngresado", ClasificacionVenta.ORDEN_INGRESADO);
                 w = "rv.fechaIngresoEtapa >= :inicio AND rv.fechaIngresoEtapa < :fin "
                         + "AND (rv.ultimaCodigoTipificacion IS NULL "
-                        + "OR rv.ultimaCodigoTipificacion <> :codigoNoRecuperable "
-                        + "OR rv.mayorRangoCodigoTipificacion IN :codigosIngresadoOMas)";
+                        + "OR rv.ultimaCodigoTipificacion NOT IN :codigosRechazoTerminal "
+                        + "OR rv.mayorRangoOrden >= :ordenIngresado)";
             }
             case SIN_INGRESAR -> {
-                p.put("codigoSinIngresar", SIN_INGRESAR);
+                p.put("codigosSinIngresar", ClasificacionVenta.CODIGOS_SIN_INGRESAR);
                 p.put("fin", ctx.fin());
                 // El detalle de sin ingresar representa leads que aún están en VENTA. Mantener el filtro
                 // aquí evita incluir resúmenes históricos de leads que ya avanzaron de etapa.
@@ -71,24 +69,24 @@ public final class VentaMetricaSpec {
                 if (dia) {
                     p.put("inicio", ctx.inicio());
                     w += "rv.fechaIngresoEtapa >= :inicio AND rv.fechaIngresoEtapa < :fin "
-                            + "AND (rv.ultimaCodigoTipificacion IS NULL OR rv.ultimaCodigoTipificacion = :codigoSinIngresar)";
+                            + "AND (rv.ultimaCodigoTipificacion IS NULL OR rv.ultimaCodigoTipificacion IN :codigosSinIngresar)";
                 } else {
                     w += "rv.fechaIngresoEtapa < :fin "
-                            + "AND (rv.ultimaCodigoTipificacion IS NULL OR rv.ultimaCodigoTipificacion = :codigoSinIngresar)";
+                            + "AND (rv.ultimaCodigoTipificacion IS NULL OR rv.ultimaCodigoTipificacion IN :codigosSinIngresar)";
                 }
             }
-            case REGISTRADAS -> w = vivo(dia, INGRESADO, ctx, p);
-            case PROGRAMADAS -> w = vivo(dia, PROGRAMADO, ctx, p);
-            case SUBSANABLES -> w = vivo(dia, SUBSANABLE, ctx, p);
+            case REGISTRADAS -> w = vivo(dia, Set.of(INGRESADO), ctx, p);
+            case PROGRAMADAS -> w = vivo(dia, Set.of(PROGRAMADO), ctx, p);
+            case SUBSANABLES -> w = vivo(dia, ClasificacionVenta.CODIGOS_SUBSANABLE, ctx, p);
             case RECHAZADAS -> {
                 p.put("inicio", ctx.inicio());
                 p.put("fin", ctx.fin());
-                p.put("codigoNoRecuperable", NO_RECUPERABLE);
-                p.put("codigosIngresadoOMas", INGRESADO_O_MAS);
+                p.put("codigosRechazoTerminal", ClasificacionVenta.CODIGOS_RECHAZO_TERMINAL);
+                p.put("ordenIngresado", ClasificacionVenta.ORDEN_INGRESADO);
                 String ancla = dia ? "rv.fechaIngresoEtapa" : "rv.ultimaTipificacionAt";
                 w = ancla + " >= :inicio AND " + ancla + " < :fin "
-                        + "AND rv.ultimaCodigoTipificacion = :codigoNoRecuperable "
-                        + "AND rv.mayorRangoCodigoTipificacion IN :codigosIngresadoOMas";
+                        + "AND rv.ultimaCodigoTipificacion IN :codigosRechazoTerminal "
+                        + "AND rv.mayorRangoOrden >= :ordenIngresado";
             }
             case INSTALADAS -> {
                 p.put("codigoInstalado", INSTALADO);
@@ -160,17 +158,17 @@ public final class VentaMetricaSpec {
                         + "AND prog.fechaProgramacion IN :dias";
             }
             case EMBUDO_REGISTRADAS -> {
-                p.put("codigosIngresadoOMas", INGRESADO_O_MAS);
-                w = embudo("rv.mayorRangoCodigoTipificacion IN :codigosIngresadoOMas", ctx, p);
+                p.put("ordenIngresado", ClasificacionVenta.ORDEN_INGRESADO);
+                w = embudo("rv.mayorRangoOrden >= :ordenIngresado", ctx, p);
             }
             case EMBUDO_INSTALADAS -> {
                 p.put("codigoInstalado", INSTALADO);
                 w = embudo("rv.ultimaCodigoTipificacion = :codigoInstalado", ctx, p);
             }
             case EMBUDO_RECHAZADAS -> {
-                p.put("codigosIngresadoOMas", INGRESADO_O_MAS);
+                p.put("ordenIngresado", ClasificacionVenta.ORDEN_INGRESADO);
                 p.put("codigosRechazo", RECHAZO);
-                w = embudo("rv.mayorRangoCodigoTipificacion IN :codigosIngresadoOMas "
+                w = embudo("rv.mayorRangoOrden >= :ordenIngresado "
                         + "AND rv.ultimaCodigoTipificacion IN :codigosRechazo", ctx, p);
             }
             case EMBUDO_PROGRAMADAS_TOTAL -> {
@@ -194,16 +192,20 @@ public final class VentaMetricaSpec {
         return new Spec(w, p);
     }
 
-    /** Estados vivos (registradas/programadas/subsanables): DIA ancla en fechaIngresoEtapa; GENERAL acumula ≤ hasta. */
-    private static String vivo(boolean dia, String codigoEstado, Ctx ctx, Map<String, Object> p) {
-        p.put("codigoEstado", codigoEstado);
+    /**
+     * Estados vivos (registradas/programadas/subsanables): DIA ancla en fechaIngresoEtapa; GENERAL acumula ≤ hasta
+     * y exige que el lead siga en VENTA (l.etapa), igual que dashboardVentaGeneralVivos.
+     */
+    private static String vivo(boolean dia, Set<String> codigosEstado, Ctx ctx, Map<String, Object> p) {
+        p.put("codigosEstado", codigosEstado);
         p.put("fin", ctx.fin());
         if (dia) {
             p.put("inicio", ctx.inicio());
             return "rv.fechaIngresoEtapa >= :inicio AND rv.fechaIngresoEtapa < :fin "
-                    + "AND rv.ultimaCodigoTipificacion = :codigoEstado";
+                    + "AND rv.ultimaCodigoTipificacion IN :codigosEstado";
         }
-        return "rv.ultimaTipificacionAt < :fin AND rv.ultimaCodigoTipificacion = :codigoEstado";
+        return "l.etapa = :etapaVenta AND rv.ultimaTipificacionAt < :fin "
+                + "AND rv.ultimaCodigoTipificacion IN :codigosEstado";
     }
 
     /** Embudo: cohorte (fechaIngresoEtapa ∈ período) + el predicado de mayor rango / última del embudo. */

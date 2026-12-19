@@ -30,7 +30,6 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Métricas de VENTA acotadas al asesor autenticado (MIS PREVENTAS V2). Análogo a
@@ -46,16 +45,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class MisPreventasV2Service {
 
-    private static final int    ORDEN_INGRESADO = 4; // V50: INGRESADO ocupa el orden 4 en la matriz VENTA
-    private static final String INSTALADO      = "INSTALADO";
-    private static final String PROGRAMADO     = "PROGRAMADO";
-    private static final String INGRESADO      = "INGRESADO";
-    private static final String NO_RECUPERABLE = "NO RECUPERABLE";
-    private static final String SUBSANABLE     = "SUBSANABLE";
-    private static final String SIN_INGRESAR   = "SIN INGRESAR";
-    private static final Set<String> INGRESADO_O_MAS  = Set.of(INGRESADO, PROGRAMADO, INSTALADO);
-    private static final Set<String> PROGRAMADA_O_MAS = Set.of(PROGRAMADO, INSTALADO);
-    private static final Set<String> RECHAZO          = Set.of(SUBSANABLE, NO_RECUPERABLE);
+    // Bloques y códigos: fuente única en ClasificacionVenta (mismo mapeo que DashboardVentaService).
+    private static final String INSTALADO = ClasificacionVenta.INSTALADO;
 
     private final LeadEtapaResumenRepository resumenRepository;
     private final LeadRepository leadRepository;
@@ -297,26 +288,32 @@ public class MisPreventasV2Service {
                 String ultima = (String) r[0];
                 String mayor  = (String) r[1];
                 long n = ((Number) r[2]).longValue();
+                Integer mayorOrden = r[3] == null ? null : ((Number) r[3]).intValue();
+                boolean alcanzoRegistrado = ClasificacionVenta.alcanzoIngresado(mayorOrden);
 
-                boolean sinIngresar = ultima == null || SIN_INGRESAR.equals(ultima);
-                boolean alcanzoRegistrado = mayor != null && INGRESADO_O_MAS.contains(mayor);
+                // Misma definición que la card PREVENTAS del Dashboard VENTA: excluye el rechazo terminal
+                // que nunca llegó a INGRESADO.
+                if (ClasificacionVenta.esPreventa(ultima, mayorOrden)) preventasCompletas += n;
 
-                preventasCompletas += n;
-
-                if (sinIngresar)                                                 diaSinIngresar  += n;
-                else if (INGRESADO.equals(ultima))                               diaRegistradas  += n;
-                else if (PROGRAMADO.equals(ultima))                              diaProgramadas  += n;
-                else if (SUBSANABLE.equals(ultima))                              diaSubsanables  += n;
-                else if (INSTALADO.equals(ultima))                               diaInstaladas   += n;
-                else if (NO_RECUPERABLE.equals(ultima))                          diaRechazadas   += n;
+                ClasificacionVenta.Bloque bloque = ClasificacionVenta.bloqueCohorte(ultima, mayorOrden);
+                if (bloque != null) {
+                    switch (bloque) {
+                        case SIN_INGRESAR -> diaSinIngresar += n;
+                        case REGISTRADA -> diaRegistradas += n;
+                        case PROGRAMADA -> diaProgramadas += n;
+                        case SUBSANABLE -> diaSubsanables += n;
+                        case INSTALADA -> diaInstaladas += n;
+                        case RECHAZADA -> diaRechazadas += n;
+                    }
+                }
 
                 if (alcanzoRegistrado)                                           registradasFunnel   += n;
                 if (INSTALADO.equals(ultima))                                    instaladasFunnel    += n;
-                if (alcanzoRegistrado && esRechazo(ultima))                      rechazadasFunnel    += n;
-                if (mayor != null && PROGRAMADA_O_MAS.contains(mayor)) {
+                if (alcanzoRegistrado && ClasificacionVenta.esRechazo(ultima))   rechazadasFunnel    += n;
+                if (mayor != null && ClasificacionVenta.CODIGOS_PROGRAMADA_O_MAS.contains(mayor)) {
                     programadasTotal += n;
-                    if (INSTALADO.equals(ultima))  programadasInstaladas += n;
-                    if (esRechazo(ultima))         programadasRechazadas += n;
+                    if (INSTALADO.equals(ultima))                 programadasInstaladas += n;
+                    if (ClasificacionVenta.esRechazo(ultima))     programadasRechazadas += n;
                 }
             }
             return this;
@@ -333,8 +330,5 @@ public class MisPreventasV2Service {
                     programadasTotal, programadasInstaladas, programadasRechazadas);
         }
 
-        private static boolean esRechazo(String c) {
-            return c != null && RECHAZO.contains(c);
-        }
     }
 }

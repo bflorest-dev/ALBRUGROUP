@@ -2,6 +2,7 @@ package pe.albrugroup.lead_service.service;
 
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Session;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,32 +56,18 @@ import java.util.Set;
  * anclan en {@code fechaInstalacion}.
  * Ver docs/PLAN_DASHBOARD_VENTA.md.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DashboardVentaService {
 
     private static final String SUPERVISOR_VENTAS = "SUPERVISOR_VENTAS";
-    private static final String TIPIFICACION_INSTALADO = "INSTALADO";
-    private static final String TIPIFICACION_PROGRAMADO = "PROGRAMADO";
-    private static final String TIPIFICACION_INGRESADO = "INGRESADO";
-    private static final String TIPIFICACION_NO_RECUPERABLE = "NO RECUPERABLE";
-    private static final String TIPIFICACION_SUBSANABLE = "SUBSANABLE";
-    // GESTIÓN GENERAL, estados vivos acumulados (cartera al cierre del período): los que hay que seguir
-    // gestionando para que no se queden ahí. Los terminales (rechazadas/instaladas) van por su fecha, aparte.
-    private static final Set<String> TIPIFICACIONES_VIVAS_GENERAL =
-            Set.of(TIPIFICACION_INGRESADO, TIPIFICACION_PROGRAMADO, TIPIFICACION_SUBSANABLE);
-    // Estado de ingreso: puede venir como última tipificación NULL (nunca gestionado) o como el código
-    // literal "SIN INGRESAR" de la matriz. Ambos son "sin ingresar": NO cuentan como venta registrada.
-    private static final String TIPIFICACION_SIN_INGRESAR = "SIN INGRESAR";
-    private static final Set<String> TIPIFICACIONES_RECHAZO = Set.of("SUBSANABLE", "NO RECUPERABLE");
-    // "Programada alguna vez" = el mayor rango llegó al menos a PROGRAMADO. Como no hay instalación
-    // directa (todo INSTALADO pasó antes por PROGRAMADO), basta con estos dos códigos.
-    private static final Set<String> TIPIFICACIONES_PROGRAMADA_O_MAS = Set.of(TIPIFICACION_PROGRAMADO, TIPIFICACION_INSTALADO);
-    // "Preventa genuina": el mayor rango (high-water mark) llegó al menos a INGRESADO. Tras el reorden de
-    // la matriz (V50), los rechazos (NO RECUPERABLE, SUBSANABLE) quedan por debajo de INGRESADO, así que un
-    // rechazo solo es mayor rango cuando el lead nunca avanzó. Excluye a los rechazados sin haber ingresado.
-    private static final Set<String> TIPIFICACIONES_INGRESADO_O_MAS =
-            Set.of(TIPIFICACION_INGRESADO, TIPIFICACION_PROGRAMADO, TIPIFICACION_INSTALADO);
+    // Códigos y bloques de VENTA: fuente única en ClasificacionVenta (mapea la matriz de cada proveedor —p.ej.
+    // WIN: GRABADO→sin ingresar, RECUPERABLE→subsanable, NO GESTIONABLE→rechazada— a los bloques del dashboard).
+    private static final String TIPIFICACION_INSTALADO = ClasificacionVenta.INSTALADO;
+    private static final String TIPIFICACION_PROGRAMADO = ClasificacionVenta.PROGRAMADO;
+    private static final String TIPIFICACION_INGRESADO = ClasificacionVenta.INGRESADO;
+    private static final String TIPIFICACION_SIN_INGRESAR = ClasificacionVenta.SIN_INGRESAR;
     private static final Set<String> PREFIJOS_LIMA = Set.of("15", "07"); // Lima + Callao
     private static final LocalTime T08 = LocalTime.of(8, 0);
     private static final LocalTime T12 = LocalTime.of(12, 0);
@@ -195,6 +182,10 @@ public class DashboardVentaService {
                         Etapa.VENTA, idProveedor, equipoScope, TIPIFICACION_INSTALADO, TIPIFICACION_INGRESADO,
                         Accion.TIPIFICACION, inicio, fin, desdeR, hastaExcl));
         Contadores contadores = acc.build();
+        if (!acc.codigosDesconocidos.isEmpty()) {
+            log.warn("Dashboard VENTA proveedor {}: tipificaciones sin bloque en ClasificacionVenta {} — quedan fuera "
+                    + "de las columnas del cuadrante. Actualizar el mapeo.", idProveedor, acc.codigosDesconocidos);
+        }
 
         // ── Rediseño 2 enfoques ──
         // PREVENTAS DEL DÍA sale del cohorte (Q1) ya acumulado; solo falta la auxiliar Q1 (instaló en ventana).
@@ -202,22 +193,26 @@ public class DashboardVentaService {
                 Etapa.VENTA, idProveedor, equipoScope, TIPIFICACION_INSTALADO, inicio, fin, desdeR, hastaExcl);
         EnfoqueDia enfoqueDia = acc.enfoqueDia(diaInstaladasEnVentana);
 
-        // GESTIÓN GENERAL: vivos acumulados (≤ hasta) por Q7; rechazadas ∈ período (Q2, solo NO RECUPERABLE);
+        // GESTIÓN GENERAL: vivos acumulados (≤ hasta) por Q7; rechazadas ∈ período (Q2, rechazo terminal);
         // instaladas ∈ período = total de instaladas por fechaInstalacion (ya fijado en construirZonas).
-        Map<String, Long> vivos = new LinkedHashMap<>();
+        long generalRegistradas = 0, generalProgramadas = 0, generalSubsanables = 0;
         for (Object[] r : resumenRepository.dashboardVentaGeneralVivos(
-                Etapa.VENTA, idProveedor, equipoScope, TIPIFICACIONES_VIVAS_GENERAL, fin)) {
-            vivos.merge((String) r[0], asLong(r[1]), Long::sum);
+                Etapa.VENTA, idProveedor, equipoScope, ClasificacionVenta.CODIGOS_VIVOS_GENERAL, fin)) {
+            String codigo = (String) r[0];
+            long n = asLong(r[1]);
+            if (TIPIFICACION_INGRESADO.equals(codigo)) generalRegistradas += n;
+            else if (TIPIFICACION_PROGRAMADO.equals(codigo)) generalProgramadas += n;
+            else if (ClasificacionVenta.esSubsanable(codigo)) generalSubsanables += n;
         }
-        // Sin ingresar acumulado (última nula o 'SIN INGRESAR' que aún no ingresaron al cierre): ancla en
+        // Sin ingresar acumulado (última nula o código sin-ingresar que aún no ingresaron al cierre): ancla en
         // fechaIngresoEtapa porque la última nula no tiene ultimaTipificacionAt. Query aparte.
         long generalSinIngresar = resumenRepository.dashboardVentaGeneralSinIngresar(
-                Etapa.VENTA, idProveedor, equipoScope, TIPIFICACION_SIN_INGRESAR, fin);
+                Etapa.VENTA, idProveedor, equipoScope, ClasificacionVenta.CODIGOS_SIN_INGRESAR, fin);
         EnfoqueGeneral enfoqueGeneral = new EnfoqueGeneral(
                 generalSinIngresar,
-                vivos.getOrDefault(TIPIFICACION_INGRESADO, 0L),
-                vivos.getOrDefault(TIPIFICACION_PROGRAMADO, 0L),
-                vivos.getOrDefault(TIPIFICACION_SUBSANABLE, 0L),
+                generalRegistradas,
+                generalProgramadas,
+                generalSubsanables,
                 acc.generalRechazadas,
                 acc.ventasInstaladas);
 
@@ -227,9 +222,9 @@ public class DashboardVentaService {
         List<RankingAsesor> ranking = construirRanking(
                 resumenRepository.dashboardVentaRanking(
                         Etapa.VENTA, Etapa.PREVENTA, idProveedor, equipoScope, inicio, fin, desdeR, hastaExcl,
-                        TIPIFICACION_INGRESADO, TIPIFICACION_PROGRAMADO, TIPIFICACION_SUBSANABLE,
-                        TIPIFICACION_NO_RECUPERABLE, TIPIFICACION_INSTALADO,
-                        TIPIFICACIONES_INGRESADO_O_MAS));
+                        TIPIFICACION_INGRESADO, TIPIFICACION_PROGRAMADO, ClasificacionVenta.CODIGOS_SUBSANABLE,
+                        ClasificacionVenta.CODIGOS_RECHAZO_TERMINAL, TIPIFICACION_INSTALADO,
+                        ClasificacionVenta.ORDEN_INGRESADO));
 
         return new DashboardVentaResponse(
                 new ProveedorRef(proveedor.getId(), proveedor.getNombre()),
@@ -329,6 +324,8 @@ public class DashboardVentaService {
         long diaSinIngresar, diaRegistradas, diaProgramadas, diaSubsanables, diaRechazadas, diaInstaladas;
         // GESTIÓN GENERAL · rechazadas (terminal ∈ período, solo NO RECUPERABLE — SUBSANABLE es su propio bucket).
         long generalRechazadas;
+        // Códigos de la matriz que ClasificacionVenta no mapea: quedan fuera de las columnas (visible como hueco).
+        final java.util.Set<String> codigosDesconocidos = new java.util.TreeSet<>();
 
         // Q1 — cohorte por fechaIngresoEtapa, agrupada por (última, mayor rango). Da PREVENTAS, el breakdown
         // "Por tipificación" (por última) y todos los absolutos de embudo para las conversiones.
@@ -337,28 +334,33 @@ public class DashboardVentaService {
                 String ultima = (String) r[0];
                 String mayor = (String) r[1];
                 long n = asLong(r[2]);
-                boolean sinIngresar = esSinIngresar(ultima);
-                boolean alcanzoRegistrado = mayor != null && TIPIFICACIONES_INGRESADO_O_MAS.contains(mayor);
-                // Breakdown: fusiona null y "SIN INGRESAR" en un solo bucket "sin ingresar".
-                porUltima.merge(sinIngresar ? null : ultima, n, Long::sum);
-                // PREVENTAS (card): todos MENOS el NO RECUPERABLE que nunca ingresó. Incluye INGRESADO/PROG/
-                // INST, los rechazados que sí ingresaron, y SUBSANABLE/SIN INGRESAR/no-gestionados.
-                if (!(TIPIFICACION_NO_RECUPERABLE.equals(ultima) && !alcanzoRegistrado)) preventasCompletas += n;
+                Integer mayorOrden = r[3] == null ? null : ((Number) r[3]).intValue();
+                boolean alcanzoRegistrado = ClasificacionVenta.alcanzoIngresado(mayorOrden);
+                if (ClasificacionVenta.esDesconocido(ultima)) codigosDesconocidos.add(ultima);
+                // Breakdown "Por tipificación": código crudo, salvo null y "SIN INGRESAR" que se fusionan.
+                porUltima.merge(ultima == null || TIPIFICACION_SIN_INGRESAR.equals(ultima) ? null : ultima, n, Long::sum);
+                // PREVENTAS (card): todos MENOS el rechazo terminal que nunca ingresó.
+                if (ClasificacionVenta.esPreventa(ultima, mayorOrden)) preventasCompletas += n;
 
-                // PREVENTAS DEL DÍA: partición del cohorte por última actual (suma == preventasCompletas).
-                if (sinIngresar) diaSinIngresar += n;
-                else if (TIPIFICACION_INGRESADO.equals(ultima)) diaRegistradas += n;
-                else if (TIPIFICACION_PROGRAMADO.equals(ultima)) diaProgramadas += n;
-                else if (TIPIFICACION_SUBSANABLE.equals(ultima)) diaSubsanables += n;
-                else if (TIPIFICACION_INSTALADO.equals(ultima)) diaInstaladas += n;
-                else if (TIPIFICACION_NO_RECUPERABLE.equals(ultima) && alcanzoRegistrado) diaRechazadas += n;
-                // (NO RECUPERABLE sin ingresar queda fuera, igual que de preventasCompletas.)
+                // PREVENTAS DEL DÍA: partición del cohorte por bloque de la última actual (suma == preventasCompletas
+                // salvo códigos que ClasificacionVenta no conoce, que se loguean).
+                ClasificacionVenta.Bloque bloque = ClasificacionVenta.bloqueCohorte(ultima, mayorOrden);
+                if (bloque != null) {
+                    switch (bloque) {
+                        case SIN_INGRESAR -> diaSinIngresar += n;
+                        case REGISTRADA -> diaRegistradas += n;
+                        case PROGRAMADA -> diaProgramadas += n;
+                        case SUBSANABLE -> diaSubsanables += n;
+                        case INSTALADA -> diaInstaladas += n;
+                        case RECHAZADA -> diaRechazadas += n;
+                    }
+                }
 
                 // Embudo (conversiones): monotónico y anidado en el mayor rango.
                 if (alcanzoRegistrado) registradasFunnel += n;                 // registró alguna vez
                 if (TIPIFICACION_INSTALADO.equals(ultima)) instaladasFunnel += n; // instaló (terminal)
                 if (alcanzoRegistrado && esRechazo(ultima)) rechazadasFunnel += n; // registró y luego cayó
-                if (mayor != null && TIPIFICACIONES_PROGRAMADA_O_MAS.contains(mayor)) {
+                if (mayor != null && ClasificacionVenta.CODIGOS_PROGRAMADA_O_MAS.contains(mayor)) {
                     programadasTotal += n;                                     // programó alguna vez
                     if (TIPIFICACION_INSTALADO.equals(ultima)) programadasInstaladas += n;
                     if (esRechazo(ultima)) programadasRechazadas += n;
@@ -373,20 +375,20 @@ public class DashboardVentaService {
         Acumulador estado(List<Object[]> rows) {
             for (Object[] r : rows) {
                 String ultima = (String) r[0];
-                String mayor = (String) r[1];
                 String prefijo = (String) r[2];
                 long n = asLong(r[3]);
+                Integer mayorOrden = r[4] == null ? null : ((Number) r[4]).intValue();
                 if (TIPIFICACION_INGRESADO.equals(ultima)) {
                     ventasRegistradas += n;
                     registradasZona[Zona3.de(prefijo).ordinal()] += n;
                 }
                 if (TIPIFICACION_PROGRAMADO.equals(ultima)) ventasProgramadasActual += n;
-                // RECHAZADAS: rechazado TRAS haber ingresado (mayor rango ≥ INGRESADO).
-                boolean alcanzoRegistrado = mayor != null && TIPIFICACIONES_INGRESADO_O_MAS.contains(mayor);
+                // RECHAZADAS: rechazado TRAS haber ingresado (mayor rango ≥ orden de INGRESADO).
+                boolean alcanzoRegistrado = ClasificacionVenta.alcanzoIngresado(mayorOrden);
                 if (esRechazo(ultima) && alcanzoRegistrado) ventasRechazadas += n;
-                // GESTIÓN GENERAL · rechazadas: mismo anclaje (ultimaTipificacionAt ∈ período) pero SOLO
-                // NO RECUPERABLE (en el nuevo modelo SUBSANABLE es su propio bucket, no un rechazo).
-                if (TIPIFICACION_NO_RECUPERABLE.equals(ultima) && alcanzoRegistrado) generalRechazadas += n;
+                // GESTIÓN GENERAL · rechazadas: mismo anclaje (ultimaTipificacionAt ∈ período) pero SOLO rechazo
+                // terminal (NO RECUPERABLE / NO GESTIONABLE); los subsanables son su propio bucket vivo.
+                if (ClasificacionVenta.esRechazoTerminal(ultima) && alcanzoRegistrado) generalRechazadas += n;
             }
             return this;
         }
@@ -523,13 +525,8 @@ public class DashboardVentaService {
         }
     }
 
-    // Set.of(...) lanza NPE ante contains(null); un lead SIN INGRESAR tiene última = null.
     private static boolean esRechazo(String codigo) {
-        return codigo != null && TIPIFICACIONES_RECHAZO.contains(codigo);
-    }
-
-    private static boolean esSinIngresar(String codigo) {
-        return codigo == null || TIPIFICACION_SIN_INGRESAR.equals(codigo);
+        return ClasificacionVenta.esRechazo(codigo);
     }
 
     private static long asLong(Object o) {

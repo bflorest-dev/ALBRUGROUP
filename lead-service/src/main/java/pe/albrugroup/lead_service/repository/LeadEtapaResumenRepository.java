@@ -550,7 +550,7 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
     // entra en el GROUP BY porque tanto "preventa genuina" como el embudo se deciden con el high-water mark.
     // Las zonas ya NO salen de aquí (registradas se ancla en ultimaTipificacionAt → Q2).
     @Query("""
-            SELECT r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, COUNT(DISTINCT l.id)
+            SELECT r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, COUNT(DISTINCT l.id), r.mayorRangoOrden
             FROM Lead l
             JOIN LeadEtapaResumen r ON r.idLead = l.id AND r.etapa = :etapa
             JOIN l.plan pl
@@ -559,7 +559,7 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
               AND (:idEquipo IS NULL OR l.idEquipo = :idEquipo)
               AND r.fechaIngresoEtapa >= :inicio
               AND r.fechaIngresoEtapa < :fin
-            GROUP BY r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion
+            GROUP BY r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, r.mayorRangoOrden
             """)
     List<Object[]> dashboardVentaUniverso(
             @Param("etapa") Etapa etapa,
@@ -575,7 +575,8 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
     // ∈ {INGRESADO,PROGRAMADO,INSTALADO}) y zonas.registradas. Lee la fila del resumen VENTA, no lead.etapa
     // (un NO RECUPERABLE devuelve el lead a PREVENTA pero su resumen VENTA conserva la última).
     @Query("""
-            SELECT r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, SUBSTRING(d.ubigeoDomicilio, 1, 2), COUNT(DISTINCT l.id)
+            SELECT r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, SUBSTRING(d.ubigeoDomicilio, 1, 2), COUNT(DISTINCT l.id),
+                   r.mayorRangoOrden
             FROM Lead l
             JOIN LeadEtapaResumen r ON r.idLead = l.id AND r.etapa = :etapa
             JOIN l.plan pl
@@ -585,7 +586,8 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
               AND (:idEquipo IS NULL OR l.idEquipo = :idEquipo)
               AND r.ultimaTipificacionAt >= :inicio
               AND r.ultimaTipificacionAt < :fin
-            GROUP BY r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, SUBSTRING(d.ubigeoDomicilio, 1, 2)
+            GROUP BY r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, SUBSTRING(d.ubigeoDomicilio, 1, 2),
+                     r.mayorRangoOrden
             """)
     List<Object[]> dashboardVentaEstado(
             @Param("etapa") Etapa etapa,
@@ -663,7 +665,7 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
     );
 
     // Q7b — GESTIÓN GENERAL · sin ingresar (acumulado): leads que al cierre siguen sin ingresarse — última
-    // nula (nunca gestionado) o el literal 'SIN INGRESAR' — y que actualmente siguen en la etapa consultada.
+    // nula (nunca gestionado) o un código de ClasificacionVenta.CODIGOS_SIN_INGRESAR (SIN INGRESAR, GRABADO) — y que actualmente siguen en la etapa consultada.
     // Se ancla en fechaIngresoEtapa < :fin (no en ultimaTipificacionAt, que es NULL para la última nula).
     // Va aparte de Q7 por ese anclaje distinto.
     @Query("""
@@ -675,14 +677,14 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
             WHERE pr.id = :idProveedor
               AND (:idEquipo IS NULL OR l.idEquipo = :idEquipo)
               AND l.etapa = :etapa
-              AND (r.ultimaCodigoTipificacion IS NULL OR r.ultimaCodigoTipificacion = :codigoSinIngresar)
+              AND (r.ultimaCodigoTipificacion IS NULL OR r.ultimaCodigoTipificacion IN :codigosSinIngresar)
               AND r.fechaIngresoEtapa < :fin
             """)
     long dashboardVentaGeneralSinIngresar(
             @Param("etapa") Etapa etapa,
             @Param("idProveedor") Long idProveedor,
             @Param("idEquipo") Long idEquipo,
-            @Param("codigoSinIngresar") String codigoSinIngresar,
+            @Param("codigosSinIngresar") java.util.Collection<String> codigosSinIngresar,
             @Param("fin") Instant fin
     );
 
@@ -736,7 +738,8 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
 
     // Q6 — ranking por asesor de mérito de PREVENTA. Columnas: [0] idAsesor, [1] nombre, [2] prefijoUbigeo,
     //   [3] preventas, [4] registradas, [5] programadas, [6] subsanables, [7] rechazadas — cohorte por
-    //       rp.fechaMerito ∈ período, clasificada por la última tipificación VENTA actual;
+    //       rp.fechaMerito ∈ período, clasificada por la última tipificación VENTA actual con los bloques de
+    //       ClasificacionVenta (preventas excluye el rechazo terminal que nunca llegó a INGRESADO);
     //   [8] instaladas — c.fechaInstalacion ∈ período (calendario activo) y última = INSTALADO, SIN importar
     //       cuándo fue la preventa. Mismo anclaje que la card "Instaladas" y que Mis Preventas del asesor
     //       (cuadranteAsesorInstaladas): si cambia uno, cambiar los otros;
@@ -744,16 +747,20 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
     // Universo = mérito en período OR instalado en período. El detalle (VentaMetricaSpec.RANKING) usa el mismo OR.
     @Query("""
             SELECT rp.idAsesorMerito, rp.nombreAsesorMerito, SUBSTRING(d.ubigeoDomicilio, 1, 2),
-                   SUM(CASE WHEN rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin THEN 1 ELSE 0 END),
+                   SUM(CASE WHEN rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin
+                                  AND (rv.ultimaCodigoTipificacion IS NULL
+                                       OR rv.ultimaCodigoTipificacion NOT IN :codigosRechazoTerminal
+                                       OR rv.mayorRangoOrden >= :ordenIngresado)
+                            THEN 1 ELSE 0 END),
                    SUM(CASE WHEN rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin
                                   AND rv.ultimaCodigoTipificacion = :codigoIngresado THEN 1 ELSE 0 END),
                    SUM(CASE WHEN rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin
                                   AND rv.ultimaCodigoTipificacion = :codigoProgramado THEN 1 ELSE 0 END),
                    SUM(CASE WHEN rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin
-                                  AND rv.ultimaCodigoTipificacion = :codigoSubsanable THEN 1 ELSE 0 END),
+                                  AND rv.ultimaCodigoTipificacion IN :codigosSubsanable THEN 1 ELSE 0 END),
                    SUM(CASE WHEN rp.fechaMerito >= :inicio AND rp.fechaMerito < :fin
-                                  AND rv.ultimaCodigoTipificacion = :codigoNoRecuperable
-                                  AND rv.mayorRangoCodigoTipificacion IN :codigosIngresadoOMas
+                                  AND rv.ultimaCodigoTipificacion IN :codigosRechazoTerminal
+                                  AND rv.mayorRangoOrden >= :ordenIngresado
                             THEN 1 ELSE 0 END),
                    SUM(CASE WHEN rv.ultimaCodigoTipificacion = :codigoInstalado
                                   AND c.fechaInstalacion >= :desdeDate AND c.fechaInstalacion < :hastaDateExcl
@@ -790,10 +797,10 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
             @Param("hastaDateExcl") java.time.LocalDate hastaDateExcl,
             @Param("codigoIngresado") String codigoIngresado,
             @Param("codigoProgramado") String codigoProgramado,
-            @Param("codigoSubsanable") String codigoSubsanable,
-            @Param("codigoNoRecuperable") String codigoNoRecuperable,
+            @Param("codigosSubsanable") Collection<String> codigosSubsanable,
+            @Param("codigosRechazoTerminal") Collection<String> codigosRechazoTerminal,
             @Param("codigoInstalado") String codigoInstalado,
-            @Param("codigosIngresadoOMas") Collection<String> codigosIngresadoOMas
+            @Param("ordenIngresado") int ordenIngresado
     );
 
     // Mis Preventas — resumen escalar para el asesor autenticado; métricas alineadas con Q6 del dashboard.
@@ -1059,14 +1066,14 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
     // Q1 V2 cohorte — scope SOLO por fechaIngresoEtapa (sin 3-condition OR). Alineado con
     // dashboardVentaUniverso para que preventas cuadre con el ranking del Dashboard VENTA.
     @Query("""
-            SELECT r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, COUNT(DISTINCT l.id)
+            SELECT r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, COUNT(DISTINCT l.id), r.mayorRangoOrden
             FROM Lead l
             JOIN LeadEtapaResumen r  ON r.idLead = l.id AND r.etapa = :etapaVenta
             JOIN LeadEtapaResumen rp ON rp.idLead = l.id AND rp.etapa = :etapaPreventa
             WHERE rp.idAsesorMerito = :idAsesor
               AND r.fechaIngresoEtapa >= :inicio
               AND r.fechaIngresoEtapa < :fin
-            GROUP BY r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion
+            GROUP BY r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, r.mayorRangoOrden
             """)
     List<Object[]> misPreventasV2Cohorte(
             @Param("idAsesor") Long idAsesor,
@@ -1078,7 +1085,7 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
 
     // Q1 V2 cohorte con proveedor — misma lógica que misPreventasV2Cohorte + filtro de proveedor.
     @Query("""
-            SELECT r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, COUNT(DISTINCT l.id)
+            SELECT r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, COUNT(DISTINCT l.id), r.mayorRangoOrden
             FROM Lead l
             JOIN LeadEtapaResumen r  ON r.idLead = l.id AND r.etapa = :etapaVenta
             JOIN LeadEtapaResumen rp ON rp.idLead = l.id AND rp.etapa = :etapaPreventa
@@ -1087,7 +1094,7 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
               AND pl.proveedor.id = :idProveedor
               AND r.fechaIngresoEtapa >= :inicio
               AND r.fechaIngresoEtapa < :fin
-            GROUP BY r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion
+            GROUP BY r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, r.mayorRangoOrden
             """)
     List<Object[]> misPreventasV2CohortePorProveedor(
             @Param("idAsesor") Long idAsesor,

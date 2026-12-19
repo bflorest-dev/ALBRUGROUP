@@ -37,6 +37,10 @@ const ESTADO_META: Record<string, EstadoMeta> = {
   'SIN INGRESAR': { label: 'Sin ingresar', color: '#e8a857' },
   SUBSANABLE: { label: 'Subsanable', color: '#e07f4c' },
   'NO RECUPERABLE': { label: 'No recuperable', color: '#d6564f' },
+  // Matriz WIN
+  GRABADO: { label: 'Grabado', color: '#e8a857' },
+  RECUPERABLE: { label: 'Recuperable', color: '#e07f4c' },
+  'NO GESTIONABLE': { label: 'No gestionable', color: '#d6564f' },
   [BUCKET_SIN_GESTIONAR]: { label: 'Sin gestionar', color: '#8d8272' },
   [BUCKET_RETORNO]: { label: 'Retorno a preventa', color: '#9b8fd1' }
 };
@@ -45,8 +49,8 @@ const ESTADO_FALLBACK: EstadoMeta = { label: '—', color: '#8d8272' };
 
 /** Orden de despliegue del embudo/distribución (instalado arriba → problemas → especiales al final). */
 const DISPLAY_ORDER = [
-  'INSTALADO', 'PROGRAMADO', 'INGRESADO', 'SIN INGRESAR', 'SUBSANABLE', 'NO RECUPERABLE',
-  BUCKET_SIN_GESTIONAR, BUCKET_RETORNO
+  'INSTALADO', 'PROGRAMADO', 'INGRESADO', 'GRABADO', 'SIN INGRESAR', 'SUBSANABLE', 'RECUPERABLE',
+  'NO RECUPERABLE', 'NO GESTIONABLE', BUCKET_SIN_GESTIONAR, BUCKET_RETORNO
 ];
 
 export function estadoMeta(clave: string | null): EstadoMeta {
