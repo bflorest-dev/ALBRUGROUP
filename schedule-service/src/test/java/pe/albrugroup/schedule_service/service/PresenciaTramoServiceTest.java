@@ -111,4 +111,53 @@ class PresenciaTramoServiceTest {
         assertThat(objetivo.getEstadoAlDesconectar()).isNull();
         verify(presenciaTramoRepository).save(objetivo);
     }
+
+    @Test
+    void reabreElCierreAutomaticoExactoAunqueElEstadoAlDesconectarFueraOnline() {
+        LocalDate fecha = LocalDate.of(2026, 8, 10);
+        LocalDateTime salida = LocalDateTime.of(fecha, java.time.LocalTime.of(17, 0));
+        PresenciaTramo objetivo = PresenciaTramo.builder()
+                .id(15L).idEmpleado(21L).fecha(fecha)
+                .inicio(LocalDateTime.of(fecha, java.time.LocalTime.of(8, 0)))
+                .fin(salida)
+                .origenInicio(OrigenPresencia.ONLINE_ENDPOINT)
+                .origenFin(OrigenPresencia.INACTIVIDAD)
+                .estadoAlDesconectar("ONLINE")
+                .build();
+        when(presenciaTramoRepository.findByIdEmpleadoAndFechaOrderByInicioAsc(21L, fecha))
+                .thenReturn(List.of(objetivo));
+
+        PresenciaTramoService service = new PresenciaTramoService(presenciaTramoRepository, asistenciaRepository);
+        boolean reabrio = service.reabrirCierreManual(21L, fecha, salida);
+
+        assertThat(reabrio).isTrue();
+        assertThat(objetivo.getFin()).isNull();
+        assertThat(objetivo.getOrigenFin()).isNull();
+        assertThat(objetivo.getEstadoAlDesconectar()).isNull();
+        verify(presenciaTramoRepository).save(objetivo);
+    }
+
+    @Test
+    void permiteCorregirLaMarcacionCuandoNoExisteUnTramoDePresenciaAsociado() {
+        LocalDate fecha = LocalDate.of(2026, 8, 10);
+        PresenciaTramo cerradoSinSalidaOfflineAsociada = PresenciaTramo.builder()
+                .id(14L).idEmpleado(21L).fecha(fecha)
+                .inicio(LocalDateTime.of(fecha, java.time.LocalTime.of(8, 0)))
+                .fin(LocalDateTime.of(fecha, java.time.LocalTime.of(16, 54)))
+                .origenInicio(OrigenPresencia.ONLINE_ENDPOINT)
+                .origenFin(OrigenPresencia.CIERRE_MANUAL)
+                .estadoAlDesconectar("ONLINE")
+                .build();
+        when(presenciaTramoRepository.findByIdEmpleadoAndFechaOrderByInicioAsc(21L, fecha))
+                .thenReturn(List.of(cerradoSinSalidaOfflineAsociada));
+
+        PresenciaTramoService service = new PresenciaTramoService(presenciaTramoRepository, asistenciaRepository);
+        boolean reabrio = service.reabrirCierreManual(
+                21L, fecha, LocalDateTime.of(fecha, java.time.LocalTime.of(17, 15)));
+
+        assertThat(reabrio).isFalse();
+        assertThat(cerradoSinSalidaOfflineAsociada.getFin())
+                .isEqualTo(LocalDateTime.of(fecha, java.time.LocalTime.of(16, 54)));
+        verify(presenciaTramoRepository, org.mockito.Mockito.never()).save(any(PresenciaTramo.class));
+    }
 }

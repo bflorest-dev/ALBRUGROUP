@@ -89,7 +89,7 @@ public class MarcacionController {
         return ResponseEntity.ok(marcacionService.corregirMarcaciones(idEmpleado, fecha, request));
     }
 
-    /** Quita una salida manual de la marcación principal y reabre la presencia del día. */
+    /** Quita una salida manual o automática de la marcación principal y devuelve la asistencia a ONLINE. */
     @PostMapping("/empleados/{idEmpleado}/marcaciones/{fecha}/reabrir-salida")
     @PreAuthorize("hasAuthority('CORREGIR_MARCACIONES')")
     public ResponseEntity<ReporteDiaResponse> reabrirSalidaMarcacion(

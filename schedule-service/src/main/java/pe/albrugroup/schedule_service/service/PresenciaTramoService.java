@@ -253,9 +253,20 @@ public class PresenciaTramoService {
         presenciaTramoRepository.save(objetivo);
     }
 
-    /** Reabre exclusivamente el cierre manual asociado a la salida que se quiere revertir. */
+    /**
+     * Reabre el cierre manual asociado a la salida que se quiere revertir.
+     *
+     * <p>Una corrección administrativa puede existir sin un tramo de presencia
+     * perfectamente asociado: por ejemplo, si la salida se editó después de que
+     * la presencia ya se cerró o si la marcación fue creada administrativamente.
+     * En ese caso no se inventa ni se altera otro tramo; el llamador puede
+     * continuar corrigiendo la marcación principal.</p>
+     *
+     * @return {@code true} si se reabrió un tramo; {@code false} si no había un
+     *         tramo compatible para reabrir
+     */
     @Transactional
-    public void reabrirCierreManual(Long idEmpleado, LocalDate fecha, LocalDateTime salida) {
+    public boolean reabrirCierreManual(Long idEmpleado, LocalDate fecha, LocalDateTime salida) {
         List<PresenciaTramo> tramos = presenciaTramoRepository
                 .findByIdEmpleadoAndFechaOrderByInicioAsc(idEmpleado, fecha);
         long abiertos = tramos.stream().filter(tramo -> tramo.getFin() == null).count();
@@ -265,15 +276,18 @@ public class PresenciaTramoService {
 
         List<PresenciaTramo> candidatas = tramos.stream()
                 .filter(tramo -> tramo.getFin() != null)
-                .filter(tramo -> tramo.getOrigenFin() == OrigenPresencia.CIERRE_MANUAL)
-                .filter(tramo -> "OFFLINE".equals(tramo.getEstadoAlDesconectar()))
+                .filter(tramo -> esCierreReaperturable(tramo))
                 .filter(tramo -> Math.abs(Duration.between(tramo.getFin(), salida).toMillis()) <= 2_000)
                 .toList();
-        if (candidatas.size() != 1) {
+        if (candidatas.size() > 1) {
             throw new ConflictException(
                     "Se esperaba una única presencia asociada a la salida manual, pero se encontraron "
                             + candidatas.size(),
                     fecha);
+        }
+        if (candidatas.isEmpty()) {
+            log.warn("No se encontró presencia asociada para reabrir la salida del empleado {} en {}", idEmpleado, fecha);
+            return false;
         }
 
         PresenciaTramo objetivo = candidatas.get(0);
@@ -281,6 +295,15 @@ public class PresenciaTramoService {
         objetivo.setOrigenFin(null);
         objetivo.setEstadoAlDesconectar(null);
         presenciaTramoRepository.save(objetivo);
+        return true;
+    }
+
+    private boolean esCierreReaperturable(PresenciaTramo tramo) {
+        if (tramo.getOrigenFin() == OrigenPresencia.CIERRE_MANUAL) {
+            return "OFFLINE".equals(tramo.getEstadoAlDesconectar());
+        }
+        return tramo.getOrigenFin() == OrigenPresencia.INACTIVIDAD
+                || tramo.getOrigenFin() == OrigenPresencia.AUTO_CIERRE;
     }
 
     /**

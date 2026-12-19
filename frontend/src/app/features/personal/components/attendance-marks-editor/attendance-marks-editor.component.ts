@@ -90,7 +90,7 @@ export class AttendanceMarksEditorComponent {
   protected canRemoveSalida(mark: MarcacionEditableResponse): boolean {
     return mark.tipoRegistro === 'PRINCIPAL'
       && !!mark.salidaReal
-      && mark.salidaForzada === false;
+      && mark.salidaForzada !== null;
   }
 
   protected toggleRemoveSalida(index: number): void {

@@ -119,6 +119,22 @@ describe('AttendanceMarksEditorComponent', () => {
     });
   });
 
+  it('también permite quitar una salida automática', () => {
+    fixture.componentRef.setInput('reporte', {
+      ...reporteJornadaAbierta,
+      marcaciones: [{
+        ...reporteJornadaAbierta.marcaciones[0],
+        entradaReal: '2026-09-03T06:53:00',
+        salidaReal: '2026-09-03T17:00:00',
+        abierta: false,
+        salidaForzada: true
+      }]
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.mark-row__remove-exit')).not.toBeNull();
+  });
+
   it('muestra el formulario de creación y emite una marcación real con almuerzo', () => {
     const emitted = vi.fn();
     fixture.componentInstance.crear.subscribe(emitted);

@@ -1320,8 +1320,9 @@ public class MarcacionService {
     }
 
     /**
-     * Reabre una salida manual OFFLINE de la marcación principal. La operación es deliberadamente
-     * estricta: solo acepta el caso que puede revertirse sin tocar segmentos ni sesiones históricas.
+     * Quita una salida OFFLINE de la marcación principal y devuelve la asistencia a ONLINE.
+     * Acepta tanto una salida manual como un cierre automático. Si no existe un tramo de presencia
+     * compatible, solo se corrige la marcación principal: no se inventa ni se modifica otro tramo.
      */
     @Transactional
     public ReporteDiaResponse reabrirSalidaAdministrativa(
@@ -1342,9 +1343,9 @@ public class MarcacionService {
             throw new ConflictException("La asistencia no tiene una salida real que reabrir", fecha);
         }
         if (asistencia.getEstadoActual() != EstadoAsistencia.OFFLINE
-                || !Boolean.FALSE.equals(asistencia.getSalidaForzada())) {
+                || asistencia.getSalidaForzada() == null) {
             throw new ConflictException(
-                    "La asistencia no coincide con una salida manual OFFLINE que pueda reabrirse", fecha);
+                    "La asistencia no coincide con una salida manual o automática OFFLINE que pueda reabrirse", fecha);
         }
         if (!asistenciaTramoRepository.findByAsistenciaIdOrderByIdAsc(asistencia.getId()).isEmpty()) {
             throw new ConflictException("La asistencia tiene segmentos archivados y no puede reabrirse", fecha);
