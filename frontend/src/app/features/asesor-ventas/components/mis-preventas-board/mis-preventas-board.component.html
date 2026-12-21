@@ -9,18 +9,8 @@
           <p class="poster-sub">Seguimiento de los leads que pasaste a venta</p>
         </div>
         <div class="poster-head__right">
-          @if (facade.proveedores().length > 1) {
-            <select
-              class="ph-select"
-              [ngModel]="facade.selectedProveedorId()"
-              (ngModelChange)="facade.setProveedor(+$event)"
-            >
-              @for (p of facade.proveedores(); track p.id) {
-                <option [value]="p.id">{{ p.nombre }}</option>
-              }
-            </select>
-          } @else if (facade.proveedores().length === 1) {
-            <span class="ph-chip"><span class="ph-dot"></span>{{ facade.proveedores()[0].nombre }}</span>
+          @if (facade.proveedor(); as pv) {
+            <span class="ph-chip"><span class="ph-dot"></span>{{ pv.nombre }}</span>
           }
 
           <p-datepicker
@@ -118,11 +108,27 @@
           <table class="mp-table">
             <thead>
               <tr>
-                <th>Ingreso</th>
-                <th>Últ. gestión</th>
-                <th>Programación</th>
-                <th>Rechazo</th>
-                <th>Instalación</th>
+                @for (col of sortableCols; track col.key) {
+                  <th class="sortable" [attr.aria-sort]="facade.ariaSort(col.key)">
+                    <button
+                      type="button"
+                      class="mp-sort"
+                      [class.mp-sort--active]="facade.sortBy() === col.key"
+                      (click)="facade.sort(col.key)"
+                    >
+                      {{ col.label }}
+                      <svg class="mp-sort__ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        @if (facade.sortBy() !== col.key) {
+                          <path d="m7 9 5-5 5 5" /><path d="m7 15 5 5 5-5" />
+                        } @else if (facade.sortDirection() === 'asc') {
+                          <path d="m6 15 6-6 6 6" />
+                        } @else {
+                          <path d="m6 9 6 6 6-6" />
+                        }
+                      </svg>
+                    </button>
+                  </th>
+                }
                 <th>Lead</th>
                 <th class="wide">Cliente</th>
                 <th>Zona</th>

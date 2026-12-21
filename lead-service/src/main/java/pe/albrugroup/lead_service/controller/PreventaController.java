@@ -661,28 +661,21 @@ public class PreventaController {
     }
     // ── MIS PREVENTAS V2 (cuadrante + detalle scoped por asesor, sin alterar métricas generales) ──
 
-    @GetMapping("/asesor-ventas/mis-preventas/v2/proveedores") @PreAuthorize("hasAuthority('READ_LEADS_ASESOR')")
-    public ResponseEntity<List<DashboardVentaResponse.ProveedorRef>> misPreventasV2Proveedores() {
-        return ResponseEntity.ok(misPreventasV2Service.proveedores());
-    }
-
     @GetMapping("/asesor-ventas/mis-preventas/v2/cuadrante") @PreAuthorize("hasAuthority('READ_LEADS_ASESOR')")
     public ResponseEntity<MisPreventasV2Response> misPreventasV2Cuadrante(
-            @RequestParam(required = false) Long idProveedor,
             @RequestParam(required = false) String mes
     ) {
-        return ResponseEntity.ok(misPreventasV2Service.obtenerCuadrante(idProveedor, mes));
+        return ResponseEntity.ok(misPreventasV2Service.obtenerCuadrante(mes));
     }
 
     @GetMapping("/asesor-ventas/mis-preventas/v2/detalle") @PreAuthorize("hasAuthority('READ_LEADS_ASESOR')")
     public ResponseEntity<VentaDetallePage> misPreventasV2Detalle(
-            @RequestParam(required = false) Long idProveedor,
             @RequestParam(required = false) String mes,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String groupBy,
             @Valid @ModelAttribute PageRequest pageRequest
     ) {
-        return ResponseEntity.ok(misPreventasV2Service.obtenerDetalle(idProveedor, mes, search, groupBy, pageRequest));
+        return ResponseEntity.ok(misPreventasV2Service.obtenerDetalle(mes, search, groupBy, pageRequest));
     }
 
     @PostMapping("/asesor-ventas/mis-preventas/v2/{idLead}/contacto") @PreAuthorize("hasAuthority('CONTACT_LEADS')")

@@ -8,6 +8,17 @@ import { BrowserSessionService } from '../../../core/services/browser-session.se
 
 export type { VentaDetalleRow };
 
+/** Columnas ordenables del detalle: claves de la lista blanca SORT del backend (VentaDetalleQueryRepository). */
+export type MisPreventasSortKey =
+  | 'fechaIngresoEtapa'
+  | 'fechaUltimaGestion'
+  | 'fechaProgramacion'
+  | 'fechaRechazo'
+  | 'fechaInstalacion';
+export type SortDirection = 'asc' | 'desc';
+
+const DEFAULT_SORT: MisPreventasSortKey = 'fechaIngresoEtapa';
+
 @Injectable()
 export class AsesorVentasMisPreventasFacade {
   private readonly preventaService = inject(PreventaLeadService);
@@ -19,8 +30,11 @@ export class AsesorVentasMisPreventasFacade {
   readonly minMonth = this.firstDayOfRelativeMonth(-6);
   readonly maxMonth = new Date();
 
-  readonly selectedProveedorId = signal<number | null>(null);
-  readonly proveedores = signal<{ id: number; nombre: string }[]>([]);
+  /** Proveedor del asesor: fijo, lo define el backend según su equipo. */
+  readonly proveedor = computed(() => this.cuadrante()?.proveedor ?? null);
+
+  readonly sortBy = signal<MisPreventasSortKey>(DEFAULT_SORT);
+  readonly sortDirection = signal<SortDirection>('desc');
 
   readonly searchTerm = signal('');
 
@@ -40,22 +54,11 @@ export class AsesorVentasMisPreventasFacade {
     this.isLoading.set(true);
     this.errorMessage.set(null);
     try {
-      if (this.selectedProveedorId() === null) {
-        await this.initProveedor();
-      }
       await Promise.all([this.refreshCuadrante(), this.refreshDetalle()]);
     } catch (error) {
       this.errorMessage.set(this.getErrorMessage(error, 'No se pudo cargar tus preventas.'));
     } finally {
       this.isLoading.set(false);
-    }
-  }
-
-  private async initProveedor(): Promise<void> {
-    const pvds = await firstValueFrom(this.preventaService.listarProveedoresMisPreventasV2());
-    this.proveedores.set(pvds);
-    if (pvds.length > 0) {
-      this.selectedProveedorId.set(pvds[0].id);
     }
   }
 
@@ -66,11 +69,31 @@ export class AsesorVentasMisPreventasFacade {
     await this.load();
   }
 
-  async setProveedor(id: number | null): Promise<void> {
-    if (id === this.selectedProveedorId()) return;
-    this.selectedProveedorId.set(id);
+  /**
+   * Click en cabecera: otra columna → empieza en desc (lo más reciente primero);
+   * la misma columna → alterna desc/asc. El orden lo aplica el backend (NULL siempre al final).
+   */
+  async sort(key: MisPreventasSortKey): Promise<void> {
+    if (this.sortBy() === key) {
+      this.sortDirection.set(this.sortDirection() === 'desc' ? 'asc' : 'desc');
+    } else {
+      this.sortBy.set(key);
+      this.sortDirection.set('desc');
+    }
     this.pageNumber.set(0);
-    await this.load();
+    this.isLoading.set(true);
+    try {
+      await this.refreshDetalle();
+    } catch (error) {
+      this.errorMessage.set(this.getErrorMessage(error, 'No se pudo ordenar el detalle.'));
+    } finally {
+      this.isLoading.set(false);
+    }
+  }
+
+  ariaSort(key: MisPreventasSortKey): 'ascending' | 'descending' | 'none' {
+    if (this.sortBy() !== key) return 'none';
+    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
   }
 
   async search(term: string): Promise<void> {
@@ -165,9 +188,8 @@ export class AsesorVentasMisPreventasFacade {
     this.isLoadingCuadrante.set(true);
     try {
       const cq = await firstValueFrom(
-        this.preventaService.obtenerCuadranteMisPreventasV2(this.selectedProveedorId(), this.mesParam())
+        this.preventaService.obtenerCuadranteMisPreventasV2(this.mesParam())
       );
-      this.proveedores.set(cq.proveedores);
       this.cuadrante.set(cq);
     } finally {
       this.isLoadingCuadrante.set(false);
@@ -177,11 +199,10 @@ export class AsesorVentasMisPreventasFacade {
   private async refreshDetalle(): Promise<void> {
     const page: VentaDetallePage = await firstValueFrom(
       this.preventaService.obtenerDetalleMisPreventasV2({
-        idProveedor: this.selectedProveedorId(),
         mes: this.mesParam(),
         search: this.searchTerm() || undefined,
-        sortBy: 'fechaIngresoEtapa',
-        direction: 'desc',
+        sortBy: this.sortBy(),
+        direction: this.sortDirection(),
         page: this.pageNumber(),
         size: this.pageSize
       })

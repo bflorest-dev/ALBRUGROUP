@@ -1349,5 +1349,6 @@ export interface MisPreventasV2Response {
   delDia: MisPreventasEnfoqueDia;
   delMes: MisPreventasEnfoqueDia;
   conversiones: MisPreventasV2Conversiones;
-  proveedores: { id: number; nombre: string }[];
+  /** Único proveedor que gestiona el asesor; lo resuelve el backend por su equipo (no elegible). */
+  proveedor: { id: number; nombre: string };
 }

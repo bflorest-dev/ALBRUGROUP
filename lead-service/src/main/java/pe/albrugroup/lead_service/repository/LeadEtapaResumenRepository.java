@@ -1063,27 +1063,9 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
             @Param("hastaDateExcl") java.time.LocalDate hastaDateExcl
     );
 
-    // Q1 V2 cohorte — scope SOLO por fechaIngresoEtapa (sin 3-condition OR). Alineado con
-    // dashboardVentaUniverso para que preventas cuadre con el ranking del Dashboard VENTA.
-    @Query("""
-            SELECT r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, COUNT(DISTINCT l.id), r.mayorRangoOrden
-            FROM Lead l
-            JOIN LeadEtapaResumen r  ON r.idLead = l.id AND r.etapa = :etapaVenta
-            JOIN LeadEtapaResumen rp ON rp.idLead = l.id AND rp.etapa = :etapaPreventa
-            WHERE rp.idAsesorMerito = :idAsesor
-              AND r.fechaIngresoEtapa >= :inicio
-              AND r.fechaIngresoEtapa < :fin
-            GROUP BY r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, r.mayorRangoOrden
-            """)
-    List<Object[]> misPreventasV2Cohorte(
-            @Param("idAsesor") Long idAsesor,
-            @Param("etapaVenta") Etapa etapaVenta,
-            @Param("etapaPreventa") Etapa etapaPreventa,
-            @Param("inicio") Instant inicio,
-            @Param("fin") Instant fin
-    );
-
-    // Q1 V2 cohorte con proveedor — misma lógica que misPreventasV2Cohorte + filtro de proveedor.
+    // Q1 V2 cohorte (MIS PREVENTAS V2) — scope SOLO por fechaIngresoEtapa (sin 3-condition OR), acotado al
+    // proveedor del equipo del asesor. Alineado con dashboardVentaUniverso para que preventas cuadre con el
+    // ranking del Dashboard VENTA.
     @Query("""
             SELECT r.ultimaCodigoTipificacion, r.mayorRangoCodigoTipificacion, COUNT(DISTINCT l.id), r.mayorRangoOrden
             FROM Lead l
@@ -1103,22 +1085,6 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
             @Param("etapaPreventa") Etapa etapaPreventa,
             @Param("inicio") Instant inicio,
             @Param("fin") Instant fin
-    );
-
-    // Lista de proveedores para los que el asesor tiene al menos un lead en VENTA (dropdown del filtro).
-    @Query("""
-            SELECT DISTINCT pl.proveedor.id, pl.proveedor.nombre
-            FROM Lead l
-            JOIN LeadEtapaResumen r  ON r.idLead = l.id AND r.etapa = :etapaVenta
-            JOIN LeadEtapaResumen rp ON rp.idLead = l.id AND rp.etapa = :etapaPreventa
-            JOIN l.plan pl
-            WHERE rp.idAsesorMerito = :idAsesor
-            ORDER BY pl.proveedor.nombre ASC
-            """)
-    List<Object[]> misPreventasV2Proveedores(
-            @Param("idAsesor") Long idAsesor,
-            @Param("etapaVenta") Etapa etapaVenta,
-            @Param("etapaPreventa") Etapa etapaPreventa
     );
 
     // Q4 (endpoint auxiliar) — tramos: cartera viva de PROGRAMADO cuyo evento de programación VIGENTE cae en

@@ -929,15 +929,8 @@ export class PreventaLeadService {
 
   // ── MIS PREVENTAS V2 ────────────────────────────────────────────────────────
 
-  listarProveedoresMisPreventasV2(): Observable<{ id: number; nombre: string }[]> {
-    return this.http.get<{ id: number; nombre: string }[]>(
-      `${this.leadUrl}/preventa/asesor-ventas/mis-preventas/v2/proveedores`
-    );
-  }
-
-  obtenerCuadranteMisPreventasV2(idProveedor?: number | null, mes?: string | null): Observable<MisPreventasV2Response> {
+  obtenerCuadranteMisPreventasV2(mes?: string | null): Observable<MisPreventasV2Response> {
     let params = new HttpParams();
-    if (idProveedor != null) params = params.set('idProveedor', idProveedor);
     if (mes) params = params.set('mes', mes);
     return this.http.get<MisPreventasV2Response>(
       `${this.leadUrl}/preventa/asesor-ventas/mis-preventas/v2/cuadrante`, { params }
@@ -945,7 +938,6 @@ export class PreventaLeadService {
   }
 
   obtenerDetalleMisPreventasV2(opts: {
-    idProveedor?: number | null;
     mes?: string | null;
     search?: string | null;
     groupBy?: string | null;
@@ -955,7 +947,6 @@ export class PreventaLeadService {
     size?: number;
   }): Observable<VentaDetallePage> {
     let params = new HttpParams();
-    if (opts.idProveedor != null) params = params.set('idProveedor', opts.idProveedor);
     if (opts.mes) params = params.set('mes', opts.mes);
     if (opts.search) params = params.set('search', opts.search);
     if (opts.groupBy) params = params.set('groupBy', opts.groupBy);

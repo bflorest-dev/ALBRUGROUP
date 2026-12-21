@@ -1,6 +1,7 @@
 package pe.albrugroup.lead_service.service;
 
 import jakarta.persistence.EntityManager;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.Session;
 import org.springframework.stereotype.Service;
@@ -13,7 +14,9 @@ import pe.albrugroup.lead_service.entity.enums.Etapa;
 import pe.albrugroup.lead_service.entity.request.RegistrarEventoRequest;
 import pe.albrugroup.lead_service.exception.BadRequestException;
 import pe.albrugroup.lead_service.exception.NotFoundException;
+import pe.albrugroup.lead_service.repository.EquipoProveedorRepository;
 import pe.albrugroup.lead_service.repository.LeadRepository;
+import pe.albrugroup.lead_service.security.EquipoFilterInterceptor;
 import pe.albrugroup.lead_service.entity.request.PageRequest;
 import pe.albrugroup.lead_service.entity.response.DashboardVentaResponse.EnfoqueDia;
 import pe.albrugroup.lead_service.entity.response.DashboardVentaResponse.ProveedorRef;
@@ -28,14 +31,16 @@ import pe.albrugroup.lead_service.entity.response.ProyeccionVentasResponse;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Métricas de VENTA acotadas al asesor autenticado (MIS PREVENTAS V2). Análogo a
  * {@link DashboardVentaService} pero scope = {@code rp.idAsesorMerito = currentUser.empleadoID()}
- * en vez de {@code pr.id = idProveedor}. El filtro de proveedor es OPCIONAL: solo aplica cuando el
- * asesor tiene leads de varios proveedores y quiere acotar la vista.
+ * además de {@code pr.id = idProveedor}. El proveedor NO lo elige el cliente: cada asesor gestiona un único
+ * proveedor, el de su equipo ({@code equipo_proveedor}), y se resuelve aquí en el backend. Así, leads de otro
+ * proveedor con mérito del asesor (p. ej. de cuando estaba en otro equipo) no ensucian sus métricas.
  *
  * <p>Devuelve dos filas de la misma semántica ({@link EnfoqueDia}): {@code delDia} (cohorte nacida hoy)
  * y {@code delMes} (cohorte nacida en el mes hasta hoy). Ambas anclan en
@@ -54,31 +59,20 @@ public class MisPreventasV2Service {
     private final EventoService eventoService;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;
-
-    /** Lista de proveedores para los que el asesor tiene al menos un lead en VENTA (dropdown). */
-    @Transactional(readOnly = true)
-    public List<ProveedorRef> proveedores() {
-        desactivarEquipoFilter();
-        Long idAsesor = currentUser.empleadoID();
-        List<Object[]> rows = resumenRepository.misPreventasV2Proveedores(
-                idAsesor, Etapa.VENTA, Etapa.PREVENTA);
-        List<ProveedorRef> out = new ArrayList<>(rows.size());
-        for (Object[] r : rows) {
-            out.add(new ProveedorRef((Long) r[0], (String) r[1]));
-        }
-        return out;
-    }
+    private final EquipoProveedorRepository equipoProveedorRepository;
+    private final HttpServletRequest request;
 
     /**
      * Cuadrante: {@code delDia} + {@code delMes} + embudo mensual de conversiones.
      *
-     * @param idProveedor filtro opcional de proveedor; null = todos los proveedores del asesor.
-     * @param mes         mes en formato "yyyy-MM"; null = mes operacional actual.
+     * @param mes mes en formato "yyyy-MM"; null = mes operacional actual.
      */
     @Transactional(readOnly = true)
-    public MisPreventasV2Response obtenerCuadrante(Long idProveedor, String mes) {
+    public MisPreventasV2Response obtenerCuadrante(String mes) {
         desactivarEquipoFilter();
         Long idAsesor = currentUser.empleadoID();
+        ProveedorRef proveedor = resolverProveedorAsesor();
+        Long idProveedor = proveedor.id();
 
         YearMonth yearMonth = mes != null ? YearMonth.parse(mes) : YearMonth.from(OperationalDateTime.currentMonth());
         LocalDate hoy = OperationalDateTime.today();
@@ -91,28 +85,17 @@ public class MisPreventasV2Service {
         LocalDate hastaExcl = hastaR.plusDays(1);
 
         // ── Del mes (cohort completo del mes hasta hoy) ──────────────────────────────────────
-        List<Object[]> universoMes = idProveedor != null
-                ? resumenRepository.misPreventasV2CohortePorProveedor(
-                        idAsesor, idProveedor, Etapa.VENTA, Etapa.PREVENTA, inicio, fin)
-                : resumenRepository.misPreventasV2Cohorte(
-                        idAsesor, Etapa.VENTA, Etapa.PREVENTA, inicio, fin);
+        List<Object[]> universoMes = resumenRepository.misPreventasV2CohortePorProveedor(
+                        idAsesor, idProveedor, Etapa.VENTA, Etapa.PREVENTA, inicio, fin);
 
         Acc accMes = new Acc().consume(universoMes);
 
-        long mesInstaladas = idProveedor != null
-                ? resumenRepository.misPreventasV2InstaladasPorProveedor(
+        long mesInstaladas = resumenRepository.misPreventasV2InstaladasPorProveedor(
                         idAsesor, idProveedor, Etapa.VENTA, Etapa.PREVENTA,
-                        INSTALADO, desdeR, hastaExcl)
-                : resumenRepository.cuadranteAsesorInstaladas(
-                        idAsesor, Etapa.VENTA, Etapa.PREVENTA,
                         INSTALADO, desdeR, hastaExcl);
 
-        long mesInstaladasEnVentana = idProveedor != null
-                ? resumenRepository.misPreventasV2InstaladasEnVentanaPorProveedor(
+        long mesInstaladasEnVentana = resumenRepository.misPreventasV2InstaladasEnVentanaPorProveedor(
                         idAsesor, idProveedor, Etapa.VENTA, Etapa.PREVENTA,
-                        INSTALADO, inicio, fin, desdeR, hastaExcl)
-                : resumenRepository.cuadranteAsesorInstaladasEnVentana(
-                        idAsesor, Etapa.VENTA, Etapa.PREVENTA,
                         INSTALADO, inicio, fin, desdeR, hastaExcl);
 
         EnfoqueDia delMes = accMes.enfoqueDia(mesInstaladas, mesInstaladasEnVentana);
@@ -123,28 +106,17 @@ public class MisPreventasV2Service {
             Instant inicioDia = OperationalDateTime.startOfDay(hoy);
             // fin es el mismo (endExclusiveOfDay(hoy))
 
-            List<Object[]> universoDia = idProveedor != null
-                    ? resumenRepository.misPreventasV2CohortePorProveedor(
-                            idAsesor, idProveedor, Etapa.VENTA, Etapa.PREVENTA, inicioDia, fin)
-                    : resumenRepository.misPreventasV2Cohorte(
-                            idAsesor, Etapa.VENTA, Etapa.PREVENTA, inicioDia, fin);
+            List<Object[]> universoDia = resumenRepository.misPreventasV2CohortePorProveedor(
+                            idAsesor, idProveedor, Etapa.VENTA, Etapa.PREVENTA, inicioDia, fin);
 
             Acc accDia = new Acc().consume(universoDia);
 
-            long diaInstaladas = idProveedor != null
-                    ? resumenRepository.misPreventasV2InstaladasPorProveedor(
+            long diaInstaladas = resumenRepository.misPreventasV2InstaladasPorProveedor(
                             idAsesor, idProveedor, Etapa.VENTA, Etapa.PREVENTA,
-                            INSTALADO, hoy, hastaExcl)
-                    : resumenRepository.cuadranteAsesorInstaladas(
-                            idAsesor, Etapa.VENTA, Etapa.PREVENTA,
                             INSTALADO, hoy, hastaExcl);
 
-            long diaInstaladasEnVentana = idProveedor != null
-                    ? resumenRepository.misPreventasV2InstaladasEnVentanaPorProveedor(
+            long diaInstaladasEnVentana = resumenRepository.misPreventasV2InstaladasEnVentanaPorProveedor(
                             idAsesor, idProveedor, Etapa.VENTA, Etapa.PREVENTA,
-                            INSTALADO, inicioDia, fin, hoy, hastaExcl)
-                    : resumenRepository.cuadranteAsesorInstaladasEnVentana(
-                            idAsesor, Etapa.VENTA, Etapa.PREVENTA,
                             INSTALADO, inicioDia, fin, hoy, hastaExcl);
 
             delDia = accDia.enfoqueDia(diaInstaladas, diaInstaladasEnVentana);
@@ -152,29 +124,25 @@ public class MisPreventasV2Service {
             delDia = new EnfoqueDia(0, 0, 0, 0, 0, 0, 0);
         }
 
-        // ── Proveedores disponibles (para el dropdown del filtro) ────────────────────────────
-        List<ProveedorRef> pvds = proveedoresInterno(idAsesor);
-
         return new MisPreventasV2Response(
                 accMes.preventasCompletas,
                 delDia,
                 delMes,
                 accMes.conversiones(),
-                pvds);
+                proveedor);
     }
 
     /**
      * Tabla de leads del asesor para el mes solicitado (misma estructura que el detalle del dashboard VENTA).
      *
-     * @param idProveedor filtro opcional; null = todos los proveedores del asesor.
-     * @param mes         formato "yyyy-MM"; null = mes actual.
+     * @param mes formato "yyyy-MM"; null = mes actual.
      */
     @Transactional(readOnly = true)
     public VentaDetallePage obtenerDetalle(
-            Long idProveedor, String mes,
-            String search, String groupBy, PageRequest pageRequest) {
+            String mes, String search, String groupBy, PageRequest pageRequest) {
         desactivarEquipoFilter();
         Long idAsesor = currentUser.empleadoID();
+        Long idProveedor = resolverProveedorAsesor().id();
 
         YearMonth yearMonth = mes != null ? YearMonth.parse(mes) : YearMonth.from(OperationalDateTime.currentMonth());
         LocalDate hoy = OperationalDateTime.today();
@@ -216,14 +184,40 @@ public class MisPreventasV2Service {
 
     // ── Helpers ───────────────────────────────────────────────────────────────────────────────
 
-    private List<ProveedorRef> proveedoresInterno(Long idAsesor) {
-        List<Object[]> rows = resumenRepository.misPreventasV2Proveedores(
-                idAsesor, Etapa.VENTA, Etapa.PREVENTA);
-        List<ProveedorRef> out = new ArrayList<>(rows.size());
-        for (Object[] r : rows) {
-            out.add(new ProveedorRef((Long) r[0], (String) r[1]));
+    /**
+     * Proveedor que gestiona el asesor: el de su equipo activo (header {@code X-Equipo-Id} si es uno de sus
+     * equipos) o, sin header, el de sus equipos. Regla de negocio: un asesor gestiona UN solo proveedor; si
+     * por configuración resultara más de uno se toma el primero por nombre (determinista). Sin proveedor →
+     * 403 explícito en vez de mostrar métricas vacías que parezcan reales.
+     */
+    private ProveedorRef resolverProveedorAsesor() {
+        List<Long> equipos = currentUser.equipos();
+        if (equipos == null || equipos.isEmpty()) {
+            throw new ForbiddenException("No tienes un equipo asignado. Contacta a tu supervisor.");
         }
-        return out;
+        Long activo = equipoActivoHeader();
+        List<Long> efectivos = activo != null && equipos.contains(activo) ? List.of(activo) : equipos;
+        return equipoProveedorRepository.findByIdEquipoIn(efectivos).stream()
+                .map(ep -> ep.getProveedor())
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted(Comparator.comparing(pr -> pr.getNombre(), Comparator.nullsLast(String::compareTo)))
+                .map(pr -> new ProveedorRef(pr.getId(), pr.getNombre()))
+                .findFirst()
+                .orElseThrow(() -> new ForbiddenException(
+                        "Tu equipo no tiene un proveedor asignado. Contacta a tu supervisor."));
+    }
+
+    private Long equipoActivoHeader() {
+        String raw = request.getHeader(EquipoFilterInterceptor.HEADER_EQUIPO);
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     @Transactional(readOnly = true)

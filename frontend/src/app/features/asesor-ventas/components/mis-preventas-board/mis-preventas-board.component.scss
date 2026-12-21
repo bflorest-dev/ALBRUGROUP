@@ -83,21 +83,6 @@
   gap: 10px;
   color: var(--ink);
 }
-.ph-select {
-  appearance: none;
-  background: rgba(0, 0, 0, 0.24);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  color: #fff;
-  cursor: pointer;
-  font-size: 12.5px;
-  font-weight: 600;
-  padding: 5px 12px;
-  transition: border-color 0.15s;
-  &:hover { border-color: rgba(255, 255, 255, 0.4); }
-  &:focus { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 1px; }
-  option { background: var(--deep); color: var(--ink); }
-}
 .ph-chip {
   display: inline-flex;
   align-items: center;
@@ -328,6 +313,7 @@
     &.num { text-align: right; }
     &.ico { text-align: center; width: 42px; padding: 10px 4px; }
     &.wide { padding-inline: 16px; }
+    &.sortable { padding: 4px 2px; }
   }
 
   tbody td {
@@ -477,4 +463,30 @@
 // ── Responsive ──────────────────────────────────────────────────────
 @media (max-width: 560px) {
   .mp-conv { flex-basis: 50%; }
+}
+
+// ── Cabeceras ordenables ───────────────────────────────────────────
+.mp-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+
+  &:hover { background: var(--line); color: var(--ink-2); }
+  &:focus-visible { outline: 2px solid var(--vd-primary); outline-offset: 1px; }
+
+  &__ico { opacity: 0.45; flex: none; }
+
+  &--active {
+    color: var(--ink);
+    .mp-sort__ico { opacity: 1; color: var(--vd-primary); }
+  }
 }

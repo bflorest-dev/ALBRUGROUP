@@ -6,7 +6,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { DatePickerModule } from 'primeng/datepicker';
 import { PaginatorModule } from 'primeng/paginator';
 import { TooltipModule } from 'primeng/tooltip';
-import { AsesorVentasMisPreventasFacade } from '../../facades/asesor-ventas-mis-preventas.facade';
+import { AsesorVentasMisPreventasFacade, MisPreventasSortKey } from '../../facades/asesor-ventas-mis-preventas.facade';
 
 @Component({
   selector: 'app-mis-preventas-board',
@@ -17,6 +17,15 @@ import { AsesorVentasMisPreventasFacade } from '../../facades/asesor-ventas-mis-
 })
 export class MisPreventasBoardComponent {
   protected readonly facade = inject(AsesorVentasMisPreventasFacade);
+
+  /** Columnas de fecha ordenables (el orden lo resuelve el backend). */
+  protected readonly sortableCols: readonly { key: MisPreventasSortKey; label: string }[] = [
+    { key: 'fechaIngresoEtapa', label: 'Ingreso' },
+    { key: 'fechaUltimaGestion', label: 'Últ. gestión' },
+    { key: 'fechaProgramacion', label: 'Programación' },
+    { key: 'fechaRechazo', label: 'Rechazo' },
+    { key: 'fechaInstalacion', label: 'Instalación' }
+  ];
 
   private readonly search$ = new Subject<string>();
 

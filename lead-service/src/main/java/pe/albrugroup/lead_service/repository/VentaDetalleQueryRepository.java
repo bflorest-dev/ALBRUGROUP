@@ -76,7 +76,8 @@ public class VentaDetalleQueryRepository {
             Map.entry("fechaIngresoEtapa", "rv.fechaIngresoEtapa"),
             Map.entry("fechaUltimaGestion", "rv.fechaUltimaGestion"),
             Map.entry("fechaInstalacion", "c.fechaInstalacion"),
-            Map.entry("fechaProgramacion", "prog.fechaProgramacion"),
+            // Desempate por hora: dos programaciones del mismo día salen en orden horario.
+            Map.entry("fechaProgramacion", "prog.fechaProgramacion {dir} NULLS LAST, prog.horaProgramada"),
             Map.entry("fechaRechazo", "rech.fechaRechazo"),
             Map.entry("nombreCliente", "dp.nombreTitularServicio"),
             Map.entry("numeroDocumento", "dp.numeroDocumentoTitularServicio"),
@@ -120,16 +121,7 @@ public class VentaDetalleQueryRepository {
         }
 
         String groupExpr = groupBy != null ? GROUP.get(groupBy) : null;
-        // sortBy fuera de la lista blanca (incluye el "createdAt" por defecto de PageRequest) → más reciente primero.
-        boolean known = sortBy != null && SORT.containsKey(sortBy);
-        String orderExpr = known ? SORT.get(sortBy) : "rv.fechaIngresoEtapa";
-        String dir = !known ? "DESC" : ("desc".equalsIgnoreCase(direction) ? "DESC" : "ASC");
-
-        StringBuilder order = new StringBuilder(" ORDER BY ");
-        if (groupExpr != null) {
-            order.append(groupExpr).append(" ASC, ");
-        }
-        order.append(orderExpr).append(' ').append(dir).append(", l.id DESC");
+        String order = orderBy(groupExpr, sortBy, direction);
 
         // Filas
         Query rowQ = em.createQuery(SELECT_ROW + FROM_JOINS + " WHERE " + where + order);
@@ -211,15 +203,7 @@ public class VentaDetalleQueryRepository {
         }
 
         String groupExpr = groupBy != null ? GROUP.get(groupBy) : null;
-        boolean known = sortBy != null && SORT.containsKey(sortBy);
-        String orderExpr = known ? SORT.get(sortBy) : "rv.fechaIngresoEtapa";
-        String dir = !known ? "DESC" : ("desc".equalsIgnoreCase(direction) ? "DESC" : "ASC");
-
-        StringBuilder order = new StringBuilder(" ORDER BY ");
-        if (groupExpr != null) {
-            order.append(groupExpr).append(" ASC, ");
-        }
-        order.append(orderExpr).append(' ').append(dir).append(", l.id DESC");
+        String order = orderBy(groupExpr, sortBy, direction);
 
         Query rowQ = em.createQuery(SELECT_ROW + FROM_JOINS + " WHERE " + where + order);
         bind(rowQ, params);
@@ -245,6 +229,24 @@ public class VentaDetalleQueryRepository {
 
         int totalPages = size == 0 ? 0 : (int) Math.ceil((double) total / size);
         return new VentaDetallePage(page, size, totalPages, total, content, grupos);
+    }
+
+    /**
+     * ORDER BY dinámico. {@code sortBy} fuera de la lista blanca (incluye el "createdAt" por defecto de
+     * PageRequest) → más reciente primero. Los NULL van SIEMPRE al final, en ambas direcciones: ordenar por
+     * fecha de instalación desc no debe abrir la página con todas las ventas aún sin instalar.
+     */
+    private static String orderBy(String groupExpr, String sortBy, String direction) {
+        boolean known = sortBy != null && SORT.containsKey(sortBy);
+        String orderExpr = known ? SORT.get(sortBy) : "rv.fechaIngresoEtapa";
+        String dir = !known ? "DESC" : ("desc".equalsIgnoreCase(direction) ? "DESC" : "ASC");
+
+        StringBuilder order = new StringBuilder(" ORDER BY ");
+        if (groupExpr != null) {
+            order.append(groupExpr).append(" ASC, ");
+        }
+        order.append(orderExpr.replace("{dir}", dir)).append(' ').append(dir).append(" NULLS LAST, l.id DESC");
+        return order.toString();
     }
 
     private static void bind(Query q, Map<String, Object> params) {
