@@ -720,7 +720,11 @@
             placeholder="@EfrainBay"
             autocomplete="off"
             (blur)="facade.normalizeSnapshotUsermeta(facade.snapshotForm.controls.usermeta.value)"
+            [attr.aria-invalid]="facade.snapshotForm.controls.usermeta.invalid && facade.snapshotForm.controls.usermeta.touched"
           />
+          @if (facade.snapshotForm.controls.usermeta.hasError('identificationDocument') && facade.snapshotForm.controls.usermeta.touched) {
+            <p-message severity="warn" text="El usuario WhatsApp no puede contener un numero de documento." />
+          }
         </label>
         @if (facade.snapshotIdentityErrorMessage(); as identityMessage) {
           <p-message class="wide" severity="warn" [text]="identityMessage" />
@@ -738,7 +742,15 @@
         </label>
         <label class="wide">
           <span>Direccion</span>
-          <input pInputText type="text" formControlName="direccion" />
+          <input
+            pInputText
+            type="text"
+            formControlName="direccion"
+            [attr.aria-invalid]="facade.snapshotForm.controls.direccion.invalid && facade.snapshotForm.controls.direccion.touched"
+          />
+          @if (facade.snapshotForm.controls.direccion.hasError('identificationDocument') && facade.snapshotForm.controls.direccion.touched) {
+            <p-message severity="warn" text="La direccion no puede contener un numero de documento." />
+          }
         </label>
 
         <div class="dialog-actions">

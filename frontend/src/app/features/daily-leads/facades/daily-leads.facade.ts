@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormBuilder, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, Validators } from '@angular/forms';
 import { firstValueFrom, Subscription } from 'rxjs';
 import type { TipificationPaletteByCode } from '../../../shared/components/tipification-stack/tipification-stack.component';
 import { UsuarioResponse } from '../../../shared/models/auth/usuario-response';
@@ -17,6 +17,7 @@ import {
   ConnectedUserResponse,
   PresenceService
 } from '../../../core/services/presence.service';
+import { looksLikeIdentificationDocument } from '../../../shared/utils/identification-document';
 import { buildWhatsAppUrl, formatLeadIdentity, normalizeUsermeta } from '../../../shared/utils/phone-link';
 import { LeadRealtimeService } from '../../preventa/services/lead-realtime.service';
 import { PreventaLeadService } from '../../preventa/services/preventa-lead.service';
@@ -38,6 +39,10 @@ import {
 } from '../models/daily-lead.model';
 
 type DailyLeadsDialog = 'assign' | 'snapshot' | 'reassign-confirm' | 'takeover-confirm' | null;
+
+function identificationDocumentValidator(control: AbstractControl): { identificationDocument: true } | null {
+  return looksLikeIdentificationDocument(String(control.value ?? '')) ? { identificationDocument: true } : null;
+}
 
 type AdvisorOption = {
   empleadoId: number;
@@ -212,9 +217,9 @@ export class DailyLeadsFacade {
     idLead: [0, [Validators.required, Validators.min(1)]],
     prefijo: [PERU_PHONE_PREFIX, [Validators.pattern(/^\+\d{1,3}$/)]],
     lead: ['', [Validators.pattern(PERU_LEAD_PATTERN)]],
-    usermeta: [''],
+    usermeta: ['', [identificationDocumentValidator]],
     numeroDocumentoTitularServicio: [''],
-    direccion: ['']
+    direccion: ['', [identificationDocumentValidator]]
   });
 
   readonly first = computed(() => this.pageNumber() * this.pageSize());
