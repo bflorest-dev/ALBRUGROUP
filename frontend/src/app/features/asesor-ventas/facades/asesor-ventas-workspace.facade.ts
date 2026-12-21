@@ -36,6 +36,7 @@ import {
 } from '../../../shared/models/preventa/preventa.models';
 import { buildTelUrl, buildWhatsAppUrl, formatLeadIdentity } from '../../../shared/utils/phone-link';
 import { formatApiErrorMessage } from '../../../shared/utils/api-error.utils';
+import { looksLikeIdentificationDocument } from '../../../shared/utils/identification-document';
 import { personNameValidator } from '../../../shared/utils/person-name';
 import { PRIORITY_CAMPAIGN_LABEL, isPriorityCampaignName } from '../../../shared/utils/priority-campaign';
 import { providerLogo as resolveProviderLogo } from '../../../shared/utils/provider-logo';
@@ -53,6 +54,15 @@ type OfertaAdditionalSelection = {
   precioUnitario?: number;
   cantidad: number;
 };
+
+function identificationDocumentValidator(control: AbstractControl): { identificationDocument: true } | null {
+  return looksLikeIdentificationDocument(String(control.value ?? '')) ? { identificationDocument: true } : null;
+}
+
+function coordinateValidator(control: AbstractControl): { coordinate: true } | null {
+  const value = String(control.value ?? '').trim();
+  return !value || /^-?\d+(?:\.\d+)?$/.test(value) ? null : { coordinate: true };
+}
 
 const DEFAULT_PLAN_OFERTA_FILTERS: PlanOfertaFilterState = {
   tienePrecioPromocional: true,
@@ -229,7 +239,7 @@ export class AsesorVentasWorkspaceFacade {
     celularRegistro: [''],
     celularReferencia: [''],
     celularGrabacion: [''],
-    correo: [''],
+    correo: ['', [Validators.required, Validators.email]],
     fechaNacimiento: [''],
     parentesco: [''],
     nombreMadre: ['', [personNameValidator]],
@@ -247,17 +257,17 @@ export class AsesorVentasWorkspaceFacade {
     tipoUrbanizacion: [''],
     tipoVia: [''],
     via: [''],
-    direccion: [''],
+    direccion: ['', [identificationDocumentValidator]],
     referencia: [''],
-    latitud: [null as number | string | null],
-    longitud: [null as number | string | null],
+    latitud: [null as number | string | null, [coordinateValidator]],
+    longitud: [null as number | string | null, [coordinateValidator]],
     urbanizacion: [''],
     numero: [''],
     manzana: [''],
     lote: [''],
     nombreEdificio: [''],
     nombreCondominio: [''],
-    piso: [''],
+    piso: ['', [Validators.pattern(/^\d*$/)]],
     interior: [''],
     plano: [''],
     esJalaCobertura: [false],
@@ -1200,6 +1210,11 @@ export class AsesorVentasWorkspaceFacade {
   }
 
   private async saveSnapshotOnly(detail: LeadDetalleResponse): Promise<boolean> {
+    if (this.direccionForm.controls.direccion.invalid) {
+      this.direccionForm.controls.direccion.markAsTouched();
+      this.errorMessage.set('La direccion de instalacion no puede contener un numero de documento.');
+      return false;
+    }
     const request: LeadSnapshotsRequest = {
       numeroDocumentoTitularServicio:
         this.datosForm.controls.numeroDocumentoTitularServicio.value || null,
@@ -2379,7 +2394,7 @@ export class AsesorVentasWorkspaceFacade {
     add('datos', 'Numero de Documento', d.numeroDocumentoTitularServicio.value);
     add('datos', 'Titular del Servicio', d.nombreTitularServicio.value);
     add('datos', 'Celular a registrar', d.celularRegistro.value);
-    add('datos', 'Correo', d.correo.value);
+    add('datos', 'Correo', d.correo.valid ? d.correo.value : '');
     add('datos', 'Fecha de nacimiento', d.fechaNacimiento.value);
     if (this.esProveedorWinSeleccionado()) {
       add('datos', 'Parentesco', d.parentesco.value);
@@ -2458,6 +2473,12 @@ export class AsesorVentasWorkspaceFacade {
     if (camposConNumeros.length) {
       return `Revisa estos nombres: ${camposConNumeros.join(', ')}. Usa solo letras y un espacio entre palabras.`;
     }
+    if (controls.correo.hasError('required')) {
+      return 'El correo es obligatorio para registrar.';
+    }
+    if (controls.correo.hasError('email')) {
+      return 'Ingresa un correo valido, por ejemplo nombre@dominio.com.';
+    }
 
     return 'Datos Preventa incompleto: tipo y numero de documento son obligatorios.';
   }
@@ -2484,8 +2505,17 @@ export class AsesorVentasWorkspaceFacade {
     if (this.direccionForm.controls.idDistritoDomicilio.invalid) {
       missing.push('distrito');
     }
+    if (this.direccionForm.controls.direccion.hasError('identificationDocument')) {
+      return 'La direccion de instalacion no puede contener un numero de documento.';
+    }
     if (this.direccionForm.controls.direccion.invalid) {
       missing.push('direccion');
+    }
+    if (this.direccionForm.controls.latitud.hasError('coordinate') || this.direccionForm.controls.longitud.hasError('coordinate')) {
+      return 'Latitud y longitud solo aceptan numeros decimales.';
+    }
+    if (this.direccionForm.controls.piso.invalid) {
+      return 'El piso solo acepta numeros.';
     }
     if (this.direccionForm.controls.latitud.invalid) {
       missing.push('latitud');

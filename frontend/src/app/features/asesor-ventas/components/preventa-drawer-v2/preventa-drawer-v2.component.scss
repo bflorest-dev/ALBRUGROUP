@@ -104,6 +104,8 @@
 .preventa-v2__form-grid .span-4 { grid-column: 1 / -1; }
 .preventa-v2__form-grid > label.span-4 { border-right: 0; }
 .preventa-v2__form-grid label > span, .preventa-v2__additionals small, .preventa-v2__form-grid small { color: var(--pv2-muted); font-size: .68rem; font-weight: 700; }
+.preventa-v2__field-error,
+.preventa-v2__form-grid small.preventa-v2__field-error { color: #b42318; font-size: .68rem; font-weight: 700; }
 .preventa-v2__form-grid input, .preventa-v2__form-grid select { background: #fff; border: 1px solid var(--pv2-line); border-radius: 7px; box-sizing: border-box; color: var(--pv2-ink); font: inherit; font-size: .79rem; min-height: 2.3rem; padding: 0 .55rem; width: 100%; }
 .preventa-v2__form-grid input:disabled { background: #f2f5f8; color: #3f5061; opacity: 1; }
 .preventa-v2__form-grid input:focus, .preventa-v2__form-grid select:focus, .preventa-v2__simple input:focus, .preventa-v2__simple select:focus, .preventa-v2__comment input:focus, .preventa-v2__command-bar select:focus, .preventa-v2__command-bar input:focus { outline: 2px solid color-mix(in srgb, var(--pv2-signal) 70%, white); outline-offset: 1px; }
