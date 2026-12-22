@@ -12,7 +12,7 @@ import {
   SimpleChanges,
   signal
 } from '@angular/core';
-import { FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -35,6 +35,9 @@ import {
 } from '../../models/preventa/preventa.models';
 import { PhoneActionButtonComponent } from '../phone-action-button/phone-action-button.component';
 import { LeadCommentsPopoverComponent } from '../lead-comments-popover/lead-comments-popover.component';
+import { normalizeEmailInput } from '../../utils/email';
+import { normalizePersonNameFinal, normalizePersonNameInput } from '../../utils/person-name';
+import { removeDigits } from '../../utils/place-name';
 
 export type VentaDrawerMode = 'gestion' | 'consulta';
 export type VentaPostventaConfirmationStep = 'review' | 'final';
@@ -689,6 +692,55 @@ export class VentaDrawerV2Component implements OnChanges, OnDestroy {
     }
     if (event.accion === 'ASIGNACION') return `Asignación a ${this.display(event.nombreAsesorAsignado, 'asesor')}`;
     return this.display(event.accion, 'Actividad').replaceAll('_', ' ');
+  }
+
+  /** DNI 8, RUC 11, CE 12 (misma regla que Preventa/GTR). */
+  protected documentoMaxLength(): number {
+    switch (this.datosForm.get('tipoDocumento')?.value) {
+      case 'DNI':
+        return 8;
+      case 'RUC':
+        return 11;
+      default:
+        return 12;
+    }
+  }
+
+  protected setFormDigits(form: FormGroup, controlName: string, value: string, max: number): void {
+    const control = form.get(controlName);
+    if (!control) return;
+    const normalized = value.replace(/\D/g, '').slice(0, max);
+    if (control.value !== normalized) {
+      control.setValue(normalized);
+      control.markAsDirty();
+    }
+  }
+
+  protected setPersonNameValue(control: AbstractControl | null, value: string, trimEnd = false): void {
+    if (!control) return;
+    const normalized = trimEnd ? normalizePersonNameFinal(value) : normalizePersonNameInput(value);
+    if (control.value !== normalized) {
+      control.setValue(normalized);
+      control.markAsDirty();
+    }
+  }
+
+  protected setNoDigitsValue(control: AbstractControl | null, value: string): void {
+    if (!control) return;
+    const normalized = removeDigits(value);
+    if (control.value !== normalized) {
+      control.setValue(normalized);
+      control.markAsDirty();
+    }
+  }
+
+  protected setEmailValue(control: AbstractControl | null, value: string): void {
+    if (!control) return;
+    const normalized = normalizeEmailInput(value);
+    if (control.value !== normalized) {
+      control.setValue(normalized);
+      control.markAsDirty();
+    }
   }
 
   protected setDigits(control: string, value: string, max: number): void {

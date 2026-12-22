@@ -37,6 +37,9 @@ import {
 import { SectionHeaderComponent } from '../../../../shared/components/section-header/section-header.component';
 import { MetricsPeriodo, PeriodSelectorComponent } from '../../../../shared/components/period-selector/period-selector.component';
 import { MetricsRango, resolveMetricsRange } from '../../../../shared/utils/metrics-period';
+import { emailValidator } from '../../../../shared/utils/email';
+import { personNameValidator } from '../../../../shared/utils/person-name';
+import { noDigitsValidator } from '../../../../shared/utils/place-name';
 import { TipificationStackComponent, TipificationPaletteByCode } from '../../../../shared/components/tipification-stack/tipification-stack.component';
 import { providerLogo as resolveProviderLogo } from '../../../../shared/utils/provider-logo';
 import { buildWhatsAppUrl } from '../../../../shared/utils/phone-link';
@@ -390,17 +393,17 @@ export class BackofficeWorkspacePageComponent implements OnInit, OnDestroy {
   ];
   protected readonly datosForm = this.fb.group({
     tipoDocumento: ['DNI', [Validators.required]],
-    numeroDocumentoTitularServicio: ['', [Validators.required]],
+    numeroDocumentoTitularServicio: ['', [Validators.required, Validators.pattern(/^\d*$/)]],
     ubigeoNacimiento: [''],
-    nombreTitularServicio: [''],
-    celularRegistro: [''],
-    celularReferencia: [''],
-    celularGrabacion: [''],
-    correo: [''],
+    nombreTitularServicio: ['', [personNameValidator]],
+    celularRegistro: ['', [Validators.pattern(/^\d*$/)]],
+    celularReferencia: ['', [Validators.pattern(/^\d*$/)]],
+    celularGrabacion: ['', [Validators.pattern(/^\d*$/)]],
+    correo: ['', [emailValidator]],
     fechaNacimiento: [''],
     parentesco: [''],
-    nombreMadre: [''],
-    nombrePadre: [''],
+    nombreMadre: ['', [personNameValidator]],
+    nombrePadre: ['', [personNameValidator]],
     numeroDocumentoTitularCelularRegistro: [''],
     nombreTitularCelularRegistro: ['']
   });
@@ -418,14 +421,14 @@ export class BackofficeWorkspacePageComponent implements OnInit, OnDestroy {
     referencia: [''],
     latitud: ['-12.0464' as number | string | null, [Validators.required]],
     longitud: ['-77.0428' as number | string | null, [Validators.required]],
-    urbanizacion: [''],
+    urbanizacion: ['', [noDigitsValidator]],
     numero: [''],
     manzana: [''],
     lote: [''],
     nombreEdificio: [''],
     nombreCondominio: [''],
     plano: [''],
-    piso: [''],
+    piso: ['', [Validators.pattern(/^\d*$/)]],
     interior: [''],
     tecnologia: [''],
     esFullClaro: [false],
@@ -1002,10 +1005,31 @@ export class BackofficeWorkspacePageComponent implements OnInit, OnDestroy {
       })
     );
 
+    this.setupGestionInputSanitizers();
+
     if (this.operationalGate.canActivateOperationalData()) {
       void this.initialize();
     }
     this.startRealtime();
+  }
+
+  /** Limita documento, celulares y piso a digitos mientras el usuario edita el drawer de Gestion. */
+  private setupGestionInputSanitizers(): void {
+    const d = this.datosForm.controls;
+    const dir = this.direccionForm.controls;
+    const sanitize = (control: AbstractControl, maxLength: () => number): void => {
+      this.realtimeSubscription.add(
+        control.valueChanges.subscribe((value) => {
+          if (!control.dirty) return;
+          this.setNumericDigits(control, String(value ?? ''), maxLength());
+        })
+      );
+    };
+    sanitize(d.numeroDocumentoTitularServicio, () => this.documentoServicioMaxLength());
+    sanitize(d.celularRegistro, () => 9);
+    sanitize(d.celularReferencia, () => 9);
+    sanitize(d.celularGrabacion, () => 9);
+    sanitize(dir.piso, () => 4);
   }
 
   ngOnDestroy(): void {
@@ -1315,7 +1339,7 @@ export class BackofficeWorkspacePageComponent implements OnInit, OnDestroy {
     const tasks: { label: string; action: () => Promise<void>; markPristine: () => void }[] = [];
     if (this.datosForm.dirty) {
       if (this.datosForm.invalid) {
-        this.notify('warn', 'Datos Preventa incompleto: tipo y documento son obligatorios.');
+        this.notify('warn', this.getDatosGestionValidationMessage());
         return false;
       }
       tasks.push({
@@ -1348,6 +1372,14 @@ export class BackofficeWorkspacePageComponent implements OnInit, OnDestroy {
       });
     }
     if (this.direccionForm.dirty) {
+      if (this.direccionForm.controls.piso.invalid) {
+        this.notify('warn', 'Piso solo acepta numeros.');
+        return false;
+      }
+      if (this.direccionForm.controls.urbanizacion.invalid) {
+        this.notify('warn', 'La urbanizacion no puede contener numeros.');
+        return false;
+      }
       if (this.direccionForm.invalid) {
         this.notify('warn', 'Direccion incompleta: ubigeo, direccion, latitud y longitud son obligatorios.');
         return false;
@@ -3882,6 +3914,23 @@ export class BackofficeWorkspacePageComponent implements OnInit, OnDestroy {
       case 'CE': return 12;
       default: return 12;
     }
+  }
+
+  private getDatosGestionValidationMessage(): string {
+    const d = this.datosForm.controls;
+    const problemas: string[] = [];
+    if (d.tipoDocumento.invalid) problemas.push('tipo de documento');
+    if (d.numeroDocumentoTitularServicio.invalid) problemas.push('numero de documento (solo digitos)');
+    if (d.nombreTitularServicio.hasError('personName')) problemas.push('nombre completo (solo letras)');
+    if (d.correo.invalid) problemas.push('correo con formato valido');
+    if (d.nombreMadre.hasError('personName')) problemas.push('nombre de la madre (solo letras)');
+    if (d.nombrePadre.hasError('personName')) problemas.push('nombre del padre (solo letras)');
+    if (d.celularRegistro.invalid || d.celularReferencia.invalid || d.celularGrabacion.invalid) {
+      problemas.push('celulares (solo digitos)');
+    }
+    return problemas.length
+      ? `Revisa estos datos: ${problemas.join(', ')}.`
+      : 'Datos Preventa incompleto.';
   }
 
   private setNumericDigits(control: AbstractControl | null, value: string, maxLength: number): void {

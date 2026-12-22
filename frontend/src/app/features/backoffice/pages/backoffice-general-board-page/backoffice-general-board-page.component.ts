@@ -1,7 +1,10 @@
 import { LowerCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { emailValidator } from '../../../../shared/utils/email';
+import { personNameValidator } from '../../../../shared/utils/person-name';
+import { noDigitsValidator } from '../../../../shared/utils/place-name';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CanDeactivateFn } from '@angular/router';
 import { firstValueFrom, merge } from 'rxjs';
@@ -311,17 +314,17 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
 
   protected readonly datosForm = this.fb.group({
     tipoDocumento: ['DNI'],
-    numeroDocumentoTitularServicio: [''],
+    numeroDocumentoTitularServicio: ['', [Validators.pattern(/^\d*$/)]],
     ubigeoNacimiento: [''],
-    nombreTitularServicio: [''],
-    celularRegistro: [''],
-    celularReferencia: [''],
-    celularGrabacion: [''],
-    correo: [''],
+    nombreTitularServicio: ['', [personNameValidator]],
+    celularRegistro: ['', [Validators.pattern(/^\d*$/)]],
+    celularReferencia: ['', [Validators.pattern(/^\d*$/)]],
+    celularGrabacion: ['', [Validators.pattern(/^\d*$/)]],
+    correo: ['', [emailValidator]],
     fechaNacimiento: [''],
     parentesco: [''],
-    nombreMadre: [''],
-    nombrePadre: [''],
+    nombreMadre: ['', [personNameValidator]],
+    nombrePadre: ['', [personNameValidator]],
     numeroDocumentoTitularCelularRegistro: [''],
     nombreTitularCelularRegistro: ['']
   });
@@ -341,14 +344,14 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
     referencia: [''],
     latitud: ['' as string | number | null],
     longitud: ['' as string | number | null],
-    urbanizacion: [''],
+    urbanizacion: ['', [noDigitsValidator]],
     numero: [''],
     manzana: [''],
     lote: [''],
     nombreEdificio: [''],
     nombreCondominio: [''],
     plano: [''],
-    piso: [''],
+    piso: ['', [Validators.pattern(/^\d*$/)]],
     interior: [''],
     tecnologia: [''],
     esFullClaro: [false],
@@ -1207,6 +1210,18 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
         this.actionMessage.set('Tipo y número de documento son obligatorios.');
         return false;
       }
+      if (this.datosForm.invalid) {
+        const c = this.datosForm.controls;
+        const problemas: string[] = [];
+        if (c.numeroDocumentoTitularServicio.invalid) problemas.push('número de documento (solo dígitos)');
+        if (c.celularRegistro.invalid || c.celularReferencia.invalid || c.celularGrabacion.invalid) problemas.push('celulares (solo dígitos)');
+        if (c.nombreTitularServicio.invalid) problemas.push('nombre completo (solo letras)');
+        if (c.correo.invalid) problemas.push('correo con formato válido');
+        if (c.nombreMadre.invalid) problemas.push('nombre de la madre (solo letras)');
+        if (c.nombrePadre.invalid) problemas.push('nombre del padre (solo letras)');
+        this.actionMessage.set(`Revisa estos datos: ${problemas.join(', ')}.`);
+        return false;
+      }
       const request: LeadDatosPreventaRequest = {
         tipoDocumento: raw.tipoDocumento,
         numeroDocumentoTitularServicio: raw.numeroDocumentoTitularServicio.trim(),
@@ -1226,6 +1241,14 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
       tasks.push({ label: 'Datos del lead', action: async () => { await firstValueFrom(this.leadService.actualizarDatosPreventa(detail.id, request)); }, done: () => this.datosForm.markAsPristine() });
     }
     if (this.direccionForm.dirty) {
+      if (this.direccionForm.controls.piso.invalid) {
+        this.actionMessage.set('Piso solo acepta números.');
+        return false;
+      }
+      if (this.direccionForm.controls.urbanizacion.invalid) {
+        this.actionMessage.set('La urbanización no puede contener números.');
+        return false;
+      }
       const raw = this.direccionForm.getRawValue();
       if (!raw.ubigeoDomicilio?.trim() || !raw.direccion?.trim() || !String(raw.latitud ?? '').trim() || !String(raw.longitud ?? '').trim()) {
         this.actionMessage.set('Completa ubigeo, dirección, latitud y longitud.');
