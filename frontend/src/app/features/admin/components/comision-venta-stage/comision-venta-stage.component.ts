@@ -78,6 +78,7 @@ export class ComisionVentaStageComponent implements OnInit {
 
   protected readonly cortes = this.facade.cortes;
   protected readonly totales = this.facade.totales;
+  protected readonly excluidosPorBaja = this.facade.excluidosPorBaja;
   protected readonly isLoading = this.facade.isLoading;
   protected readonly mesLabel = this.facade.mesLabel;
   protected readonly canGoNext = this.facade.canGoNext;
@@ -269,6 +270,10 @@ export class ComisionVentaStageComponent implements OnInit {
 
   protected ocultarDetalle(): void {
     this.hoverDetalle.set(null);
+  }
+
+  protected formatFechaCorta(iso: string): string {
+    return formatFecha(iso);
   }
 
   protected formatMinutos(min: number): string {

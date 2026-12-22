@@ -69,6 +69,19 @@
       }
     </nav>
 
+    @if (excluidosPorBaja().length) {
+      <p class="cv-excluidos">
+        <i class="pi pi-user-minus" aria-hidden="true"></i>
+        {{ excluidosPorBaja().length }} {{ excluidosPorBaja().length === 1 ? 'asesor no aparece' : 'asesores no aparecen' }}
+        este mes por baja (sin contrato al cierre de {{ mesLabel() }}).
+        <span class="cv-excluidos__lista">
+          @for (e of excluidosPorBaja(); track e.idAsesor; let last = $last) {
+            {{ e.nombreAsesor }}@if (e.fechaBaja) { ({{ formatFechaCorta(e.fechaBaja) }})}@if (!last) {, }
+          }
+        </span>
+      </p>
+    }
+
     <!-- Vista: Comisiones (tabla resumen) -->
     @if (activeTab() === 'totales') {
       @if (totalesFiltrados().length) {

@@ -74,6 +74,14 @@ export interface ComisionVentaAuditContext {
   fechaLimiteMorosidad: string | null;
 }
 
+/** Asesor con ventas en los cortes pero dado de baja antes de empezar el mes de comisión. */
+export interface AsesorExcluidoVM {
+  idAsesor: number;
+  nombreAsesor: string;
+  /** Último día con contrato visto en los meses de los cortes; null si no se pudo determinar. */
+  fechaBaja: string | null;
+}
+
 export interface TotalAsesorVM {
   idAsesor: number;
   nombreAsesor: string;
@@ -123,6 +131,10 @@ export class AdminComisionVentaFacade {
   private readonly _responseClaro = signal<ComisionVentaResponse | null>(null);
   private readonly _asistenciaMap = signal<Map<string, ResumenMensualResponse>>(new Map());
   private readonly _modalidadMap = signal<Map<string, ModalidadMesResponse>>(new Map());
+  /** Contratos de cada asesor en el MES DE COMISIÓN (solo para conocer la fecha de baja). */
+  private readonly _contratoMesComision = signal<Map<number, ModalidadMesResponse>>(new Map());
+  /** Contratos en el mes SIGUIENTE al de comisión: sin contrato el día 1 = dado de baja a más tardar en el mes de comisión. */
+  private readonly _contratoMesSiguiente = signal<Map<number, ModalidadMesResponse>>(new Map());
   private readonly _loading = signal(false);
   private readonly _error = signal<string | null>(null);
   private readonly _auditContext = signal<ComisionVentaAuditContext | null>(null);
@@ -174,9 +186,45 @@ export class AdminComisionVentaFacade {
     return orden(m) < orden(actual);
   });
 
+  /**
+   * Bajas: quien no sigue con contrato al terminar el mes de comisión (sin contrato el día 1 del mes
+   * siguiente) no aparece ese mes, se haya dado de baja en meses anteriores o dentro del mismo mes.
+   * Se basa en el historial de contratos: una recontratación que sigue vigente lo vuelve a incluir.
+   * Los meses anteriores a la baja siguen mostrándolo (para ver qué comisión se le pagó).
+   */
+  readonly excluidosPorBaja = computed<AsesorExcluidoVM[]>(() => {
+    const respWin = this._response();
+    if (!respWin) return [];
+    const mesSiguiente = this._contratoMesSiguiente();
+    const mesComision = this._contratoMesComision();
+    const m = this._mes();
+    if (!m) return [];
+    const dia1Siguiente = paramDe(desplazar(m, 1));
+    const modalidades = this._modalidadMap();
+    const nombres = new Map<number, string>();
+    for (const c of [...respWin.cortes, ...(this._responseClaro()?.cortes ?? [])]) {
+      for (const a of c.asesores) nombres.set(a.idAsesor, a.nombreAsesor);
+    }
+    const result: AsesorExcluidoVM[] = [];
+    for (const [id, nombre] of nombres) {
+      const siguiente = mesSiguiente.get(id);
+      if (!siguiente || siguiente.tramos.some(t => t.desde === dia1Siguiente)) continue;
+      let fechaBaja: string | null = null;
+      const tramos = [
+        ...(mesComision.get(id)?.tramos ?? []),
+        ...[...modalidades].filter(([key]) => key.startsWith(`${id}_`)).flatMap(([, mod]) => mod.tramos)
+      ];
+      for (const t of tramos) if (!fechaBaja || t.hasta > fechaBaja) fechaBaja = t.hasta;
+      result.push({ idAsesor: id, nombreAsesor: nombre, fechaBaja });
+    }
+    return result.sort((a, b) => (a.fechaBaja ?? '').localeCompare(b.fechaBaja ?? ''));
+  });
+
   readonly cortes = computed<CorteVM[]>(() => {
     const respWin = this._response();
     if (!respWin) return [];
+    const excluidos = new Set(this.excluidosPorBaja().map(e => e.idAsesor));
+    const vigente = (a: { idAsesor: number }) => !excluidos.has(a.idAsesor);
     const respClaro = this._responseClaro();
     const asistencia = this._asistenciaMap();
     const modalidades = this._modalidadMap();
@@ -202,8 +250,10 @@ export class AdminComisionVentaFacade {
         etiqueta: corteWin.etiqueta,
         mesAsistencia: corteWin.mesAsistencia,
         anioAsistencia: corteWin.anioAsistencia,
-        asesoresWin: corteWin.asesores.map(a => mapAsesor(a, corteWin.anioAsistencia, corteWin.mesAsistencia, 'WIN')),
-        asesoresClaro: (corteClaro?.asesores ?? []).map(a => mapAsesor(a, corteWin.anioAsistencia, corteWin.mesAsistencia, 'CLARO')),
+        asesoresWin: corteWin.asesores.filter(vigente)
+          .map(a => mapAsesor(a, corteWin.anioAsistencia, corteWin.mesAsistencia, 'WIN')),
+        asesoresClaro: (corteClaro?.asesores ?? []).filter(vigente)
+          .map(a => mapAsesor(a, corteWin.anioAsistencia, corteWin.mesAsistencia, 'CLARO')),
       };
     });
   });
@@ -383,8 +433,14 @@ export class AdminComisionVentaFacade {
           )
         );
 
-        return forkJoin([forkJoin(asistencia$), forkJoin(modalidades$)]).pipe(
-          map(([asistResults, modalidadResults]) => {
+        // Bajas: contratos del mes de comisión (fecha de baja) y del mes siguiente (¿sigue el día 1?).
+        const mesComision = parseMes(win.mesComision);
+        const mesSiguiente = desplazar(mesComision, 1);
+        const contratoMes$ = this.service.obtenerModalidadesMes(allIds, mesComision.anio, mesComision.mes);
+        const contratoSiguiente$ = this.service.obtenerModalidadesMes(allIds, mesSiguiente.anio, mesSiguiente.mes);
+
+        return forkJoin([forkJoin(asistencia$), forkJoin(modalidades$), contratoMes$, contratoSiguiente$]).pipe(
+          map(([asistResults, modalidadResults, contratoMesResp, contratoSigResp]) => {
             const asistMap = new Map<string, ResumenMensualResponse>();
             for (const { corte, resumenes } of asistResults) {
               for (const r of resumenes) {
@@ -397,16 +453,18 @@ export class AdminComisionVentaFacade {
                 modMap.set(`${r.idEmpleado}_${anio}_${mes}`, r);
               }
             }
-            return { asistMap, modMap };
+            const porId = (resp: ModalidadMesResponse[]) =>
+              new Map<number, ModalidadMesResponse>(resp.map(r => [r.idEmpleado, r]));
+            return { asistMap, modMap, contratoMes: porId(contratoMesResp), contratoSig: porId(contratoSigResp) };
           })
         );
       })
     ).subscribe({
       next: (result) => {
-        if (result) {
-          this._asistenciaMap.set(result.asistMap);
-          this._modalidadMap.set(result.modMap);
-        }
+        this._asistenciaMap.set(result?.asistMap ?? new Map());
+        this._modalidadMap.set(result?.modMap ?? new Map());
+        this._contratoMesComision.set(result?.contratoMes ?? new Map());
+        this._contratoMesSiguiente.set(result?.contratoSig ?? new Map());
         this._loading.set(false);
       },
       error: () => {
