@@ -63,8 +63,9 @@ public class ContratoController {
     public ResponseEntity<ContratoResponse> actualizarContratoVigente(
             @Valid @RequestBody ActualizarContratoVigenteRequest request,
             @Parameter(description = "ID del empleado", example = "10")
-            @PathVariable @Positive Long id) {
-        return ResponseEntity.ok(contratoService.actualizarContratoVigente(id, request));
+            @PathVariable @Positive Long id,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        return ResponseEntity.ok(contratoService.actualizarContratoVigente(id, request, authHeader));
     }
 
     @Operation(summary = "Editar contrato",
@@ -73,8 +74,9 @@ public class ContratoController {
     public ResponseEntity<ContratoResponse> actualizarContrato(
             @Valid @RequestBody ActualizarContratoVigenteRequest request,
             @Parameter(description = "ID del contrato", example = "25")
-            @PathVariable @Positive Long id) {
-        return ResponseEntity.ok(contratoService.actualizarContrato(id, request));
+            @PathVariable @Positive Long id,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        return ResponseEntity.ok(contratoService.actualizarContrato(id, request, authHeader));
     }
 
     @Operation(summary = "Modalidad contractual por mes (bulk)",

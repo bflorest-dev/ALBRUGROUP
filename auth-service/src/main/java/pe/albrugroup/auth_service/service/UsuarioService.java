@@ -93,8 +93,11 @@ public class UsuarioService implements IUsuario {
         validarUsernameDisponible(nuevoUsername, usuario.getUsername());
 
         boolean cambioUsername = !nuevoUsername.equalsIgnoreCase(usuario.getUsername());
-        boolean sincronizaFechaIngreso = usuario.getFechaIngresoEmpleado() == null
-                && request.getFechaIngresoEmpleado() != null;
+        // rrhh envia el primer inicio de contrato del empleo; si se corrige un contrato, la fecha puede
+        // moverse en cualquier sentido. Se actualiza solo cuando cambia (y entonces se revocan sesiones,
+        // porque la fecha viaja en el JWT y limita las metricas visibles).
+        boolean sincronizaFechaIngreso = request.getFechaIngresoEmpleado() != null
+                && !request.getFechaIngresoEmpleado().equals(usuario.getFechaIngresoEmpleado());
         usuario.setUsername(nuevoUsername);
         usuario.setEmail(nuevoEmail);
         usuario.setDni(request.getDni().trim());

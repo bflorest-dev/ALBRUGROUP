@@ -26,6 +26,10 @@ import pe.albrugroup.rrhh_service.integration.schedule.ScheduleServiceClient;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
+import pe.albrugroup.rrhh_service.entity.EmpresaContratista;
+import pe.albrugroup.rrhh_service.entity.Persona;
+import pe.albrugroup.rrhh_service.integration.auth.dto.RegistrarUsuarioRequest;
+import org.mockito.ArgumentCaptor;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -89,7 +93,7 @@ class ContratoServiceTest {
         when(contratoRepository.save(same(contrato))).thenReturn(contrato);
         when(mapper.toResponse(same(contrato))).thenReturn(response);
 
-        ContratoResponse resultado = contratoService.actualizarContratoVigente(EMPLEADO_ID, request);
+        ContratoResponse resultado = contratoService.actualizarContratoVigente(EMPLEADO_ID, request, null);
 
         assertThat(resultado).isSameAs(response);
         verify(mapper).updateContrato(same(request), same(contrato));
@@ -110,7 +114,7 @@ class ContratoServiceTest {
         when(contratoRepository.save(same(contrato))).thenReturn(contrato);
         when(mapper.toResponse(same(contrato))).thenReturn(response);
 
-        ContratoResponse resultado = contratoService.actualizarContratoVigente(EMPLEADO_ID, request);
+        ContratoResponse resultado = contratoService.actualizarContratoVigente(EMPLEADO_ID, request, null);
 
         assertThat(resultado).isSameAs(response);
         verify(mapper).updateContrato(same(request), same(contrato));
@@ -131,7 +135,7 @@ class ContratoServiceTest {
                 eq(EMPLEADO_ID), eq(contrato.getId()), any(LocalDate.class)))
                 .thenReturn(List.of(contratoPosterior));
 
-        assertThatThrownBy(() -> contratoService.actualizarContratoVigente(EMPLEADO_ID, requestVigente()))
+        assertThatThrownBy(() -> contratoService.actualizarContratoVigente(EMPLEADO_ID, requestVigente(), null))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("se solapa");
 
@@ -156,7 +160,7 @@ class ContratoServiceTest {
         when(contratoRepository.save(same(contrato))).thenReturn(contrato);
         when(mapper.toResponse(same(contrato))).thenReturn(new ContratoResponse());
 
-        contratoService.actualizarContratoVigente(EMPLEADO_ID, request);
+        contratoService.actualizarContratoVigente(EMPLEADO_ID, request, null);
 
         assertThat(contratoAnterior.getFechaFin()).isEqualTo(request.getFechaInicio().minusDays(1));
         verify(mapper).updateContrato(same(request), same(contrato));
@@ -172,7 +176,7 @@ class ContratoServiceTest {
         when(contratoRepository.findContratoVigenteByEmpleadoId(eq(EMPLEADO_ID), any(LocalDate.class)))
                 .thenReturn(Optional.of(contrato));
 
-        assertThatThrownBy(() -> contratoService.actualizarContratoVigente(EMPLEADO_ID, request))
+        assertThatThrownBy(() -> contratoService.actualizarContratoVigente(EMPLEADO_ID, request, null))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("fecha de fin");
 
@@ -199,7 +203,7 @@ class ContratoServiceTest {
         when(contratoRepository.save(same(contrato))).thenReturn(contrato);
         when(mapper.toResponse(same(contrato))).thenReturn(response);
 
-        ContratoResponse resultado = contratoService.actualizarContrato(contrato.getId(), request);
+        ContratoResponse resultado = contratoService.actualizarContrato(contrato.getId(), request, null);
 
         assertThat(resultado).isSameAs(response);
         verify(mapper).updateContrato(same(request), same(contrato));
@@ -218,13 +222,66 @@ class ContratoServiceTest {
         ActualizarContratoVigenteRequest request = requestVigente();
         when(contratoRepository.findById(contrato.getId())).thenReturn(Optional.of(contrato));
 
-        assertThatThrownBy(() -> contratoService.actualizarContrato(contrato.getId(), request))
+        assertThatThrownBy(() -> contratoService.actualizarContrato(contrato.getId(), request, null))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("histórico");
 
         verify(contratoRepository, never()).findContratosSolapadosExceptoId(any(), any(), any(), any());
         verify(contratoRepository, never()).findContratosSolapadosExceptoIdSinFechaFin(any(), any(), any());
         verify(contratoRepository, never()).save(any());
+    }
+
+    @Test
+    void alEditarUnContratoDeEmpleoActivoReenviaAAuthElPrimerInicioComoFechaDeIngreso() {
+        Empleado empleado = Empleado.builder()
+                .id(EMPLEADO_ID)
+                .persona(Persona.builder().id(7L).nombres("Ana").apellidos("Diaz Soto")
+                        .numeroDocumento("12345678").correoPersonal("ana@example.com").build())
+                .estadoOperativo(EstadoOperativo.ACTIVO)
+                .empresaContratista(EmpresaContratista.builder().id(3L).dominioUsuario("lybtel.pe").build())
+                .build();
+        Contrato contrato = Contrato.builder()
+                .id(18L)
+                .empleado(empleado)
+                .fechaInicio(LocalDate.now().minusDays(90))
+                .fechaFin(LocalDate.now().minusDays(30))
+                .build();
+        ActualizarContratoVigenteRequest request = requestVigente();
+        request.setFechaInicio(LocalDate.now().minusDays(120));
+        request.setFechaFin(LocalDate.now().minusDays(20));
+        LocalDate primerInicio = LocalDate.now().minusDays(120);
+        when(contratoRepository.findById(contrato.getId())).thenReturn(Optional.of(contrato));
+        when(contratoRepository.findContratosSolapadosExceptoId(any(), any(), any(), any())).thenReturn(List.of());
+        when(contratoRepository.save(same(contrato))).thenReturn(contrato);
+        when(contratoRepository.findPrimerInicioContratoByEmpleadoId(EMPLEADO_ID)).thenReturn(Optional.of(primerInicio));
+
+        contratoService.actualizarContrato(contrato.getId(), request, "Bearer token");
+
+        ArgumentCaptor<RegistrarUsuarioRequest> captor = ArgumentCaptor.forClass(RegistrarUsuarioRequest.class);
+        verify(authServiceClient).upsertUsuario(eq("Bearer token"), captor.capture());
+        assertThat(captor.getValue().getFechaIngresoEmpleado()).isEqualTo(primerInicio);
+        assertThat(captor.getValue().getEmpleadoId()).isEqualTo(EMPLEADO_ID);
+        assertThat(captor.getValue().getDominioUsuario()).isEqualTo("lybtel.pe");
+    }
+
+    @Test
+    void alEditarUnContratoDeEmpleoInactivoNoTocaAuth() {
+        Contrato contrato = Contrato.builder()
+                .id(18L)
+                .empleado(Empleado.builder().id(EMPLEADO_ID).estadoOperativo(EstadoOperativo.INACTIVO).build())
+                .fechaInicio(LocalDate.now().minusDays(90))
+                .fechaFin(LocalDate.now().minusDays(30))
+                .build();
+        ActualizarContratoVigenteRequest request = requestVigente();
+        request.setFechaInicio(LocalDate.now().minusDays(90));
+        request.setFechaFin(LocalDate.now().minusDays(20));
+        when(contratoRepository.findById(contrato.getId())).thenReturn(Optional.of(contrato));
+        when(contratoRepository.findContratosSolapadosExceptoId(any(), any(), any(), any())).thenReturn(List.of());
+        when(contratoRepository.save(same(contrato))).thenReturn(contrato);
+
+        contratoService.actualizarContrato(contrato.getId(), request, "Bearer token");
+
+        verify(authServiceClient, never()).upsertUsuario(any(), any());
     }
 
     private Contrato contratoVigente() {

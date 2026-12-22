@@ -131,6 +131,22 @@ class UsuarioServiceTest {
         verify(refreshTokenService).revokeActiveTokens(existente);
     }
 
+    @Test
+    void fechaDeIngresoCorregidaEnRrhhSeActualizaEInvalidaSesiones() {
+        Usuario existente = Usuario.builder()
+                .id(10L).empleadoId(15L).username("N70000001P@albru.pe").email("x@albru.pe").dni("70000001")
+                .fechaIngresoEmpleado(LocalDate.of(2026, 12, 11))
+                .activo(true).roles(new LinkedHashSet<>()).build();
+        when(usuarioRepository.findByEmpleadoId(15L)).thenReturn(Optional.of(existente));
+        when(usuarioRepository.save(existente)).thenReturn(existente);
+
+        // request() envia 2026-09-07: el contrato se corrigio hacia atras.
+        service.upsertUsuario(request(15L, "Nayeli", "Palacios", "70000001", "x@albru.pe", null));
+
+        assertThat(existente.getFechaIngresoEmpleado()).isEqualTo(LocalDate.of(2026, 9, 7));
+        verify(refreshTokenService).revokeActiveTokens(existente);
+    }
+
     private RegistrarUsuarioRequest request(Long empleadoId, String nombres, String apellidos, String dni, String email,
                                             String dominioUsuario) {
         return RegistrarUsuarioRequest.builder()

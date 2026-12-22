@@ -86,7 +86,8 @@ public class ContratoService implements IContrato {
 
     @Override
     public ContratoResponse actualizarContratoVigente(Long idEmpleado,
-                                                      ActualizarContratoVigenteRequest request) {
+                                                      ActualizarContratoVigenteRequest request,
+                                                      String authHeader) {
         normalizarCategoriaPersonal(request);
         validarPuestoContratable(request.getPuestoTrabajo());
 
@@ -95,12 +96,13 @@ public class ContratoService implements IContrato {
                 .findContratoVigenteByEmpleadoId(idEmpleado, hoy)
                 .orElseThrow(() -> new NotFoundException(Contrato.class, idEmpleado));
 
-        return actualizarContratoEncontrado(idEmpleado, contrato, request, hoy, true);
+        return actualizarContratoEncontrado(idEmpleado, contrato, request, hoy, true, authHeader);
     }
 
     @Override
     public ContratoResponse actualizarContrato(Long contratoId,
-                                               ActualizarContratoVigenteRequest request) {
+                                               ActualizarContratoVigenteRequest request,
+                                               String authHeader) {
         normalizarCategoriaPersonal(request);
         validarPuestoContratable(request.getPuestoTrabajo());
 
@@ -108,14 +110,15 @@ public class ContratoService implements IContrato {
         Contrato contrato = contratoRepository.findById(contratoId)
                 .orElseThrow(() -> new NotFoundException(Contrato.class, contratoId));
         boolean contratoVigente = esContratoVigente(contrato, hoy);
-        return actualizarContratoEncontrado(contrato.getEmpleado().getId(), contrato, request, hoy, contratoVigente);
+        return actualizarContratoEncontrado(contrato.getEmpleado().getId(), contrato, request, hoy, contratoVigente, authHeader);
     }
 
     private ContratoResponse actualizarContratoEncontrado(Long idEmpleado,
                                                           Contrato contrato,
                                                           ActualizarContratoVigenteRequest request,
                                                           LocalDate hoy,
-                                                          boolean contratoVigente) {
+                                                          boolean contratoVigente,
+                                                          String authHeader) {
         if (contratoVigente) {
             validarVigenciaContratoEditado(request.getFechaInicio(), request.getFechaFin(), hoy);
         } else {
@@ -151,7 +154,26 @@ public class ContratoService implements IContrato {
                 request.getFechaInicio(),
                 request.getFechaFin()
         );
+        sincronizarFechaIngresoAuth(contratoGuardado, authHeader);
         return mapper.toResponse(contratoGuardado);
+    }
+
+    /**
+     * Al editar fechas de un contrato puede cambiar el primer inicio del empleo, que auth usa como
+     * fecha de ingreso (limite de metricas visibles). Se reenvia siempre el MIN(fecha_inicio) del empleo.
+     * Solo para empleos ACTIVOS: el upsert de auth reactiva al usuario y no debe hacerlo con un
+     * empleado dado de baja al corregir un contrato historico. Va dentro de la transaccion, igual que
+     * la sincronizacion con schedule: si auth falla, la edicion se revierte.
+     */
+    private void sincronizarFechaIngresoAuth(Contrato contrato, String authHeader) {
+        Empleado empleado = contrato.getEmpleado();
+        if (empleado == null || empleado.getEstadoOperativo() != EstadoOperativo.ACTIVO
+                || authHeader == null || authHeader.isBlank()) {
+            return;
+        }
+        LocalDate fechaIngreso = contratoRepository.findPrimerInicioContratoByEmpleadoId(empleado.getId())
+                .orElse(contrato.getFechaInicio());
+        registrarUsuarioAuth(empleado, authHeader, fechaIngreso);
     }
 
     private static Long idPersonaDe(Contrato contrato) {

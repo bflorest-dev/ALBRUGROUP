@@ -17,8 +17,8 @@ public interface IContrato {
 
     PageResponse<ContratoResponse> listarContratosEmpleado(Long idEmpleado, PageRequest pageRequest);
     ContratoResponse getContratoVigente(Long idEmpleado);
-    ContratoResponse actualizarContratoVigente(Long idEmpleado, ActualizarContratoVigenteRequest request);
-    ContratoResponse actualizarContrato(Long contratoId, ActualizarContratoVigenteRequest request);
+    ContratoResponse actualizarContratoVigente(Long idEmpleado, ActualizarContratoVigenteRequest request, String authHeader);
+    ContratoResponse actualizarContrato(Long contratoId, ActualizarContratoVigenteRequest request, String authHeader);
 
     ContratoResponse registrarContrato(Long idEmpleado, RegistrarContratoRequest nuevoContrato, String authHeader, Long responsableId);
     void registrarContratos(List<Long> idEmpleados, List<RegistrarContratoRequest> nuevosContratosVigentes, String authHeader, Long responsableId);
