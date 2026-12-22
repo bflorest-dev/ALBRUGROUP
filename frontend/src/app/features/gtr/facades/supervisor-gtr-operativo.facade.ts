@@ -23,11 +23,16 @@ import { AsesorGtrPresenceResponse, PresenceService } from '../../../core/servic
 import { CurrentUserProviderScopeService } from '../../../core/services/current-user-provider-scope.service';
 import { LeadRealtimeService } from '../../preventa/services/lead-realtime.service';
 import { formatApiErrorMessage } from '../../../shared/utils/api-error.utils';
+import { looksLikeIdentificationDocument } from '../../../shared/utils/identification-document';
 
 const PERU_PHONE_PREFIX = '+51';
 const PERU_LEAD_PATTERN = /^9\d{8}$/;
 const INTERNATIONAL_LEAD_PATTERN = /^\d{6,10}$/;
 const USERMETA_PATTERN = /^@?[A-Za-z0-9._-]+$/;
+
+function identificationDocumentValidator(control: AbstractControl): { identificationDocument: true } | null {
+  return looksLikeIdentificationDocument(String(control.value ?? '')) ? { identificationDocument: true } : null;
+}
 const CLARO_PROVIDER_NAME = 'CLARO';
 const CLARO_HIDDEN_TEAM_ID = 5;
 // Ventana original: descomentar al restaurar la restricción horaria.
@@ -78,7 +83,7 @@ export class SupervisorGtrOperativoFacade {
   readonly intakeForm = this.fb.group({
     prefijo: [PERU_PHONE_PREFIX, [Validators.pattern(/^\+\d{1,3}$/)]],
     lead: ['', [Validators.pattern(PERU_LEAD_PATTERN)]],
-    usermeta: ['', [Validators.pattern(USERMETA_PATTERN)]],
+    usermeta: ['', [Validators.pattern(USERMETA_PATTERN), identificationDocumentValidator]],
     idCampana: [null as number | null],
     idOrigen: [null as number | null, [Validators.required]]
   }, { validators: SupervisorGtrOperativoFacade.intakeIdentityValidator });
@@ -373,6 +378,9 @@ export class SupervisorGtrOperativoFacade {
     }
     if (errors?.['identityRequired']) {
       return 'Ingresa un teléfono completo o un usuario WhatsApp.';
+    }
+    if (this.intakeForm.controls.usermeta.hasError('identificationDocument')) {
+      return 'El usuario WhatsApp no puede contener un número de documento.';
     }
     if (this.intakeForm.controls.usermeta.invalid) {
       return 'El usuario WhatsApp solo puede usar letras, números, punto, guion y guion bajo.';

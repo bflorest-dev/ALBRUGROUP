@@ -534,7 +534,7 @@ export class GtrWorkspaceFacade {
   readonly intakeForm = this.fb.group({
     prefijo: [PERU_PHONE_PREFIX, [Validators.pattern(/^\+\d{1,3}$/)]],
     lead: ['', [Validators.pattern(PERU_LEAD_PATTERN)]],
-    usermeta: ['', [Validators.pattern(USERMETA_PATTERN)]],
+    usermeta: ['', [Validators.pattern(USERMETA_PATTERN), identificationDocumentValidator]],
     idCampana: [null as number | null],
     idOrigen: [null as number | null, [Validators.required]]
   }, { validators: GtrWorkspaceFacade.intakeIdentityValidator });
@@ -918,6 +918,9 @@ export class GtrWorkspaceFacade {
     }
     if (errors?.['identityRequired']) {
       return 'Ingresa un telefono completo o un usuario WhatsApp.';
+    }
+    if (this.intakeForm.controls.usermeta.hasError('identificationDocument')) {
+      return 'El usuario WhatsApp no puede contener un numero de documento.';
     }
     if (this.intakeForm.controls.usermeta.invalid) {
       return 'El usuario WhatsApp solo puede usar letras, numeros, punto, guion y guion bajo.';
