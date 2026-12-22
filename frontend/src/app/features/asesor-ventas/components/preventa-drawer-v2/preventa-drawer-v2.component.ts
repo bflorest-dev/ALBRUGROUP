@@ -225,6 +225,19 @@ export class PreventaDrawerV2Component implements OnInit, OnDestroy {
     this.facade.onTipoDocumentoChanged();
   }
 
+  protected setFloor(value: string): void {
+    this.applyDigits(this.facade.direccionForm.controls.piso, value, 4);
+  }
+
+  protected setCoordinate(control: 'latitud' | 'longitud', value: string): void {
+    const target = this.facade.direccionForm.controls[control];
+    const normalized = value.replace(/[^\d.-]/g, '').replace(/(?!^)-/g, '').replace(/(\..*)\./g, '$1');
+    if (target.value !== normalized) {
+      target.setValue(normalized);
+      target.markAsDirty();
+    }
+  }
+
   protected setDigits(control: 'numeroDocumentoTitularServicio' | 'celularRegistro' | 'celularReferencia' | 'celularGrabacion' | 'ubigeoNacimiento' | 'numeroDocumentoTitularCelularRegistro' | 'numero', value: string, maxLength: number): void {
     if (control === 'numero') {
       this.applyDigits(this.facade.direccionForm.controls.numero, value, maxLength);

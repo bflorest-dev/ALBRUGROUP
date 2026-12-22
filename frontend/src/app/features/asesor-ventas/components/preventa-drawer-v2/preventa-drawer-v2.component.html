@@ -95,7 +95,10 @@
             <form [formGroup]="facade.direccionForm">
               <label class="is-wide">
                 <span>Dirección de instalación</span>
-                <input formControlName="direccion" autocomplete="street-address" [readonly]="isReadOnly()" />
+                <input formControlName="direccion" autocomplete="street-address" [readonly]="isReadOnly()" [attr.aria-invalid]="facade.direccionForm.controls.direccion.invalid && facade.direccionForm.controls.direccion.touched" />
+                @if (facade.direccionForm.controls.direccion.hasError('identificationDocument') && facade.direccionForm.controls.direccion.touched) {
+                  <small class="preventa-v2__field-error">La direccion no puede contener un numero de documento.</small>
+                }
               </label>
             </form>
           </div>
@@ -158,7 +161,7 @@
                     <label><span>Celular de grabación</span><input formControlName="celularGrabacion" inputmode="numeric" maxlength="9" [readonly]="isReadOnly()" (input)="setDigits('celularGrabacion', $any($event.target).value, 9)" /></label>
                     <label><span>Celular de referencia</span><input formControlName="celularReferencia" inputmode="numeric" maxlength="9" [readonly]="isReadOnly()" (input)="setDigits('celularReferencia', $any($event.target).value, 9)" /></label>
                     <label><span>Celular a registrar</span><input formControlName="celularRegistro" inputmode="numeric" maxlength="9" [readonly]="isReadOnly()" (input)="setDigits('celularRegistro', $any($event.target).value, 9)" /></label>
-                    <label><span>Correo</span><input type="email" formControlName="correo" [readonly]="isReadOnly()" /></label>
+                    <label><span>Correo</span><input type="email" formControlName="correo" autocomplete="email" [readonly]="isReadOnly()" [attr.aria-invalid]="facade.datosForm.controls.correo.invalid && facade.datosForm.controls.correo.touched" />@if (facade.datosForm.controls.correo.invalid && facade.datosForm.controls.correo.touched) { <small class="preventa-v2__field-error">Ingresa un correo valido. Es obligatorio para registrar.</small> }</label>
                     <label><span>Documento del titular del celular</span><input formControlName="numeroDocumentoTitularCelularRegistro" inputmode="numeric" maxlength="8" [readonly]="isReadOnly()" (input)="setDigits('numeroDocumentoTitularCelularRegistro', $any($event.target).value, 8)" /></label>
                     <label class="span-2"><span>Nombre del titular del celular</span><input formControlName="nombreTitularCelularRegistro" [readonly]="isReadOnly()" (input)="normalizeName('nombreTitularCelularRegistro', $any($event.target).value)" (blur)="normalizeName('nombreTitularCelularRegistro', $any($event.target).value, true)" /></label>
                     <label><span>Parentesco</span><select formControlName="parentesco" [disabled]="isReadOnly()"><option value="">Selecciona</option><option value="TITULAR">Titular</option><option value="MADRE">Madre</option><option value="PADRE">Padre</option><option value="HERMANO_A">Hermano(a)</option><option value="TIO_A">Tío(a)</option><option value="CONOCIDO">Conocido</option></select></label>
@@ -166,7 +169,7 @@
                     <label><span>Celular de grabación</span><input formControlName="celularGrabacion" inputmode="numeric" maxlength="9" [readonly]="isReadOnly()" (input)="setDigits('celularGrabacion', $any($event.target).value, 9)" /></label>
                     <label><span>Celular de referencia</span><input formControlName="celularReferencia" inputmode="numeric" maxlength="9" [readonly]="isReadOnly()" (input)="setDigits('celularReferencia', $any($event.target).value, 9)" /></label>
                     <label><span>Celular a registrar</span><input formControlName="celularRegistro" inputmode="numeric" maxlength="9" [readonly]="isReadOnly()" (input)="setDigits('celularRegistro', $any($event.target).value, 9)" /></label>
-                    <label><span>Correo</span><input type="email" formControlName="correo" [readonly]="isReadOnly()" /></label>
+                    <label><span>Correo</span><input type="email" formControlName="correo" autocomplete="email" [readonly]="isReadOnly()" [attr.aria-invalid]="facade.datosForm.controls.correo.invalid && facade.datosForm.controls.correo.touched" />@if (facade.datosForm.controls.correo.invalid && facade.datosForm.controls.correo.touched) { <small class="preventa-v2__field-error">Ingresa un correo valido. Es obligatorio para registrar.</small> }</label>
                     <label class="span-2"><span>Nombre de la madre</span><input formControlName="nombreMadre" [readonly]="isReadOnly()" (input)="normalizeName('nombreMadre', $any($event.target).value)" (blur)="normalizeName('nombreMadre', $any($event.target).value, true)" /></label>
                     <label class="span-2"><span>Nombre del padre</span><input formControlName="nombrePadre" [readonly]="isReadOnly()" (input)="normalizeName('nombrePadre', $any($event.target).value)" (blur)="normalizeName('nombrePadre', $any($event.target).value, true)" /></label>
                   }
@@ -192,8 +195,8 @@
                   <label class="span-2"><span>Referencia</span><input formControlName="referencia" [readonly]="isReadOnly()" /></label>
                   <div class="preventa-v2__coordinates span-4">
                     <div><span>Coordenadas</span><small>Solo ubicaciones dentro del Perú.</small></div>
-                    <label><span>Latitud</span><input formControlName="latitud" inputmode="decimal" [readonly]="isReadOnly()" /></label>
-                    <label><span>Longitud</span><input formControlName="longitud" inputmode="decimal" [readonly]="isReadOnly()" /></label>
+                    <label><span>Latitud</span><input formControlName="latitud" inputmode="decimal" [readonly]="isReadOnly()" (input)="setCoordinate('latitud', $any($event.target).value)" [attr.aria-invalid]="facade.direccionForm.controls.latitud.invalid && facade.direccionForm.controls.latitud.touched" /></label>
+                    <label><span>Longitud</span><input formControlName="longitud" inputmode="decimal" [readonly]="isReadOnly()" (input)="setCoordinate('longitud', $any($event.target).value)" [attr.aria-invalid]="facade.direccionForm.controls.longitud.invalid && facade.direccionForm.controls.longitud.touched" /></label>
                     @if (!isReadOnly()) { <button type="button" (click)="pasteCoordinates()"><i class="pi pi-clipboard" aria-hidden="true"></i> Pegar coordenadas</button> }
                     @let maps = mapsUrl();
                     <a [href]="maps" [attr.aria-disabled]="!maps" [attr.tabindex]="maps ? 0 : -1" target="_blank" rel="noopener noreferrer"><i class="pi pi-map-marker" aria-hidden="true"></i><span>Ver en Maps</span></a>
@@ -207,7 +210,7 @@
                   @if (fieldVisible('PLANO')) { <label><span>Plano</span><input formControlName="plano" [readonly]="isReadOnly()" /></label> }
                   <label><span>Edificio</span><input formControlName="nombreEdificio" [readonly]="isReadOnly()" /></label>
                   <label><span>Condominio</span><input formControlName="nombreCondominio" [readonly]="isReadOnly()" /></label>
-                  <label><span>Piso</span><input formControlName="piso" [readonly]="isReadOnly()" /></label>
+                  <label><span>Piso</span><input formControlName="piso" inputmode="numeric" [readonly]="isReadOnly()" (input)="setFloor($any($event.target).value)" [attr.aria-invalid]="facade.direccionForm.controls.piso.invalid && facade.direccionForm.controls.piso.touched" /></label>
                   <label><span>Interior</span><input formControlName="interior" [readonly]="isReadOnly()" /></label>
                   @if (facade.mostrarDatosWin()) {
                     <div class="preventa-v2__checks-stack"><label class="preventa-v2__check"><input type="checkbox" formControlName="esJalaCobertura" [disabled]="isReadOnly()" /> Jala cobertura</label><label class="preventa-v2__check"><input type="checkbox" formControlName="esZonaPintada" [disabled]="isReadOnly()" /> Zona pintada</label></div>
