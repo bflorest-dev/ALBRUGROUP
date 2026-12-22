@@ -411,8 +411,38 @@ public class HorarioService implements IHorario {
             horarioRepository.save(solapado);
         }
 
+        if (nuevaFechaInicio.isAfter(horario.getFechaInicio())) {
+            cubrirDiasLiberadosAlAtrasarInicio(horario, nuevaFechaInicio);
+        }
+
         horario.setFechaInicio(nuevaFechaInicio);
         horarioRepository.flush();
+    }
+
+    /**
+     * Mover el inicio de un horario hacia adelante libera los dias [inicioAnterior, nuevoInicio-1].
+     * Si el horario previo terminaba justo antes, se extiende para cubrirlos (sin huecos). Si no hay
+     * horario previo contiguo y esos dias tienen asistencia, se rechaza: quedarian sin horario.
+     */
+    private void cubrirDiasLiberadosAlAtrasarInicio(Horario horario, LocalDate nuevaFechaInicio) {
+        LocalDate diaAnterior = horario.getFechaInicio().minusDays(1);
+        Horario previo = horarioRepository.findHorarioVigente(horario.getIdEmpleado(), diaAnterior)
+                .filter(h -> !h.getId().equals(horario.getId()))
+                .filter(h -> diaAnterior.equals(h.getFechaFin()))
+                .orElse(null);
+        if (previo != null) {
+            previo.setFechaFin(nuevaFechaInicio.minusDays(1));
+            horarioRepository.save(previo);
+            return;
+        }
+        boolean hayAsistenciaLiberada = !asistenciaRepository.findByIdEmpleadoAndFechaBetweenOrderByFechaAsc(
+                horario.getIdEmpleado(), horario.getFechaInicio(), nuevaFechaInicio.minusDays(1)).isEmpty();
+        if (hayAsistenciaLiberada) {
+            throw new ConflictException(
+                    "Mover el inicio dejaria dias con asistencia sin horario. Para un cambio desde una fecha usa un reemplazo de horario",
+                    nuevaFechaInicio
+            );
+        }
     }
 
     private void reconciliarAsistenciasAfectadas(Long idEmpleado, LocalDate desde, LocalDate hasta) {
@@ -461,8 +491,24 @@ public class HorarioService implements IHorario {
         if (request.getFechaFin().isBefore(horario.getFechaInicio())) {
             throw new BadRequestException("fechaFin no puede ser anterior a fechaInicio");
         }
+        // Extender el fin no puede pisar al horario siguiente.
+        validarSolapamiento(horario.getIdEmpleado(), horario.getFechaInicio(), request.getFechaFin(), horario.getId());
+
+        LocalDate finAnterior = horario.getFechaFin();
         horario.setFechaFin(request.getFechaFin());
         Horario savedHorario = horarioRepository.save(horario);
+        horarioRepository.flush();
+
+        // Los dias entre el fin anterior y el nuevo cambian de horario (o quedan sin el): reconciliar sus
+        // asistencias y recalcular el snapshot de los meses cerrados afectados. Sin esto, extender un
+        // horario para cubrir un hueco deja la asistencia y el resumen mensual calculados con el hueco.
+        LocalDate hoy = OperationalDateTime.today();
+        LocalDate nuevoFin = request.getFechaFin();
+        LocalDate desde = (finAnterior == null ? nuevoFin : minDate(finAnterior, nuevoFin)).plusDays(1);
+        LocalDate hasta = finAnterior == null ? hoy : minDate(hoy, finAnterior.isAfter(nuevoFin) ? finAnterior : nuevoFin);
+        if (!desde.isAfter(hasta)) {
+            reconciliarAsistenciasAfectadas(savedHorario.getIdEmpleado(), desde, hasta);
+        }
         attendanceRealtimeNotifier.publishAfterCommit(
                 "HORARIO_AFECTADO",
                 "HORARIO",

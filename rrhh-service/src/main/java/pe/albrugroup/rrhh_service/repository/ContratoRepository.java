@@ -36,6 +36,18 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
     List<Contrato> findContratosSolapadosConPeriodo(@Param("desde") LocalDate desde,
                                                     @Param("hasta") LocalDate hasta);
 
+    @Query("""
+            SELECT c
+            FROM Contrato c
+            WHERE c.empleado.id IN :empleadoIds
+              AND c.fechaInicio <= :hasta
+              AND (c.fechaFin IS NULL OR c.fechaFin >= :desde)
+              AND (c.fechaFin IS NULL OR c.fechaFin >= c.fechaInicio)
+            """)
+    List<Contrato> findContratosValidosEnPeriodoByEmpleados(@Param("empleadoIds") List<Long> empleadoIds,
+                                                            @Param("desde") LocalDate desde,
+                                                            @Param("hasta") LocalDate hasta);
+
     @Query("SELECT MIN(c.fechaInicio) FROM Contrato c WHERE c.empleado.id = :empleadoId")
     Optional<LocalDate> findPrimerInicioContratoByEmpleadoId(@Param("empleadoId") Long empleadoId);
 

@@ -58,10 +58,22 @@ export interface ComisionVentaAuditQuery {
   pageSize: number;
 }
 
-export interface HorarioVigenteResponse {
-  id: number;
+export type ModalidadContrato = 'PART_TIME' | 'FULL_TIME' | 'SEMI_FULL' | 'SUPER_FULL';
+
+/** Tramo continuo de días del mes con la misma modalidad contractual (historial de contratos). */
+export interface ModalidadTramo {
+  modalidad: ModalidadContrato;
+  desde: string;
+  hasta: string;
+  dias: number;
+}
+
+/** Modalidad contractual de un empleado en un mes. Días sin contrato no aparecen en ningún tramo. */
+export interface ModalidadMesResponse {
   idEmpleado: number;
-  modalidad: 'PART_TIME' | 'FULL_TIME' | 'SEMI_FULL' | 'SUPER_FULL';
+  diasMes: number;
+  diasConContrato: number;
+  tramos: ModalidadTramo[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -69,6 +81,7 @@ export class AdminComisionVentaService {
   private readonly http = inject(HttpClient);
   private readonly leadsUrl = `${API_CONSTANTS.gatewayBaseUrl}/leads`;
   private readonly scheduleUrl = `${API_CONSTANTS.gatewayBaseUrl}/schedule`;
+  private readonly rrhhUrl = `${API_CONSTANTS.gatewayBaseUrl}/rrhh`;
 
   obtenerVentasPorCorte(mesComision?: string, proveedor = 'WIN', fechaLimiteMorosidad?: string | null): Observable<ComisionVentaResponse> {
     let params = new HttpParams().set('proveedor', proveedor);
@@ -113,10 +126,14 @@ export class AdminComisionVentaService {
     );
   }
 
-  obtenerHorarioVigente(idEmpleado: number, fecha: string): Observable<HorarioVigenteResponse> {
-    const params = new HttpParams().set('fecha', fecha);
-    return this.http.get<HorarioVigenteResponse>(
-      `${this.scheduleUrl}/horarios/empleados/${idEmpleado}/vigente`,
+  /** Modalidad por tramos según el HISTORIAL DE CONTRATOS (fuente de verdad), no el horario. */
+  obtenerModalidadesMes(ids: number[], anio: number, mes: number): Observable<ModalidadMesResponse[]> {
+    const params = new HttpParams()
+      .set('ids', ids.join(','))
+      .set('anio', anio)
+      .set('mes', mes);
+    return this.http.get<ModalidadMesResponse[]>(
+      `${this.rrhhUrl}/contratos/modalidades-mes`,
       { params }
     );
   }

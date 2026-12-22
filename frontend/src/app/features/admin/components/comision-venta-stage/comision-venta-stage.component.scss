@@ -352,6 +352,160 @@
 .col-money  { text-align: right; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 .col-pct    { text-align: center; font-size: 0.95rem; }
 
+.cv-mod {
+  display: block;
+  white-space: nowrap;
+}
+
+.cv-mod-sub {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.72rem;
+  color: var(--app-text-muted);
+  white-space: nowrap;
+}
+
+// Valor distinto por corte en la vista Comisiones: una línea por corte con su etiqueta.
+.cv-multi {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+  line-height: 1.45;
+
+  &__tag {
+    font-size: 0.68rem;
+    color: var(--app-text-muted);
+    letter-spacing: 0.02em;
+  }
+}
+
+.cv-asesor-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: help;
+  border-radius: 0.25rem;
+
+  i {
+    font-size: 0.75rem;
+    color: var(--app-text-muted);
+    opacity: 0.55;
+    transition: opacity 0.15s;
+  }
+
+  &:hover i, &:focus-visible i { opacity: 1; }
+
+  &:focus-visible {
+    outline: 2px solid var(--role-secondary, #4caf50);
+    outline-offset: 3px;
+  }
+}
+
+// ── Popover con el detalle por corte (posición fija, no lo recorta el overflow de la tabla) ──
+.cv-pop {
+  position: fixed;
+  z-index: 1000;
+  max-width: calc(100vw - 16px);
+  padding: 0.9rem 1rem 0.6rem;
+  border: 1px solid var(--app-border-soft);
+  border-radius: 0.6rem;
+  background: var(--app-surface, #111827);
+  color: var(--app-text);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: cv-pop-in 0.12s ease-out;
+
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 2rem;
+    padding-bottom: 0.65rem;
+    margin-bottom: 0.35rem;
+    border-bottom: 1px solid var(--app-border-soft);
+
+    strong { display: block; font-size: 0.95rem; }
+  }
+
+  &__eyebrow {
+    display: block;
+    margin-bottom: 0.15rem;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--app-text-muted);
+  }
+
+  &__total {
+    text-align: right;
+
+    span {
+      display: block;
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--app-text-muted);
+    }
+    strong { color: #ffb74d; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+  }
+
+  &__table {
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+
+    th, td {
+      padding: 0.45rem 0.6rem;
+      text-align: center;
+      white-space: nowrap;
+      vertical-align: top;
+    }
+
+    th {
+      font-size: 0.64rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--app-text-muted);
+    }
+
+    tbody tr + tr td { border-top: 1px solid var(--app-border-soft); }
+
+    .t-left { text-align: left; }
+    .t-right { text-align: right; }
+  }
+
+  &__corte { font-weight: 600; }
+
+  &__sub {
+    display: block;
+    font-size: 0.68rem;
+    color: var(--app-text-muted);
+  }
+
+  &__ok { color: #66bb6a; font-weight: 600; }
+  &__neg { color: #ef5350; }
+  &__pay { color: #ffb74d; font-weight: 700; }
+
+  &__empty {
+    color: var(--app-text-muted);
+    font-style: italic;
+  }
+
+  &__row--off td:not(.cv-pop__corte) { opacity: 0.55; }
+}
+
+@keyframes cv-pop-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-pop { animation: none; }
+}
+
 .highlight {
   font-weight: 700;
   font-size: 1rem;

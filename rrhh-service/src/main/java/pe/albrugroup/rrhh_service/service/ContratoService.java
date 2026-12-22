@@ -19,6 +19,7 @@ import pe.albrugroup.rrhh_service.entity.response.ContratoResponse;
 import pe.albrugroup.rrhh_service.entity.response.ContratoPlanillaResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoBancoResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoPlanillaResponse;
+import pe.albrugroup.rrhh_service.entity.response.ModalidadMesResponse;
 import pe.albrugroup.rrhh_service.entity.response.PageResponse;
 import pe.albrugroup.rrhh_service.exception.*;
 import pe.albrugroup.rrhh_service.integration.auth.AuthServiceClient;
@@ -333,6 +334,73 @@ public class ContratoService implements IContrato {
         if(e.getCuentaInterbancaria() == null || e.getCuentaInterbancaria().isBlank()) faltantes.add("cuentaInterbancaria");
 
         if (!faltantes.isEmpty()) throw new UnprocessableEntityException("Empleado tiene datos incompletos", e.getId(), faltantes);
+    }
+
+    /**
+     * Modalidad por dia del mes segun el historial de contratos, agrupada en tramos continuos.
+     * Contratos anulados (fechaFin < fechaInicio) se ignoran. Si dos contratos se solapan un dia
+     * (dato sucio), gana el de inicio mas reciente; a igualdad, el de id mayor (el ultimo registrado).
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<ModalidadMesResponse> listarModalidadesMes(List<Long> idEmpleados, YearMonth periodo) {
+        if (idEmpleados == null || idEmpleados.isEmpty()) {
+            return List.of();
+        }
+        LocalDate desde = periodo.atDay(1);
+        LocalDate hasta = periodo.atEndOfMonth();
+        Map<Long, List<Contrato>> porEmpleado = contratoRepository
+                .findContratosValidosEnPeriodoByEmpleados(idEmpleados, desde, hasta).stream()
+                .collect(java.util.stream.Collectors.groupingBy(c -> c.getEmpleado().getId()));
+        Comparator<Contrato> prioridad = Comparator
+                .comparing(Contrato::getFechaInicio)
+                .thenComparing(Contrato::getId);
+
+        List<ModalidadMesResponse> respuesta = new ArrayList<>();
+        for (Long idEmpleado : new java.util.LinkedHashSet<>(idEmpleados)) {
+            List<Contrato> contratos = porEmpleado.getOrDefault(idEmpleado, List.of());
+            List<ModalidadMesResponse.Tramo> tramos = new ArrayList<>();
+            int diasConContrato = 0;
+            pe.albrugroup.rrhh_service.entity.enums.Modalidad actual = null;
+            LocalDate inicioTramo = null;
+            LocalDate finTramo = null;
+            for (LocalDate dia = desde; !dia.isAfter(hasta); dia = dia.plusDays(1)) {
+                final LocalDate d = dia;
+                pe.albrugroup.rrhh_service.entity.enums.Modalidad modalidad = contratos.stream()
+                        .filter(c -> c.getModalidad() != null
+                                && !c.getFechaInicio().isAfter(d)
+                                && (c.getFechaFin() == null || !c.getFechaFin().isBefore(d)))
+                        .max(prioridad)
+                        .map(Contrato::getModalidad)
+                        .orElse(null);
+                boolean continua = modalidad != null && modalidad == actual
+                        && finTramo != null && finTramo.plusDays(1).equals(d);
+                if (!continua && actual != null) {
+                    tramos.add(tramo(actual, inicioTramo, finTramo));
+                    actual = null;
+                }
+                if (modalidad == null) {
+                    continue;
+                }
+                diasConContrato++;
+                if (actual == null) {
+                    actual = modalidad;
+                    inicioTramo = d;
+                }
+                finTramo = d;
+            }
+            if (actual != null) {
+                tramos.add(tramo(actual, inicioTramo, finTramo));
+            }
+            respuesta.add(new ModalidadMesResponse(idEmpleado, periodo.lengthOfMonth(), diasConContrato, tramos));
+        }
+        return respuesta;
+    }
+
+    private static ModalidadMesResponse.Tramo tramo(pe.albrugroup.rrhh_service.entity.enums.Modalidad modalidad,
+                                                    LocalDate desde, LocalDate hasta) {
+        int dias = (int) java.time.temporal.ChronoUnit.DAYS.between(desde, hasta) + 1;
+        return new ModalidadMesResponse.Tramo(modalidad, desde, hasta, dias);
     }
 
     @Override

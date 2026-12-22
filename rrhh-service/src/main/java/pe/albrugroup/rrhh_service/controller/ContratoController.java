@@ -4,7 +4,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +21,7 @@ import pe.albrugroup.rrhh_service.entity.request.contrato.RegistrarContratoReque
 import pe.albrugroup.rrhh_service.entity.response.ContratoResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoBancoResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoPlanillaResponse;
+import pe.albrugroup.rrhh_service.entity.response.ModalidadMesResponse;
 import pe.albrugroup.rrhh_service.entity.response.PageResponse;
 import pe.albrugroup.rrhh_service.security.UserSession;
 import pe.albrugroup.rrhh_service.usecase.IContrato;
@@ -71,6 +75,17 @@ public class ContratoController {
             @Parameter(description = "ID del contrato", example = "25")
             @PathVariable @Positive Long id) {
         return ResponseEntity.ok(contratoService.actualizarContrato(id, request));
+    }
+
+    @Operation(summary = "Modalidad contractual por mes (bulk)",
+            description = "Para cada empleado devuelve los tramos de modalidad del mes segun su historial de contratos, "
+                    + "con los dias que cubre cada uno. Base para prorratear metas por modalidad.")
+    @GetMapping("/modalidades-mes") @PreAuthorize("hasAuthority('READ_CONTRATOS')")
+    public ResponseEntity<List<ModalidadMesResponse>> listarModalidadesMes(
+            @RequestParam @Size(min = 1, max = 500) List<@Positive Long> ids,
+            @RequestParam @Min(2000) @Max(2100) Integer anio,
+            @RequestParam @Min(1) @Max(12) Integer mes) {
+        return ResponseEntity.ok(contratoService.listarModalidadesMes(ids, YearMonth.of(anio, mes)));
     }
 
     @GetMapping("/internal/billing/banco/{idEmpleado}")

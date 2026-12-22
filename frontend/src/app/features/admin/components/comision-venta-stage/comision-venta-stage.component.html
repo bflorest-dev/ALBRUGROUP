@@ -78,6 +78,8 @@
               <thead>
                 <tr>
                   <th class="col-nombre">Asesor</th>
+                  <th class="col-num">Modalidad</th>
+                  <th class="col-num" title="Ventas totales mínimas para comisionar. Se prorratea por días si cambia de contrato, ingresa o cesa en el mes.">Cuota</th>
                   <th class="col-money cv-gold">Comisión Bruta</th>
                   <th class="col-money cv-gold">Comisión a Pagar</th>
                 </tr>
@@ -85,7 +87,40 @@
               <tbody>
                 @for (a of totalesFiltrados(); track a.idAsesor) {
                   <tr>
-                    <td class="col-nombre">{{ a.nombreAsesor }}</td>
+                    <td class="col-nombre">
+                      <span
+                        class="cv-asesor-trigger"
+                        tabindex="0"
+                        [attr.aria-describedby]="hoverDetalle()?.fila?.idAsesor === a.idAsesor ? 'cv-detalle-pop' : null"
+                        (mouseenter)="mostrarDetalle($event, a)"
+                        (mouseleave)="ocultarDetalle()"
+                        (focus)="mostrarDetalle($event, a)"
+                        (blur)="ocultarDetalle()"
+                        (keydown.escape)="ocultarDetalle()">
+                        {{ a.nombreAsesor }}
+                        <i class="pi pi-info-circle" aria-hidden="true"></i>
+                      </span>
+                    </td>
+                    <td class="col-num">
+                      @if (modalidadUniforme(a)) {
+                        @let primero = cortesConVentas(a)[0];
+                        <span class="cv-mod">{{ primero ? modalidadResumen(primero.asesor) : '—' }}</span>
+                      } @else {
+                        @for (c of cortesConVentas(a); track c.etiqueta) {
+                          <span class="cv-multi"><span class="cv-multi__tag">{{ c.etiquetaCorta }}</span>{{ modalidadResumen(c.asesor) }}</span>
+                        }
+                      }
+                    </td>
+                    <td class="col-num">
+                      @if (cuotaUniforme(a)) {
+                        @let primero = cortesConVentas(a)[0];
+                        {{ primero ? cuotaTexto(primero.asesor) : '—' }}
+                      } @else {
+                        @for (c of cortesConVentas(a); track c.etiqueta) {
+                          <span class="cv-multi"><span class="cv-multi__tag">{{ c.etiquetaCorta }}</span>{{ cuotaTexto(c.asesor) }}</span>
+                        }
+                      }
+                    </td>
                     <td class="col-money cv-gold">S/ {{ a.comisionBruta | number:'1.2-2' }}</td>
                     <td class="col-money cv-gold highlight">S/ {{ a.comisionFinal | number:'1.2-2' }}</td>
                   </tr>
@@ -94,6 +129,8 @@
               <tfoot>
                 <tr>
                   <td class="col-nombre"><strong>TOTAL</strong></td>
+                  <td></td>
+                  <td></td>
                   <td class="col-money"></td>
                   <td class="col-money cv-gold highlight"><strong>S/ {{ totalGeneral() | number:'1.2-2' }}</strong></td>
                 </tr>
@@ -103,6 +140,70 @@
         </div>
       } @else {
         <div class="cv-empty-state">Sin comisiones a pagar este período.</div>
+      }
+
+      @if (hoverDetalle(); as h) {
+        <div
+          id="cv-detalle-pop"
+          class="cv-pop"
+          role="tooltip"
+          [style.left.px]="h.left"
+          [style.top.px]="h.top"
+          [style.bottom.px]="h.bottom">
+          <header class="cv-pop__head">
+            <div>
+              <span class="cv-pop__eyebrow">Detalle por corte · {{ proveedorActivo() }}</span>
+              <strong>{{ h.fila.nombreAsesor }}</strong>
+            </div>
+            <div class="cv-pop__total">
+              <span>A pagar</span>
+              <strong>S/ {{ h.fila.comisionFinal | number:'1.2-2' }}</strong>
+            </div>
+          </header>
+          <table class="cv-pop__table">
+            <thead>
+              <tr>
+                <th class="t-left">Corte</th>
+                <th class="t-left">Modalidad</th>
+                <th>Cuota</th>
+                <th>Ventas</th>
+                <th>Factor</th>
+                <th>Válidas</th>
+                <th class="t-right">Bruta</th>
+                <th>Faltas</th>
+                <th>Tardanza</th>
+                <th>Dscto</th>
+                <th class="t-right">A pagar</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of h.fila.cortes; track c.etiqueta) {
+                <tr [class.cv-pop__row--off]="!c.asesor?.cumpleCuota">
+                  <td class="t-left cv-pop__corte">{{ c.etiqueta }}</td>
+                  @if (c.asesor; as a) {
+                    <td class="t-left">
+                      {{ modalidadResumen(a) }}
+                      @if (a.prorrateado) {
+                        <span class="cv-pop__sub">Prorrateo · {{ diasProrrateo(a) }}</span>
+                      }
+                    </td>
+                    <td>{{ cuotaTexto(a) }}</td>
+                    <td [class.cv-pop__ok]="a.cumpleCuota">{{ a.ventasTotales }}</td>
+                    <td>{{ a.factor || '—' }}</td>
+                    <td>{{ a.ventasValidas }}</td>
+                    <td class="t-right">S/ {{ a.comisionBruta | number:'1.2-2' }}</td>
+                    <td class="cv-pop__neg">{{ a.faltas || '' }}</td>
+                    <td class="cv-pop__neg">{{ a.minutosTardanza ? formatMinutos(a.minutosTardanza) : '' }}</td>
+                    <td class="cv-pop__neg">{{ (a.pctDsctoFaltas + a.pctDsctoTardanzas) ? ((a.pctDsctoFaltas + a.pctDsctoTardanzas) + '%') : '' }}</td>
+                    <td class="t-right cv-pop__pay">S/ {{ a.comisionFinal | number:'1.2-2' }}</td>
+                  } @else {
+                    <td colspan="10" class="t-left cv-pop__empty">Sin ventas en este corte</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       }
     }
 
@@ -115,6 +216,7 @@
               <tr>
                 <th class="col-nombre">Asesor</th>
                 <th class="col-num">Modalidad</th>
+                <th class="col-num" title="Ventas totales mínimas para comisionar. Se prorratea por días si cambia de contrato, ingresa o cesa en el mes.">Cuota</th>
                 <th class="col-num cv-green">Ventas Totales</th>
                 <th class="col-num cv-green">Factor</th>
                 <th class="col-num cv-green">Ventas Válidas</th>
@@ -139,7 +241,15 @@
                   (keydown.enter)="abrirAuditoria($event, corte, a)"
                   (keydown.space)="$event.preventDefault(); abrirAuditoria($event, corte, a)">
                   <td class="col-nombre">{{ a.nombreAsesor }}</td>
-                  <td class="col-num">{{ modalidadLabel(a.modalidad) }}</td>
+                  <td class="col-num" [attr.title]="detalleModalidad(a)">
+                    <span class="cv-mod">{{ modalidadResumen(a) }}</span>
+                    @if (a.prorrateado) {
+                      <span class="cv-mod-sub">Prorrateo · {{ diasProrrateo(a) }}</span>
+                    }
+                  </td>
+                  <td class="col-num" [attr.title]="a.cuotaEfectiva !== null && a.prorrateado ? ('Cuota exacta: ' + (a.cuotaEfectiva | number:'1.0-2')) : null">
+                    {{ a.cuotaEfectiva !== null ? cuotaMinima(a.cuotaEfectiva) : '—' }}
+                  </td>
                   <td class="col-num cv-green">{{ a.ventasTotales }}</td>
                   <td class="col-num cv-green">{{ a.factor }}</td>
                   <td class="col-num cv-green">{{ a.ventasValidas }}</td>
@@ -151,7 +261,7 @@
                   <td class="col-money cv-gold highlight">S/ {{ a.comisionFinal | number:'1.2-2' }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="11" class="cv-empty">Sin ventas válidas en este corte</td></tr>
+                <tr><td colspan="12" class="cv-empty">Sin ventas válidas en este corte</td></tr>
               }
             </tbody>
           </table>

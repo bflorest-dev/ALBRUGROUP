@@ -7,6 +7,7 @@ import pe.albrugroup.rrhh_service.entity.request.contrato.RegistrarContratoReque
 import pe.albrugroup.rrhh_service.entity.response.ContratoResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoBancoResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoPlanillaResponse;
+import pe.albrugroup.rrhh_service.entity.response.ModalidadMesResponse;
 import pe.albrugroup.rrhh_service.entity.response.PageResponse;
 
 import java.time.YearMonth;
@@ -23,4 +24,5 @@ public interface IContrato {
     void registrarContratos(List<Long> idEmpleados, List<RegistrarContratoRequest> nuevosContratosVigentes, String authHeader, Long responsableId);
     List<EmpleadoPlanillaResponse> listarEmpleadosPlanilla(YearMonth periodo, Long idEmpresaContratista);
     EmpleadoBancoResponse obtenerDatosBancarios(Long idEmpleado);
+    List<ModalidadMesResponse> listarModalidadesMes(List<Long> idEmpleados, YearMonth periodo);
 }

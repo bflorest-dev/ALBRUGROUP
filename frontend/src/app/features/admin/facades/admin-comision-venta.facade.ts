@@ -8,7 +8,8 @@ import {
   ComisionVentaDetalleLead,
   ComisionVentaDetalleResponse,
   ComisionVentaResponse,
-  HorarioVigenteResponse
+  ModalidadMesResponse,
+  ModalidadTramo
 } from '../services/admin-comision-venta.service';
 import { ResumenMensualResponse } from '../../../shared/models/schedule/resumen-mensual-response';
 
@@ -33,7 +34,16 @@ export interface AsesorCorteVM {
   nombreAsesor: string;
   ventasTotales: number;
   ventasValidas: number;
+  /** Modalidad con más días en el mes (solo para mostrar/ordenar; el cálculo usa todos los tramos). */
   modalidad: Modalidad | null;
+  /** Tramos de contrato del mes de asistencia del corte (historial de contratos). */
+  tramos: ModalidadTramo[];
+  diasMes: number;
+  diasConContrato: number;
+  /** true si la meta se prorrateó: cambio de modalidad, ingreso o cese dentro del mes. */
+  prorrateado: boolean;
+  /** Cuota prorrateada exacta (puede tener decimales); null si no hubo contrato en el mes. */
+  cuotaEfectiva: number | null;
   factor: number;
   comisionBruta: number;
   faltas: number;
@@ -112,7 +122,7 @@ export class AdminComisionVentaFacade {
   private readonly _response = signal<ComisionVentaResponse | null>(null);
   private readonly _responseClaro = signal<ComisionVentaResponse | null>(null);
   private readonly _asistenciaMap = signal<Map<string, ResumenMensualResponse>>(new Map());
-  private readonly _modalidadMap = signal<Map<string, Modalidad>>(new Map());
+  private readonly _modalidadMap = signal<Map<string, ModalidadMesResponse>>(new Map());
   private readonly _loading = signal(false);
   private readonly _error = signal<string | null>(null);
   private readonly _auditContext = signal<ComisionVentaAuditContext | null>(null);
@@ -362,27 +372,29 @@ export class AdminComisionVentaFacade {
           )
         );
 
-        const horarios$ = win.cortes.flatMap(c =>
-          allIds.map(id =>
-            this.service.obtenerHorarioVigente(id, `${c.anioAsistencia}-${String(c.mesAsistencia).padStart(2, '0')}-15`).pipe(
-              map(h => ({ idEmpleado: id, corte: c, modalidad: h.modalidad })),
-              catchError(() => of({ idEmpleado: id, corte: c, modalidad: null as Modalidad | null }))
-            )
+        // Modalidad desde el HISTORIAL DE CONTRATOS: una llamada bulk por mes de asistencia.
+        // Si falla, se propaga el error (no se calcula con modalidad vacía en silencio).
+        const mesesAsistencia = [...new Map(win.cortes.map(c =>
+          [`${c.anioAsistencia}_${c.mesAsistencia}`, { anio: c.anioAsistencia, mes: c.mesAsistencia }]
+        )).values()];
+        const modalidades$ = mesesAsistencia.map(m =>
+          this.service.obtenerModalidadesMes(allIds, m.anio, m.mes).pipe(
+            map(resp => ({ ...m, resp }))
           )
         );
 
-        return forkJoin([forkJoin(asistencia$), forkJoin(horarios$)]).pipe(
-          map(([asistResults, horarioResults]) => {
+        return forkJoin([forkJoin(asistencia$), forkJoin(modalidades$)]).pipe(
+          map(([asistResults, modalidadResults]) => {
             const asistMap = new Map<string, ResumenMensualResponse>();
             for (const { corte, resumenes } of asistResults) {
               for (const r of resumenes) {
                 asistMap.set(`${r.idEmpleado}_${corte.anioAsistencia}_${corte.mesAsistencia}`, r);
               }
             }
-            const modMap = new Map<string, Modalidad>();
-            for (const h of horarioResults) {
-              if (h.modalidad) {
-                modMap.set(`${h.idEmpleado}_${h.corte.anioAsistencia}_${h.corte.mesAsistencia}`, h.modalidad);
+            const modMap = new Map<string, ModalidadMesResponse>();
+            for (const { anio, mes, resp } of modalidadResults) {
+              for (const r of resp) {
+                modMap.set(`${r.idEmpleado}_${anio}_${mes}`, r);
               }
             }
             return { asistMap, modMap };
@@ -409,7 +421,7 @@ export class AdminComisionVentaFacade {
 
 function calcularComisionAsesor(
   a: { idAsesor: number; nombreAsesor: string; ventasTotales: number; ventasCorte: number; ventasLima: number },
-  modalidad: Modalidad | null,
+  modMes: ModalidadMesResponse | null,
   resumen: ResumenMensualResponse | null,
   cfg: ComisionConfig,
   proveedor: 'WIN' | 'CLARO'
@@ -418,18 +430,24 @@ function calcularComisionAsesor(
   const minutosTardanza = resumen?.minutosTardanza ?? 0;
   // WIN: solo ventas Lima del corte; CLARO: todas las zonas del corte
   const ventasValidas = proveedor === 'WIN' ? a.ventasLima : a.ventasCorte;
+  const tramos = modMes?.tramos ?? [];
+  const diasMes = modMes?.diasMes ?? 0;
+  const diasConContrato = modMes?.diasConContrato ?? 0;
+  const modalidad = modalidadPredominante(tramos);
+  const meta = modMes ? metaProrrateada(modMes, cfg) : null;
 
-  if (!modalidad) {
+  if (!modalidad || !meta) {
     return {
-      ...a, ventasValidas, modalidad: null, factor: 0, comisionBruta: 0,
+      ...a, ventasValidas, modalidad: null, tramos, diasMes, diasConContrato,
+      prorrateado: false, cuotaEfectiva: null, factor: 0, comisionBruta: 0,
       faltas, pctDsctoFaltas: 0, minutosTardanza, pctDsctoTardanzas: 0,
       comisionFinal: 0, cumpleCuota: false
     };
   }
 
-  const modCfg = cfg.modalidades[modalidad];
-  const cumpleCuota = a.ventasTotales >= modCfg.cuota;
-  const factor = cumpleCuota ? resolverFactor(a.ventasTotales, modCfg.tiers) : 0;
+  const prorrateado = tramos.length > 1 || diasConContrato < diasMes;
+  const cumpleCuota = a.ventasTotales >= meta.cuota;
+  const factor = cumpleCuota ? resolverFactor(a.ventasTotales, meta.tiers) : 0;
   const comisionBruta = ventasValidas * factor;
 
   const pctDsctoFaltas = resolverDescuentoFaltas(faltas, cfg.penalidadFaltas);
@@ -439,19 +457,74 @@ function calcularComisionAsesor(
   const comisionFinal = Math.max(comisionBruta - descuento, 0);
 
   return {
-    ...a, ventasValidas, modalidad, factor, comisionBruta,
+    ...a, ventasValidas, modalidad, tramos, diasMes, diasConContrato,
+    prorrateado, cuotaEfectiva: meta.cuota, factor, comisionBruta,
     faltas, pctDsctoFaltas, minutosTardanza, pctDsctoTardanzas,
     comisionFinal, cumpleCuota
   };
 }
 
-function resolverFactor(ventas: number, tiers: TierFactor[]): number {
-  for (const t of tiers) {
-    if (ventas >= t.desde && (t.hasta === null || ventas <= t.hasta)) {
-      return t.factor;
-    }
+interface TierEfectivo { desde: number; factor: number; }
+interface MetaEfectiva { cuota: number; tiers: TierEfectivo[]; }
+
+/**
+ * Prorrateo por días calendario: cada umbral (cuota y "desde" de cada tramo) se pondera por
+ * los días que estuvo vigente cada modalidad en el mes ÷ días del mes. Los días sin contrato
+ * (ingreso o cese a mitad de mes) pesan 0, así que bajan la meta. Las ventas NO se prorratean.
+ * El factor (S/ por venta) se promedia solo entre los días con contrato: no se diluye por días sin contrato.
+ * Los tramos se emparejan por posición; si una modalidad tiene menos tramos, el faltante es inalcanzable.
+ */
+function metaProrrateada(modMes: ModalidadMesResponse, cfg: ComisionConfig): MetaEfectiva | null {
+  if (modMes.diasMes <= 0 || modMes.diasConContrato <= 0) return null;
+  const pesos = new Map<Modalidad, number>();
+  for (const t of modMes.tramos) {
+    pesos.set(t.modalidad, (pesos.get(t.modalidad) ?? 0) + t.dias / modMes.diasMes);
   }
-  return 0;
+  const pesoTotal = modMes.diasConContrato / modMes.diasMes;
+  const redondear = (n: number) => Math.round(n * 1e6) / 1e6;
+
+  let cuota = 0;
+  let nTiers = 0;
+  for (const [mod, peso] of pesos) {
+    cuota += cfg.modalidades[mod].cuota * peso;
+    nTiers = Math.max(nTiers, cfg.modalidades[mod].tiers.length);
+  }
+
+  const tiers: TierEfectivo[] = [];
+  for (let i = 0; i < nTiers; i++) {
+    let desde = 0;
+    let factor = 0;
+    for (const [mod, peso] of pesos) {
+      const tier = ordenarTiers(cfg.modalidades[mod].tiers)[i];
+      desde += (tier ? tier.desde : Number.POSITIVE_INFINITY) * peso;
+      factor += (tier ? tier.factor : 0) * (peso / pesoTotal);
+    }
+    tiers.push({ desde: redondear(desde), factor: redondear(factor) });
+  }
+  return { cuota: redondear(cuota), tiers };
+}
+
+function ordenarTiers(tiers: TierFactor[]): TierFactor[] {
+  return [...tiers].sort((x, y) => x.desde - y.desde);
+}
+
+function modalidadPredominante(tramos: ModalidadTramo[]): Modalidad | null {
+  const dias = new Map<Modalidad, number>();
+  for (const t of tramos) dias.set(t.modalidad, (dias.get(t.modalidad) ?? 0) + t.dias);
+  let mejor: Modalidad | null = null;
+  for (const [mod, d] of dias) {
+    if (mejor === null || d > (dias.get(mejor) ?? 0)) mejor = mod;
+  }
+  return mejor;
+}
+
+/** Tramo alcanzado = el de umbral de entrada más alto que las ventas cubren (sin huecos entre tramos). */
+function resolverFactor(ventas: number, tiers: TierEfectivo[]): number {
+  let factor = 0;
+  for (const t of tiers) {
+    if (ventas >= t.desde) factor = t.factor;
+  }
+  return factor;
 }
 
 function resolverDescuentoFaltas(faltas: number, config: PenalidadFaltasConfig[]): number {
