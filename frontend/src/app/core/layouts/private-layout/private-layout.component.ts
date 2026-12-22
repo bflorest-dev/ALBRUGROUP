@@ -346,10 +346,10 @@ export class PrivateLayoutComponent implements AfterViewInit {
         { label: 'Venta', route: '/app/admin/dashboard/venta', icon: 'pi pi-shopping-cart', exact: true },
         { label: 'Postventa', route: '/app/admin/dashboard/postventa', icon: 'pi pi-briefcase', exact: true },
         { label: 'Cobranza', route: '/app/admin/dashboard/cobranza', icon: 'pi pi-wallet', exact: true },
-        { label: 'Cuota Semanal', route: '/app/admin/revision-semanal', icon: 'pi pi-calendar-clock', exact: true },
         { label: 'Funnel', route: '/app/admin/dashboard/funnel', icon: 'pi pi-filter', exact: true },
         { label: 'Proyeccion De Ventas', route: '/app/admin/dashboard/financiero', icon: 'pi pi-chart-line', exact: true },
-        { label: 'Comisiones', route: '/app/admin/dashboard/comisiones', icon: 'pi pi-dollar', exact: true }
+        { label: 'Comisión Semanal', route: '/app/admin/revision-semanal', icon: 'pi pi-calendar-clock', exact: true },
+        { label: 'Comisión Mensual', route: '/app/admin/dashboard/comisiones', icon: 'pi pi-dollar', exact: true }
       ];
 
       const plataformasChildren = buildAdminPlatformsNavigation(this.equiposNav.activeTeams());
@@ -519,7 +519,7 @@ export class PrivateLayoutComponent implements AfterViewInit {
           exact: true
         },
         { domainId: 'insights', label: 'Dashboard', route: '/app/supervisor-ventas/dashboard', icon: 'pi pi-chart-pie', exact: true },
-        { domainId: 'insights', label: 'Cuota Semanal', route: '/app/supervisor-ventas/revision-semanal', icon: 'pi pi-calendar-clock', exact: true }
+        { domainId: 'insights', label: 'Comisión Semanal', route: '/app/supervisor-ventas/revision-semanal', icon: 'pi pi-calendar-clock', exact: true }
       ];
     }
 
