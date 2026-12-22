@@ -82,7 +82,7 @@ public class ContratoController {
     @Operation(summary = "Modalidad contractual por mes (bulk)",
             description = "Para cada empleado devuelve los tramos de modalidad del mes segun su historial de contratos, "
                     + "con los dias que cubre cada uno. Base para prorratear metas por modalidad.")
-    @GetMapping("/modalidades-mes") @PreAuthorize("hasAuthority('READ_CONTRATOS')")
+    @GetMapping("/modalidades-mes") @PreAuthorize("hasAnyAuthority('READ_CONTRATOS', 'READ_MODALIDADES_CONTRATO')")
     public ResponseEntity<List<ModalidadMesResponse>> listarModalidadesMes(
             @RequestParam @Size(min = 1, max = 500) List<@Positive Long> ids,
             @RequestParam @Min(2000) @Max(2100) Integer anio,

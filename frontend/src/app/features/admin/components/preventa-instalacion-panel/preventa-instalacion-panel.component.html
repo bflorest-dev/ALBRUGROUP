@@ -1,128 +1,205 @@
-<p-card styleClass="preventa-instalacion-card">
-  <section class="report-head">
-    <div class="title-block">
+<section class="cv-shell" data-theme="dark">
+  <header class="cv-topbar">
+    <div class="cv-heading">
+      <span class="cv-heading__label" aria-hidden="true"><i></i>COMISIONES</span>
       <h1>Comisión Semanal</h1>
-      <p>Preventas instaladas en la misma semana operativa del proveedor.</p>
+      <p>Ventas con preventa e instalación en la misma semana operativa del proveedor.</p>
     </div>
 
-    <div class="report-controls" aria-label="Filtros de Comisión Semanal">
-      <div class="period-control">
-        <span class="control-label">Periodo</span>
-        <app-period-selector
-          [periodo]="facade.periodo()"
-          [dia]="facade.dia()"
-          [hasta]="facade.hasta()"
-          [enforceSessionMinDate]="true"
-          (periodoChange)="onPeriodoChange($event)"
-          (rangoChange)="facade.onRangoChange($event)"
-        />
-      </div>
-
+    <div class="cv-controls">
       @if (facade.esAdmin()) {
-        <div class="segmented-control">
-          <span class="control-label">Proveedor</span>
-          <p-selectButton
-            [options]="facade.proveedorOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="facade.idProveedor()"
-            [ngModelOptions]="{ standalone: true }"
-            [allowEmpty]="false"
-            (onChange)="onProveedorChange($event.value)"
-          />
+        <div class="cv-proveedor-seg" role="group" aria-label="Proveedor">
+          @for (p of facade.proveedores(); track p.id) {
+            <button type="button" class="cv-proveedor-seg__item" [class.active]="facade.proveedor() === p.regla"
+              [attr.aria-pressed]="facade.proveedor() === p.regla"
+              (click)="seleccionarProveedor(p.regla)" [disabled]="facade.isLoading()">{{ p.nombre }}</button>
+          }
         </div>
       } @else {
-        <div class="locked-provider">
-          <span class="control-label">Proveedor del equipo</span>
-          <strong>{{ facade.proveedorActual() || 'Sin proveedor asignado' }}</strong>
+        <div class="cv-locked">
+          <span>Proveedor</span>
+          <strong>{{ facade.proveedorRef()?.nombre ?? 'Sin proveedor' }}</strong>
         </div>
       }
 
-      <label class="advisor-control">
-        <span class="control-label">Asesor de Preventa</span>
-        <select
-          [ngModel]="facade.idAsesorPreventa()"
-          [ngModelOptions]="{ standalone: true }"
-          (ngModelChange)="onAsesorChange($event)"
-        >
-          <option [ngValue]="null">Todos los asesores</option>
-          @for (asesor of facade.asesores(); track asesor.idAsesor ?? asesor.nombreAsesor) {
-            <option [value]="asesor.idAsesor">{{ texto(asesor.nombreAsesor) }}</option>
+      <div class="cv-period">
+        <button type="button" class="cv-period__nav" (click)="facade.semanaAnterior()" [disabled]="facade.isLoading() || !facade.semana()" aria-label="Semana anterior">
+          <i class="pi pi-chevron-left" aria-hidden="true"></i>
+        </button>
+        <div class="cv-period__value">
+          <span>Semana {{ facade.proveedor() }}@if (facade.enCurso()) { · en curso}</span>
+          @if (facade.semana(); as s) {
+            <strong>{{ diaCorto(s.inicio) }} – {{ diaCorto(s.fin) }}</strong>
+          } @else {
+            <strong>—</strong>
           }
-        </select>
-      </label>
+        </div>
+        <button type="button" class="cv-period__nav" (click)="facade.semanaSiguiente()" [disabled]="facade.isLoading() || !facade.canGoNext()" aria-label="Semana siguiente">
+          <i class="pi pi-chevron-right" aria-hidden="true"></i>
+        </button>
+      </div>
 
-      <button class="secondary-button" type="button" (click)="facade.resetear()">Restablecer</button>
+      <button type="button" class="cv-btn" (click)="facade.irASemanaActual()" [disabled]="facade.isLoading() || facade.enCurso()">Semana actual</button>
+      <button type="button" class="cv-btn cv-btn--refresh" (click)="facade.recargar()" [disabled]="facade.isLoading()">
+        <i class="pi pi-refresh" aria-hidden="true"></i> Recalcular
+      </button>
     </div>
-  </section>
+  </header>
 
-  @if (facade.errorMessage()) {
-    <p-message severity="error" [text]="facade.errorMessage()" styleClass="report-message" />
-  }
-
-  <div class="summary-strip">
-    <div><span>Preventas revisadas</span><strong>{{ facade.totales().totalPreventas }}</strong></div>
-    <div class="is-green"><span>Misma semana</span><strong>{{ facade.totales().cumplenMismaSemana }}</strong></div>
-    <div><span>Instaladas</span><strong>{{ facade.totales().instalados }}</strong></div>
-  </div>
-
-  <section class="advisor-summary">
-    <div class="section-title"><h2>Resultado por asesor</h2><span>{{ facade.totales().totalPreventas }} registros</span></div>
-    <div class="advisor-grid">
-      @for (asesor of facade.asesores(); track asesor.idAsesor ?? asesor.nombreAsesor) {
-        <article class="advisor-card">
-          <strong>{{ texto(asesor.nombreAsesor) }}</strong>
-          <span>{{ asesor.cumplenMismaSemana }} instalaciones en la misma semana</span>
-        </article>
-      } @empty {
-        <div class="empty">No hay resultados para los filtros seleccionados.</div>
-      }
+  @if (facade.isLoading()) {
+    <div class="cv-loading">
+      <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+      <span>Calculando comisión semanal...</span>
     </div>
-  </section>
+  } @else if (facade.errorMessage()) {
+    <div class="cv-error">{{ facade.errorMessage() }}</div>
+  } @else {
+    <div class="cv-kpis">
+      <div class="cv-kpi cv-kpi--gold">
+        <span>Total a pagar</span>
+        <strong>S/ {{ facade.totalPago() | number:'1.2-2' }}</strong>
+      </div>
+      <div class="cv-kpi">
+        <span>Asesores que cumplen</span>
+        <strong>{{ facade.asesoresQueCumplen() }} <small>de {{ facade.asesores().length }}</small></strong>
+      </div>
+      <div class="cv-kpi">
+        <span>Ventas misma semana</span>
+        <strong>{{ facade.totalVentas() }}</strong>
+      </div>
+      <div class="cv-kpi cv-kpi--rule">
+        <span>Regla</span>
+        <p>Cuota semanal · {{ reglaCuotas }}. Si llega a la cuota: S/ {{ pagoPorVenta }} por venta.</p>
+      </div>
+    </div>
 
-  <section class="detail-section">
-    <div class="section-title"><h2>Leads</h2><span>Página {{ facade.currentPage() }} de {{ facade.totalPages() || 1 }}</span></div>
-    @if (facade.isLoading()) {
-      <div class="loading">Cargando revisión...</div>
-    } @else {
-      <div class="table-scroll">
-        <table>
+    @if (facade.excluidosPorBaja().length) {
+      <p class="cv-excluidos">
+        <i class="pi pi-user-minus" aria-hidden="true"></i>
+        {{ facade.excluidosPorBaja().length }} {{ facade.excluidosPorBaja().length === 1 ? 'asesor no aparece' : 'asesores no aparecen' }}
+        por baja (sin contrato al cierre de la semana).
+        <span class="cv-excluidos__lista">
+          @for (e of facade.excluidosPorBaja(); track e.idAsesor; let last = $last) {
+            {{ e.nombreAsesor }}@if (e.fechaBaja) { (último día {{ diaCorto(e.fechaBaja) }})}@if (!last) {, }
+          }
+        </span>
+      </p>
+    }
+    @if (facade.ventasSinAsesor()) {
+      <p class="cv-excluidos">
+        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+        {{ facade.ventasSinAsesor() }} {{ facade.ventasSinAsesor() === 1 ? 'venta misma semana no tiene' : 'ventas misma semana no tienen' }} asesor de preventa asignado y no se comisionan.
+      </p>
+    }
+
+    @if (facade.asesores().length) {
+      <div class="cv-table-wrap">
+        <table class="cv-table">
           <thead>
             <tr>
-              <th>Lead</th><th>Cliente</th><th>Documento</th><th>Proveedor</th><th>Asesor Preventa</th>
-              <th>Departamento</th><th>Preventa</th><th>Instalación</th><th>Postventa</th><th>Resultado</th>
+              <th class="col-nombre">Asesor</th>
+              <th class="col-num">Modalidad</th>
+              <th class="col-num" title="Ventas misma semana mínimas para comisionar. Se prorratea por días si cambia de contrato, ingresa o cesa en la semana.">Cuota</th>
+              <th class="col-num cv-green">Ventas misma semana</th>
+              <th class="col-num cv-green">Cumple</th>
+              <th class="col-money cv-gold">A pagar</th>
             </tr>
           </thead>
           <tbody>
-            @for (fila of facade.rows(); track fila.idLead) {
-              <tr>
-                <td class="mono">
-                  <button class="lead-link" type="button" (click)="facade.abrirDetalle(fila.idLead)">{{ texto(fila.lead) }}</button>
-                  <small>#{{ fila.idLead }}</small>
+            @for (a of facade.asesores(); track a.idAsesor) {
+              @let abierto = facade.asesorAbierto() === a.idAsesor;
+              <tr
+                class="cv-audit-row"
+                [class.no-cuota]="!a.cumpleCuota"
+                [class.si-cuota]="a.cumpleCuota"
+                [class.is-open]="abierto"
+                tabindex="0"
+                role="button"
+                [attr.aria-expanded]="abierto"
+                [attr.aria-label]="'Ver leads misma semana de ' + a.nombreAsesor"
+                (click)="facade.alternarAsesor(a.idAsesor)"
+                (keydown.enter)="facade.alternarAsesor(a.idAsesor)"
+                (keydown.space)="$event.preventDefault(); facade.alternarAsesor(a.idAsesor)">
+                <td class="col-nombre">
+                  <i class="pi cv-caret" [class.pi-chevron-down]="abierto" [class.pi-chevron-right]="!abierto" aria-hidden="true"></i>
+                  {{ a.nombreAsesor }}
                 </td>
-                <td class="client">{{ texto(fila.nombreCliente) }}</td>
-                <td>{{ texto(fila.numeroDocumento) }}</td>
-                <td>{{ texto(fila.proveedor) }}</td>
-                <td>{{ texto(fila.nombreAsesorPreventa) }}</td>
-                <td>{{ texto(fila.departamento) }}</td>
-                <td class="mono">{{ fecha(fila.fechaPreventa) }}</td>
-                <td class="mono">{{ fecha(fila.fechaInstalacion) }}</td>
-                <td>{{ fila.estadoPostventa || 'Sin estado' }}</td>
-                <td><span class="status cumple">Misma semana</span></td>
+                <td class="col-num" [attr.title]="detalleModalidad(a)">
+                  <span class="cv-mod">{{ modalidadResumen(a) }}</span>
+                  @if (a.prorrateado) {
+                    <span class="cv-mod-sub">Prorrateo · {{ diasProrrateo(a) }}</span>
+                  }
+                </td>
+                <td class="col-num" [attr.title]="a.cuota !== null && a.prorrateado ? ('Cuota exacta: ' + (a.cuota | number:'1.0-2')) : null">
+                  {{ a.cuota !== null ? cuotaMinima(a.cuota) : '—' }}
+                </td>
+                <td class="col-num cv-green">{{ a.ventas }}</td>
+                <td class="col-num cv-green">
+                  @if (a.cumpleCuota) {
+                    <i class="pi pi-check" aria-hidden="true"></i><span class="sr-only">Sí</span>
+                  } @else {
+                    <span class="cv-falta">Faltan {{ a.cuota !== null ? cuotaMinima(a.cuota) - a.ventas : '—' }}</span>
+                  }
+                </td>
+                <td class="col-money cv-gold highlight">S/ {{ a.pago | number:'1.2-2' }}</td>
               </tr>
-            } @empty {
-              <tr><td class="empty" colspan="10">No hay preventas instaladas en la misma semana.</td></tr>
+              @if (abierto) {
+                <tr class="cv-leads-row">
+                  <td colspan="6">
+                    @if (facade.leadsLoading()) {
+                      <div class="cv-leads-state"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Cargando leads...</div>
+                    } @else if (facade.leadsError()) {
+                      <div class="cv-leads-state cv-leads-state--error">{{ facade.leadsError() }}</div>
+                    } @else {
+                      <table class="cv-leads">
+                        <thead>
+                          <tr>
+                            <th>Lead</th><th>Cliente</th><th>Documento</th><th>Departamento</th>
+                            <th>Preventa</th><th>Instalación</th><th>Postventa</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (fila of facade.leadsAsesor(); track fila.idLead) {
+                            <tr>
+                              <td class="mono">
+                                <button class="cv-lead-link" type="button" (click)="$event.stopPropagation(); facade.abrirDetalle(fila.idLead)">{{ texto(fila.lead) }}</button>
+                                <small>#{{ fila.idLead }}</small>
+                              </td>
+                              <td>{{ texto(fila.nombreCliente) }}</td>
+                              <td class="mono">{{ texto(fila.numeroDocumento) }}</td>
+                              <td>{{ texto(fila.departamento) }}</td>
+                              <td class="mono">{{ fecha(fila.fechaPreventa) }}</td>
+                              <td class="mono">{{ fecha(fila.fechaInstalacion) }}</td>
+                              <td>{{ fila.estadoPostventa || 'Sin estado' }}</td>
+                            </tr>
+                          } @empty {
+                            <tr><td colspan="7" class="cv-empty">Sin leads.</td></tr>
+                          }
+                        </tbody>
+                      </table>
+                    }
+                  </td>
+                </tr>
+              }
             }
           </tbody>
+          <tfoot>
+            <tr>
+              <td class="col-nombre"><strong>TOTAL</strong></td>
+              <td></td>
+              <td></td>
+              <td class="col-num cv-green"><strong>{{ facade.totalVentas() }}</strong></td>
+              <td></td>
+              <td class="col-money cv-gold highlight"><strong>S/ {{ facade.totalPago() | number:'1.2-2' }}</strong></td>
+            </tr>
+          </tfoot>
         </table>
       </div>
-      <div class="pagination">
-        <button class="secondary-button" type="button" [disabled]="facade.currentPage() <= 1 || facade.isLoading()" (click)="facade.cambiarPagina(-1)">Anterior</button>
-        <button class="secondary-button" type="button" [disabled]="facade.currentPage() >= facade.totalPages() || facade.isLoading()" (click)="facade.cambiarPagina(1)">Siguiente</button>
-      </div>
+    } @else {
+      <div class="cv-empty-state">Sin ventas misma semana en esta semana.</div>
     }
-  </section>
-</p-card>
+  }
+</section>
 
 <p-dialog
   header="Detalle del lead"
@@ -136,7 +213,7 @@
   @if (facade.detalleLoading()) {
     <div class="loading">Cargando detalle...</div>
   } @else if (facade.detalleError()) {
-    <p-message severity="error" [text]="facade.detalleError()" />
+    <p class="detail-error">{{ facade.detalleError() }}</p>
   } @else if (facade.detalle(); as detalle) {
     <div class="lead-detail-grid">
       <div><span>Lead</span><strong>{{ texto(detalle.lead ?? null) }}</strong></div>

@@ -1,38 +1,54 @@
-import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { CardModule } from 'primeng/card';
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DialogModule } from 'primeng/dialog';
-import { MessageModule } from 'primeng/message';
-import { SelectButtonModule } from 'primeng/selectbutton';
-import { PeriodSelectorComponent } from '../../../../shared/components/period-selector/period-selector.component';
-import { PreventaInstalacionFacade } from '../../facades/preventa-instalacion.facade';
+import { ModalidadContrato } from '../../services/admin-comision-venta.service';
+import {
+  AsesorSemanaVM,
+  CUOTA_SEMANAL,
+  PAGO_POR_VENTA,
+  PreventaInstalacionFacade,
+  ProveedorSemanal
+} from '../../facades/preventa-instalacion.facade';
+
+const MODALIDAD_LABELS: Record<ModalidadContrato, string> = {
+  PART_TIME: 'Part Time',
+  SEMI_FULL: 'Semi Full',
+  FULL_TIME: 'Full Time',
+  SUPER_FULL: 'Super Full'
+};
+
+const MODALIDAD_CORTA: Record<ModalidadContrato, string> = {
+  PART_TIME: 'Part',
+  SEMI_FULL: 'Semi',
+  FULL_TIME: 'Full',
+  SUPER_FULL: 'Super'
+};
+
+const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 @Component({
   selector: 'app-preventa-instalacion-panel',
-  imports: [CommonModule, FormsModule, CardModule, DialogModule, MessageModule, SelectButtonModule, PeriodSelectorComponent],
+  imports: [DecimalPipe, DialogModule],
   providers: [PreventaInstalacionFacade],
   templateUrl: './preventa-instalacion-panel.component.html',
   styleUrl: './preventa-instalacion-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class PreventaInstalacionPanelComponent implements OnInit {
+export class PreventaInstalacionPanelComponent {
   protected readonly facade = inject(PreventaInstalacionFacade);
+  protected readonly pagoPorVenta = PAGO_POR_VENTA;
+  protected readonly reglaCuotas = (Object.keys(CUOTA_SEMANAL) as ModalidadContrato[])
+    .map(m => `${MODALIDAD_LABELS[m]}: ${CUOTA_SEMANAL[m]}`)
+    .join(' · ');
 
-  ngOnInit(): void {
-    this.facade.cargar();
+  protected seleccionarProveedor(regla: ProveedorSemanal): void {
+    this.facade.seleccionarProveedor(regla);
   }
 
-  protected onPeriodoChange(value: 'dia' | 'semana' | 'mes'): void {
-    this.facade.periodo.set(value);
-  }
-
-  protected onProveedorChange(value: number | null): void {
-    this.facade.seleccionarProveedor(value);
-  }
-
-  protected onAsesorChange(value: string): void {
-    this.facade.seleccionarAsesor(value ? Number(value) : null);
+  /** "Sáb 12/12" */
+  protected diaCorto(iso: string): string {
+    const [y, m, d] = iso.split('-').map(Number);
+    return `${DIAS[new Date(y, m - 1, d).getDay()]} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
   }
 
   protected fecha(value: string | null): string {
@@ -41,7 +57,39 @@ export class PreventaInstalacionPanelComponent implements OnInit {
     return `${day}/${month}/${year}`;
   }
 
-  protected texto(value: string | null): string {
+  protected texto(value: string | null | undefined): string {
     return value?.trim() || '—';
+  }
+
+  /** "Semi Full", "Part → Semi" o "Sin contrato". */
+  protected modalidadResumen(a: AsesorSemanaVM): string {
+    if (a.tramos.length === 0) return 'Sin contrato';
+    if (a.tramos.length === 1) return MODALIDAD_LABELS[a.tramos[0].modalidad];
+    const secuencia: ModalidadContrato[] = [];
+    for (const t of a.tramos) {
+      if (secuencia[secuencia.length - 1] !== t.modalidad) secuencia.push(t.modalidad);
+    }
+    return secuencia.map(m => MODALIDAD_CORTA[m]).join(' → ');
+  }
+
+  /** "3 + 4 d" (cambio de modalidad) o "5 de 7 d" (ingreso/cese). */
+  protected diasProrrateo(a: AsesorSemanaVM): string {
+    const dias = a.tramos.map(t => t.dias).join(' + ');
+    return a.diasConContrato < 7 ? `${dias} de 7 d` : `${dias} d`;
+  }
+
+  protected detalleModalidad(a: AsesorSemanaVM): string | null {
+    if (a.tramos.length === 0) return 'Sin contrato vigente en esta semana';
+    if (!a.prorrateado) return null;
+    const lineas = a.tramos.map(t =>
+      `${MODALIDAD_LABELS[t.modalidad]}: ${this.diaCorto(t.desde)} – ${this.diaCorto(t.hasta)} (${t.dias} d)`
+    );
+    if (a.diasConContrato < 7) lineas.push(`Sin contrato: ${7 - a.diasConContrato} d`);
+    return lineas.join('\n');
+  }
+
+  /** Ventas mínimas para cumplir (las ventas son enteras). */
+  protected cuotaMinima(cuota: number): number {
+    return Math.ceil(cuota - 1e-9);
   }
 }
