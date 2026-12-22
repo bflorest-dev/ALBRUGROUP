@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { forkJoin, of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { map, switchMap } from 'rxjs/operators';
 import {
   AdminComisionVentaService,
   ComisionVentaAuditEstado,
@@ -11,7 +11,8 @@ import {
   ModalidadMesResponse,
   ModalidadTramo
 } from '../services/admin-comision-venta.service';
-import { ResumenMensualResponse } from '../../../shared/models/schedule/resumen-mensual-response';
+import { FaltasTardanzas, resumirFaltasTardanzas } from '../../../shared/utils/asistencia-faltas-tardanzas';
+import { formatLocalDate, localToday } from '../../../shared/utils/metrics-period';
 
 // ── Tipos de modalidad ──
 export type Modalidad = 'PART_TIME' | 'FULL_TIME' | 'SEMI_FULL' | 'SUPER_FULL';
@@ -48,6 +49,7 @@ export interface AsesorCorteVM {
   comisionBruta: number;
   faltas: number;
   pctDsctoFaltas: number;
+  /** Minutos de retraso del mes, SIN tolerancia (en la web se llama "Tardanza"). */
   minutosTardanza: number;
   pctDsctoTardanzas: number;
   comisionFinal: number;
@@ -129,7 +131,8 @@ export class AdminComisionVentaFacade {
   private readonly _mes = signal<{ anio: number; mes: number } | null>(null);
   private readonly _response = signal<ComisionVentaResponse | null>(null);
   private readonly _responseClaro = signal<ComisionVentaResponse | null>(null);
-  private readonly _asistenciaMap = signal<Map<string, ResumenMensualResponse>>(new Map());
+  /** Faltas y tardanzas por `${idEmpleado}_${anio}_${mes}`, calculadas en vivo del detalle diario. */
+  private readonly _asistenciaMap = signal<Map<string, FaltasTardanzas>>(new Map());
   private readonly _modalidadMap = signal<Map<string, ModalidadMesResponse>>(new Map());
   /** Contratos de cada asesor en el MES DE COMISIÓN (solo para conocer la fecha de baja). */
   private readonly _contratoMesComision = signal<Map<number, ModalidadMesResponse>>(new Map());
@@ -415,18 +418,24 @@ export class AdminComisionVentaFacade {
         const allIds = uniqueIdsFromBoth(win.cortes, claro.cortes);
         if (allIds.length === 0) return of(null);
 
-        const asistencia$ = win.cortes.map(c =>
-          this.service.obtenerResumenAsistenciaBulk(allIds, c.anioAsistencia, c.mesAsistencia).pipe(
-            map(resumenes => ({ corte: c, resumenes })),
-            catchError(() => of({ corte: c, resumenes: [] as ResumenMensualResponse[] }))
-          )
-        );
-
-        // Modalidad desde el HISTORIAL DE CONTRATOS: una llamada bulk por mes de asistencia.
-        // Si falla, se propaga el error (no se calcula con modalidad vacía en silencio).
         const mesesAsistencia = [...new Map(win.cortes.map(c =>
           [`${c.anioAsistencia}_${c.mesAsistencia}`, { anio: c.anioAsistencia, mes: c.mesAsistencia }]
         )).values()];
+
+        // Faltas y tardanzas EN VIVO desde el detalle diario: la misma fuente y reglas que el tab
+        // Asistencia de /app/personal. No se usa el resumen mensual guardado porque queda desactualizado
+        // cuando se registran permisos o se corrigen marcaciones después del cierre del mes.
+        // Si falla, se propaga el error (no se calcula sin descuentos en silencio).
+        const asistencia$ = mesesAsistencia.map(m => {
+          const desde = formatLocalDate(new Date(m.anio, m.mes - 1, 1));
+          const hasta = formatLocalDate(new Date(m.anio, m.mes, 0));
+          return this.service.obtenerDetalleAsistencia(allIds, desde, hasta).pipe(
+            map(detalle => ({ ...m, detalle }))
+          );
+        });
+
+        // Modalidad desde el HISTORIAL DE CONTRATOS: una llamada bulk por mes de asistencia.
+        // Si falla, se propaga el error (no se calcula con modalidad vacía en silencio).
         const modalidades$ = mesesAsistencia.map(m =>
           this.service.obtenerModalidadesMes(allIds, m.anio, m.mes).pipe(
             map(resp => ({ ...m, resp }))
@@ -441,10 +450,11 @@ export class AdminComisionVentaFacade {
 
         return forkJoin([forkJoin(asistencia$), forkJoin(modalidades$), contratoMes$, contratoSiguiente$]).pipe(
           map(([asistResults, modalidadResults, contratoMesResp, contratoSigResp]) => {
-            const asistMap = new Map<string, ResumenMensualResponse>();
-            for (const { corte, resumenes } of asistResults) {
-              for (const r of resumenes) {
-                asistMap.set(`${r.idEmpleado}_${corte.anioAsistencia}_${corte.mesAsistencia}`, r);
+            const hoy = localToday();
+            const asistMap = new Map<string, FaltasTardanzas>();
+            for (const { anio, mes, detalle } of asistResults) {
+              for (const e of detalle.empleados) {
+                asistMap.set(`${e.idEmpleado}_${anio}_${mes}`, resumirFaltasTardanzas(e.dias, hoy));
               }
             }
             const modMap = new Map<string, ModalidadMesResponse>();
@@ -480,12 +490,13 @@ export class AdminComisionVentaFacade {
 function calcularComisionAsesor(
   a: { idAsesor: number; nombreAsesor: string; ventasTotales: number; ventasCorte: number; ventasLima: number },
   modMes: ModalidadMesResponse | null,
-  resumen: ResumenMensualResponse | null,
+  asistencia: FaltasTardanzas | null,
   cfg: ComisionConfig,
   proveedor: 'WIN' | 'CLARO'
 ): AsesorCorteVM {
-  const faltas = resumen?.diasFalta ?? 0;
-  const minutosTardanza = resumen?.minutosTardanza ?? 0;
+  const faltas = asistencia?.faltas ?? 0;
+  // En comisiones la "tardanza" es el RETRASO crudo, sin tolerancia (decisión del negocio).
+  const minutosTardanza = asistencia?.minutosRetraso ?? 0;
   // WIN: solo ventas Lima del corte; CLARO: todas las zonas del corte
   const ventasValidas = proveedor === 'WIN' ? a.ventasLima : a.ventasCorte;
   const tramos = modMes?.tramos ?? [];

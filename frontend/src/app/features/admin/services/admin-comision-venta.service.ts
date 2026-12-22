@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_CONSTANTS } from '../../../core/constants/api.constants';
 import { PageResponse } from '../../../shared/models/common/page-response';
-import { ResumenMensualResponse } from '../../../shared/models/schedule/resumen-mensual-response';
+import { CumplimientoDetalleResponse } from '../../../shared/models/schedule/cumplimiento-response';
 
 export interface ComisionVentaAsesor {
   idAsesor: number;
@@ -115,14 +115,14 @@ export class AdminComisionVentaService {
     );
   }
 
-  obtenerResumenAsistenciaBulk(ids: number[], anio: number, mes: number): Observable<ResumenMensualResponse[]> {
-    const params = new HttpParams()
-      .set('ids', ids.join(','))
-      .set('anio', anio)
-      .set('mes', mes);
-    return this.http.get<ResumenMensualResponse[]>(
-      `${this.scheduleUrl}/asistencia/reporte-mensual/bulk`,
-      { params }
+  /**
+   * Detalle diario de cumplimiento (la misma fuente que el tab Asistencia de /app/personal), para
+   * calcular faltas y tardanzas en vivo con las mismas reglas.
+   */
+  obtenerDetalleAsistencia(ids: number[], desde: string, hasta: string): Observable<CumplimientoDetalleResponse> {
+    return this.http.post<CumplimientoDetalleResponse>(
+      `${this.scheduleUrl}/revision/asistencia/cumplimiento/detalle`,
+      { empleadoIds: ids, desde, hasta }
     );
   }
 
