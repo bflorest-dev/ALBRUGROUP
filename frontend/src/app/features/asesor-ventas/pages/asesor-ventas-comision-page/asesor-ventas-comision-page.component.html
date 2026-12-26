@@ -1,0 +1,250 @@
+<section class="comision-page">
+  <article class="poster">
+    <header class="poster-head">
+      <div>
+        <p class="eyebrow">Rendimiento</p>
+        <h2 class="poster-title">Mi Comisión</h2>
+        <p class="poster-sub">Lo que vas comisionando y lo que cobrarás de forma estimada</p>
+      </div>
+      @if (semana() || mes()) {
+        <div class="poster-total" aria-live="polite">
+          <span class="poster-total__label">Semana + mes en pantalla</span>
+          <span class="poster-total__value">{{ totalEstimado() }}</span>
+        </div>
+      }
+    </header>
+
+    <div class="ledger">
+      <!-- ── Comisión semanal ── -->
+      <section class="cobro" aria-labelledby="cobro-semanal" [attr.aria-busy]="facade.semanalLoading()">
+        <header class="cobro-head">
+          <div class="cobro-head__text">
+            <h3 id="cobro-semanal" class="cobro-title">Comisión semanal</h3>
+            @if (semana(); as s) {
+              <p class="cobro-period">
+                {{ s.rango }}
+                <span class="tag" [class.tag--live]="s.enCurso">{{ s.enCurso ? 'En curso' : 'Cerrada' }}</span>
+              </p>
+            }
+          </div>
+          <nav class="stepper" aria-label="Cambiar semana">
+            <button type="button" class="stepper__btn" (click)="facade.semanaAnterior()"
+                    [disabled]="!facade.semanal() || facade.semanalLoading()" aria-label="Semana anterior">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+            <button type="button" class="stepper__today" (click)="facade.semanaActual()"
+                    [disabled]="facade.semanalLoading() || (semana()?.enCurso ?? true)" aria-label="Ir a la semana actual">Semana</button>
+            <button type="button" class="stepper__btn" (click)="facade.semanaSiguiente()"
+                    [disabled]="facade.semanalLoading() || (semana()?.enCurso ?? true)" aria-label="Semana siguiente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </button>
+          </nav>
+        </header>
+
+        @if (facade.semanalError()) {
+          <div class="notice notice--error" role="alert">
+            <p>{{ facade.semanalError() }}</p>
+            <button type="button" class="link-btn" (click)="facade.cargarSemanal(facade.semanal()?.semanaInicio)">Reintentar</button>
+          </div>
+        } @else if (semana(); as s) {
+          <div class="cobro-body" [class.is-stale]="facade.semanalLoading()">
+            <div class="amount">
+              <span class="amount__value" [class.amount__value--zero]="s.pagoCero">{{ s.pago }}</span>
+              <span class="amount__caption">
+                @if (s.formula) {
+                  {{ s.formula }} · {{ s.enCurso ? 'estimado al cierre' : 'a cobrar' }}
+                } @else if (s.potencial) {
+                  Si llegas a la cuota esta semana: <strong>{{ s.potencial }}</strong>
+                } @else {
+                  {{ s.enCurso ? 'Estimado al cierre' : 'Sin pago esta semana' }}
+                }
+              </span>
+            </div>
+
+            @if (s.cuota !== null) {
+              <div class="meter" role="img"
+                   [attr.aria-label]="s.ventas + ' ventas de la semana, cuota ' + s.cuota + (s.pendientes ? ', ' + s.pendientes + ' por instalar' : '')">
+                <div class="meter__track">
+                  <span class="meter__fill" [class.meter__fill--met]="s.cumpleCuota" [style.width.%]="s.pctVentas"></span>
+                  @if (s.pctPendientes > 0) {
+                    <span class="meter__pending" [style.left.%]="s.pctVentas" [style.width.%]="s.pctPendientes"></span>
+                  }
+                  @if (s.pctCuota !== null) {
+                    <span class="meter__goal" [style.left.%]="s.pctCuota"></span>
+                  }
+                </div>
+                @if (s.pctCuota !== null) {
+                  <span class="meter__goal-label" [style.left.%]="s.pctCuota">Cuota {{ s.cuota }}</span>
+                }
+              </div>
+            }
+
+            <p class="status" [class.status--met]="s.cumpleCuota" [class.status--warn]="s.excluido">{{ s.estado }}</p>
+
+            <dl class="figures">
+              <div><dt>Cuentan</dt><dd>{{ s.ventas }}</dd></div>
+              <div><dt>{{ s.enCurso ? 'Por instalar' : 'Sin instalar' }}</dt><dd [class.dd--wait]="s.pendientes > 0 && s.enCurso">{{ s.pendientes }}</dd></div>
+              <div><dt>Instaladas fuera de semana</dt><dd>{{ s.noCumplen }}</dd></div>
+              <div><dt>Preventas de la semana</dt><dd>{{ s.total }}</dd></div>
+            </dl>
+
+            @if (s.contrato; as k) {
+              <dl class="terms">
+                <div><dt>Contrato</dt><dd>{{ k.modalidad }}</dd></div>
+                <div>
+                  <dt>Cuota semanal</dt>
+                  <dd>{{ k.cuota }} {{ k.cuota === 1 ? 'venta' : 'ventas' }}@if (k.ajustada) {<span class="terms__note" title="Tu contrato no cubre todo el periodo">ajustada a tus días</span>}</dd>
+                </div>
+              </dl>
+            }
+
+            @if (s.leads.length > 0) {
+              <details class="leads">
+                <summary>Ver las {{ s.leads.length }} preventas de la semana</summary>
+                <table class="leads-table">
+                  <thead>
+                    <tr><th scope="col">Cliente</th><th scope="col">Preventa</th><th scope="col">Instalación</th><th scope="col">Estado</th></tr>
+                  </thead>
+                  <tbody>
+                    @for (l of s.leads; track l.id) {
+                      <tr>
+                        <td class="leads-table__name">{{ l.cliente }}</td>
+                        <td class="num">{{ l.preventa }}</td>
+                        <td class="num">{{ l.instalacion }}</td>
+                        <td><span class="chip" [attr.data-tone]="l.tone">{{ l.estado }}</span></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </details>
+            } @else {
+              <p class="quiet">No tienes preventas registradas en esta semana.</p>
+            }
+          </div>
+        } @else {
+          <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+        }
+      </section>
+
+      <!-- ── Comisión mensual ── -->
+      <section class="cobro" aria-labelledby="cobro-mensual" [attr.aria-busy]="facade.mensualLoading()">
+        <header class="cobro-head">
+          <div class="cobro-head__text">
+            <h3 id="cobro-mensual" class="cobro-title">Comisión mensual</h3>
+            @if (mes(); as m) {
+              <p class="cobro-period">
+                {{ m.etiqueta }}
+                <span class="tag" [class.tag--live]="m.estimado">{{ m.estimado ? 'Estimado' : 'Cerrado' }}</span>
+              </p>
+            }
+          </div>
+          <nav class="stepper" aria-label="Cambiar mes">
+            <button type="button" class="stepper__btn" (click)="facade.mesAnterior()"
+                    [disabled]="!facade.mensual() || facade.mensualLoading()" aria-label="Mes anterior">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+            <button type="button" class="stepper__today" (click)="facade.mesActual()"
+                    [disabled]="facade.mensualLoading() || (mes()?.estimado ?? true)" aria-label="Ir al mes actual">Mes</button>
+            <button type="button" class="stepper__btn" (click)="facade.mesSiguiente()"
+                    [disabled]="facade.mensualLoading() || (mes()?.estimado ?? true)" aria-label="Mes siguiente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </button>
+          </nav>
+        </header>
+
+        @if (facade.mensualError()) {
+          <div class="notice notice--error" role="alert">
+            <p>{{ facade.mensualError() }}</p>
+            <button type="button" class="link-btn" (click)="facade.cargarMensual(facade.mensual()?.mesComision)">Reintentar</button>
+          </div>
+        } @else if (mes(); as m) {
+          <div class="cobro-body" [class.is-stale]="facade.mensualLoading()">
+            <div class="amount">
+              <span class="amount__value" [class.amount__value--zero]="m.finalCero">{{ m.final }}</span>
+              <span class="amount__caption">
+                @if (m.descuentos) {
+                  {{ m.bruta }} bruto − {{ m.descuentos }} de descuentos
+                } @else {
+                  Suma de tus dos cortes{{ m.estimado ? ' · la validez de las ventas aún puede cambiar' : '' }}
+                }
+              </span>
+            </div>
+
+            @if (m.excluido) {
+              <p class="status status--warn">
+                Tu contrato terminó{{ m.fechaBaja ? ' el ' + m.fechaBaja : '' }}: no entras en la comisión de {{ m.etiqueta }}.
+              </p>
+            }
+
+            <ol class="cortes">
+              @for (c of m.cortes; track c.key) {
+                <li class="corte">
+                  <header class="corte-head">
+                    <h4 class="corte-title">{{ c.titulo }}</h4>
+                    <span class="corte-prov">{{ c.proveedor }}</span>
+                    <span class="corte-final" [class.corte-final--zero]="c.finalCero">{{ c.final }}</span>
+                  </header>
+
+                  @if (c.sinContrato) {
+                    <p class="quiet">{{ c.estado }}</p>
+                  } @else {
+                    <div class="meter meter--tiers" role="img"
+                         [attr.aria-label]="c.ventasTotales + ' ventas en el corte, cuota ' + c.cuota">
+                      <div class="meter__track">
+                        <span class="meter__fill" [class.meter__fill--met]="c.cumpleCuota" [style.width.%]="c.pctAvance"></span>
+                        @for (t of c.tiers; track t.ventas) {
+                          <span class="meter__tick" [class.meter__tick--on]="t.alcanzado" [style.left.%]="t.pos"></span>
+                        }
+                      </div>
+                      <span class="meter__count" [style.left.%]="c.pctAvance">{{ c.ventasTotales }}</span>
+                    </div>
+
+                    <ul class="tiers" aria-label="Tramos de pago por venta">
+                      @for (t of c.tiers; track t.ventas; let first = $first) {
+                        <li class="tier" [class.tier--on]="t.alcanzado" [class.tier--current]="t.actual">
+                          <span class="tier__from">{{ first ? 'Cuota ' : '' }}{{ t.ventas }}+</span>
+                          <span class="tier__pay">{{ t.factor }}</span>
+                        </li>
+                      }
+                    </ul>
+
+                    <p class="status" [class.status--met]="c.cumpleCuota">{{ c.estado }}</p>
+
+                    <dl class="calc">
+                      <div>
+                        <dt>Ventas que pagan <small>{{ c.criterio }}</small></dt>
+                        <dd>{{ c.cumpleCuota ? c.ventasValidas + ' × ' + c.factor : c.ventasValidas + ' · sin cuota' }}</dd>
+                        <dd class="calc__amount">{{ c.bruta }}</dd>
+                      </div>
+                      <div>
+                        <dt>Faltas</dt>
+                        <dd>{{ c.faltas }}</dd>
+                        <dd class="calc__amount" [class.calc__amount--minus]="c.pctFaltas > 0">−{{ c.pctFaltas }}%</dd>
+                      </div>
+                      <div>
+                        <dt>Tardanza <small>minutos de retraso del mes</small></dt>
+                        <dd>{{ c.minutosTardanza }} min</dd>
+                        <dd class="calc__amount" [class.calc__amount--minus]="c.pctTardanzas > 0">−{{ c.pctTardanzas }}%</dd>
+                      </div>
+                    </dl>
+                    @if (c.contrato; as k) {
+                      <dl class="terms">
+                        <div><dt>Contrato</dt><dd>{{ k.modalidad }}</dd></div>
+                        <div>
+                          <dt>Cuota del corte</dt>
+                          <dd>{{ k.cuota }} {{ k.cuota === 1 ? 'venta' : 'ventas' }}@if (k.ajustada) {<span class="terms__note" title="Tu contrato no cubre todo el periodo">ajustada a tus días</span>}</dd>
+                        </div>
+                      </dl>
+                    }
+                  }
+                </li>
+              }
+            </ol>
+          </div>
+        } @else {
+          <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+        }
+      </section>
+    </div>
+  </article>
+</section>

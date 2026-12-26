@@ -35,6 +35,7 @@ import { ProyeccionVentasService } from '../../services/proyeccion-ventas.servic
 import { LeadRealtimeService } from '../../../features/preventa/services/lead-realtime.service';
 import { ProyeccionBannerData } from '../../../shared/components/top-banner/top-banner.component';
 import { LeadMeritoCorreccionDrawerComponent } from '../../../shared/components/lead-merito-correccion-drawer/lead-merito-correccion-drawer.component';
+import { MyScheduleDrawerComponent } from '../../../shared/components/my-schedule-drawer/my-schedule-drawer.component';
 import { AdminSidebarV2Component } from './admin-sidebar-v2.component';
 import { SidebarDomainDefinition, SidebarItem, SidebarRoleModeOption, SidebarTeamOption } from './sidebar-item.model';
 import { sidebarDomainsForRole } from './sidebar-v2.config';
@@ -183,6 +184,7 @@ export function buildAdminRecruitmentNavigation(): SidebarItem[] {
     RouterOutlet,
     TopBannerComponent,
     LeadMeritoCorreccionDrawerComponent,
+    MyScheduleDrawerComponent,
     AdminSidebarV2Component,
     SidebarAttendancePickerComponent
   ],
@@ -195,6 +197,7 @@ export class PrivateLayoutComponent implements AfterViewInit {
   @ViewChild('mobileAttendancePicker') private mobileAttendancePicker?: SidebarAttendancePickerComponent;
   @ViewChild(AdminSidebarV2Component) private sidebarV2?: AdminSidebarV2Component;
   @ViewChild(LeadMeritoCorreccionDrawerComponent) private meritoDrawer?: LeadMeritoCorreccionDrawerComponent;
+  @ViewChild(MyScheduleDrawerComponent) private myScheduleDrawer?: MyScheduleDrawerComponent;
   protected readonly attendanceFacade = inject(AttendanceFacade);
   private readonly authSessionService = inject(AuthSessionService);
   private readonly attendanceRealtimeService = inject(AttendanceRealtimeService);
@@ -467,7 +470,10 @@ export class PrivateLayoutComponent implements AfterViewInit {
     }
 
     if (activeRole === 'ASESOR_VENTAS' || activeRole === 'OJT') {
-      const items = [
+      // Sección 1 (Gestión comercial): solo la plataforma de gestión.
+      // Sección 2 (Rendimiento): Comisión (solo ASESOR_VENTAS; OJT no comisiona) y Ventas.
+      // El horario/asistencia del empleado se trabaja como funcionalidad común a todos los roles.
+      return [
         {
           domainId: 'workspace',
           label: 'Plataforma',
@@ -475,31 +481,23 @@ export class PrivateLayoutComponent implements AfterViewInit {
           icon: 'pi pi-desktop',
           exact: true
         },
-        {
-          domainId: 'workspace',
-          label: 'Mis Preventas',
-          route: '/app/asesor-ventas/mis-preventas',
-          icon: 'pi pi-check-square',
-          exact: true
-        },
+        ...(activeRole === 'ASESOR_VENTAS'
+          ? [{
+              domainId: 'insights',
+              label: 'Comisión',
+              route: '/app/asesor-ventas/comision',
+              icon: 'pi pi-wallet',
+              exact: true
+            }]
+          : []),
         {
           domainId: 'insights',
-          label: 'Métricas',
-          route: '/app/asesor-ventas/metricas',
-          icon: 'pi pi-chart-bar',
+          label: 'Ventas',
+          route: '/app/asesor-ventas/ventas',
+          icon: 'pi pi-chart-line',
           exact: true
         }
       ];
-      if (activeRole === 'ASESOR_VENTAS') {
-        items.splice(2, 0, {
-          domainId: 'workspace',
-          label: 'Horario',
-          route: '/app/asesor-ventas/horario',
-          icon: 'pi pi-calendar',
-          exact: true
-        });
-      }
-      return items;
     }
 
     if (activeRole === 'SUPERVISOR_VENTAS') {
@@ -865,6 +863,11 @@ export class PrivateLayoutComponent implements AfterViewInit {
       localStorage.setItem(STORAGE_KEYS.adminDeleteLeadsVisible, String(nextValue));
       return nextValue;
     });
+  }
+
+  protected openMySchedule(): void {
+    this.mobileMenuOpen.set(false);
+    this.myScheduleDrawer?.open();
   }
 
   protected openMeritoCorrection(): void {

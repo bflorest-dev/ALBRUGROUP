@@ -1,7 +1,6 @@
 package pe.albrugroup.lead_service.service;
 
 import jakarta.persistence.EntityManager;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.Session;
 import org.springframework.stereotype.Service;
@@ -14,9 +13,7 @@ import pe.albrugroup.lead_service.entity.enums.Etapa;
 import pe.albrugroup.lead_service.entity.request.RegistrarEventoRequest;
 import pe.albrugroup.lead_service.exception.BadRequestException;
 import pe.albrugroup.lead_service.exception.NotFoundException;
-import pe.albrugroup.lead_service.repository.EquipoProveedorRepository;
 import pe.albrugroup.lead_service.repository.LeadRepository;
-import pe.albrugroup.lead_service.security.EquipoFilterInterceptor;
 import pe.albrugroup.lead_service.entity.request.PageRequest;
 import pe.albrugroup.lead_service.entity.response.DashboardVentaResponse.EnfoqueDia;
 import pe.albrugroup.lead_service.entity.response.DashboardVentaResponse.ProveedorRef;
@@ -31,9 +28,7 @@ import pe.albrugroup.lead_service.entity.response.ProyeccionVentasResponse;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Métricas de VENTA acotadas al asesor autenticado (MIS PREVENTAS V2). Análogo a
@@ -59,8 +54,7 @@ public class MisPreventasV2Service {
     private final EventoService eventoService;
     private final CurrentUser currentUser;
     private final EntityManager entityManager;
-    private final EquipoProveedorRepository equipoProveedorRepository;
-    private final HttpServletRequest request;
+    private final ProveedorAsesorResolver proveedorAsesorResolver;
 
     /**
      * Cuadrante: {@code delDia} + {@code delMes} + embudo mensual de conversiones.
@@ -71,7 +65,7 @@ public class MisPreventasV2Service {
     public MisPreventasV2Response obtenerCuadrante(String mes) {
         desactivarEquipoFilter();
         Long idAsesor = currentUser.empleadoID();
-        ProveedorRef proveedor = resolverProveedorAsesor();
+        ProveedorRef proveedor = proveedorAsesorResolver.resolver();
         Long idProveedor = proveedor.id();
 
         YearMonth yearMonth = mes != null ? YearMonth.parse(mes) : YearMonth.from(OperationalDateTime.currentMonth());
@@ -142,7 +136,7 @@ public class MisPreventasV2Service {
             String mes, String search, String groupBy, PageRequest pageRequest) {
         desactivarEquipoFilter();
         Long idAsesor = currentUser.empleadoID();
-        Long idProveedor = resolverProveedorAsesor().id();
+        Long idProveedor = proveedorAsesorResolver.resolver().id();
 
         YearMonth yearMonth = mes != null ? YearMonth.parse(mes) : YearMonth.from(OperationalDateTime.currentMonth());
         LocalDate hoy = OperationalDateTime.today();
@@ -183,42 +177,6 @@ public class MisPreventasV2Service {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────────────────────
-
-    /**
-     * Proveedor que gestiona el asesor: el de su equipo activo (header {@code X-Equipo-Id} si es uno de sus
-     * equipos) o, sin header, el de sus equipos. Regla de negocio: un asesor gestiona UN solo proveedor; si
-     * por configuración resultara más de uno se toma el primero por nombre (determinista). Sin proveedor →
-     * 403 explícito en vez de mostrar métricas vacías que parezcan reales.
-     */
-    private ProveedorRef resolverProveedorAsesor() {
-        List<Long> equipos = currentUser.equipos();
-        if (equipos == null || equipos.isEmpty()) {
-            throw new ForbiddenException("No tienes un equipo asignado. Contacta a tu supervisor.");
-        }
-        Long activo = equipoActivoHeader();
-        List<Long> efectivos = activo != null && equipos.contains(activo) ? List.of(activo) : equipos;
-        return equipoProveedorRepository.findByIdEquipoIn(efectivos).stream()
-                .map(ep -> ep.getProveedor())
-                .filter(Objects::nonNull)
-                .distinct()
-                .sorted(Comparator.comparing(pr -> pr.getNombre(), Comparator.nullsLast(String::compareTo)))
-                .map(pr -> new ProveedorRef(pr.getId(), pr.getNombre()))
-                .findFirst()
-                .orElseThrow(() -> new ForbiddenException(
-                        "Tu equipo no tiene un proveedor asignado. Contacta a tu supervisor."));
-    }
-
-    private Long equipoActivoHeader() {
-        String raw = request.getHeader(EquipoFilterInterceptor.HEADER_EQUIPO);
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            return Long.parseLong(raw.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
 
     @Transactional(readOnly = true)
     public ProyeccionVentasResponse proyeccionAsesor() {

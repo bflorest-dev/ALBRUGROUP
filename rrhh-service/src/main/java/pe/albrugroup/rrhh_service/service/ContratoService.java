@@ -16,6 +16,7 @@ import pe.albrugroup.rrhh_service.entity.request.PageRequest;
 import pe.albrugroup.rrhh_service.entity.request.contrato.ActualizarContratoVigenteRequest;
 import pe.albrugroup.rrhh_service.entity.request.contrato.RegistrarContratoRequest;
 import pe.albrugroup.rrhh_service.entity.response.ContratoResponse;
+import pe.albrugroup.rrhh_service.entity.response.MiCategoriaPersonalResponse;
 import pe.albrugroup.rrhh_service.entity.response.ContratoPlanillaResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoBancoResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoPlanillaResponse;
@@ -82,6 +83,14 @@ public class ContratoService implements IContrato {
                 .findContratoVigenteByEmpleadoId(idEmpleado, LocalDate.now())
                 .orElseThrow(() -> new NotFoundException(Contrato.class, idEmpleado));
         return mapper.toResponse(contrato);
+    }
+
+    @Transactional(readOnly = true) @Override
+    public MiCategoriaPersonalResponse getMiCategoriaPersonal(Long idEmpleado) {
+        return new MiCategoriaPersonalResponse(contratoRepository
+                .findContratoVigenteByEmpleadoId(idEmpleado, LocalDate.now())
+                .map(Contrato::getCategoriaPersonal)
+                .orElse(null));
     }
 
     @Override

@@ -95,13 +95,13 @@ const salesConfig: SidebarV2RoleConfig = {
     {
       id: 'workspace',
       label: 'Gestión comercial',
-      description: 'Bandeja, preventas y jornada operativa',
+      description: 'Bandeja y gestión de leads',
       icon: 'ti ti-shopping-cart'
     },
     {
       id: 'insights',
       label: 'Rendimiento',
-      description: 'Métricas de la gestión comercial',
+      description: 'Seguimiento de tus ventas',
       icon: 'ti ti-chart-bar'
     }
   ]

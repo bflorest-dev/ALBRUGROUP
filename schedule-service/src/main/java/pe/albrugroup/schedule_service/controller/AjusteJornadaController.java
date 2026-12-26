@@ -9,6 +9,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
+import pe.albrugroup.schedule_service.configuration.CurrentUser;
+import pe.albrugroup.schedule_service.exception.ForbiddenException;
 import pe.albrugroup.schedule_service.entity.request.horario.AjusteJornadaRequest;
 import pe.albrugroup.schedule_service.entity.response.horario.AjusteJornadaResponse;
 import pe.albrugroup.schedule_service.entity.response.horario.JornadaEfectivaPeriodoResponse;
@@ -26,6 +28,7 @@ import java.util.List;
 public class AjusteJornadaController {
 
     private final AjusteJornadaService service;
+    private final CurrentUser currentUser;
 
     @GetMapping("/jornada-efectiva")
     @PreAuthorize("hasAnyAuthority('READ_HORARIOS','READ_HORARIOS_SELF','UPDATE_HORARIOS')")
@@ -33,6 +36,7 @@ public class AjusteJornadaController {
             @PathVariable @Positive Long idEmpleado,
             @RequestParam(required = false) LocalDate fecha
     ) {
+        validarAlcanceLectura(idEmpleado);
         return ResponseEntity.ok(service.getJornada(idEmpleado, fecha));
     }
 
@@ -43,6 +47,7 @@ public class AjusteJornadaController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta
     ) {
+        validarAlcanceLectura(idEmpleado);
         return ResponseEntity.ok(service.getJornadaPeriodo(idEmpleado, desde, hasta));
     }
 
@@ -90,5 +95,16 @@ public class AjusteJornadaController {
     ) {
         service.restablecerDia(idEmpleado, fecha);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * READ_HORARIOS_SELF (todos los roles lo tienen, V73 de auth) solo habilita la jornada PROPIA; la de otro
+     * empleado exige READ_HORARIOS o UPDATE_HORARIOS.
+     */
+    private void validarAlcanceLectura(Long idEmpleado) {
+        if (currentUser.tienePermiso("READ_HORARIOS") || currentUser.tienePermiso("UPDATE_HORARIOS")) return;
+        if (!idEmpleado.equals(currentUser.empleadoID())) {
+            throw new ForbiddenException("Solo puedes consultar tu propia jornada");
+        }
     }
 }

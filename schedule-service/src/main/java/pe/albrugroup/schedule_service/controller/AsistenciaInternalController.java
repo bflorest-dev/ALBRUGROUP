@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pe.albrugroup.schedule_service.entity.request.asistencia.PresenciaEventoRequest;
 import pe.albrugroup.schedule_service.entity.request.asistencia.BillingIncidenciasRequest;
+import pe.albrugroup.schedule_service.entity.request.asistencia.ConsultaCumplimientoRequest;
+import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDetalleResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.BillingEmpleadoIncidenciasResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.DetalleAsistenciaResponse;
 import pe.albrugroup.schedule_service.service.BillingIncidenciasService;
@@ -61,5 +63,17 @@ public class AsistenciaInternalController {
         return ResponseEntity.ok(
                 billingIncidenciasService.obtenerIncidencias(request.anio(), request.mes(), request.empleados())
         );
+    }
+
+    /**
+     * Detalle diario de cumplimiento (misma fuente que /revision/asistencia/cumplimiento/detalle) para
+     * lead-service: calcula faltas y tardanzas de "Mi comision" del asesor sin darle READ_ASISTENCIAS_CUMPLIMIENTO.
+     */
+    @PostMapping("/cumplimiento/detalle")
+    @PreAuthorize("hasAuthority('SERVICE_INTERNAL')")
+    public ResponseEntity<CumplimientoDetalleResponse> obtenerCumplimientoDetalle(
+            @Valid @RequestBody ConsultaCumplimientoRequest request
+    ) {
+        return ResponseEntity.ok(asistenciaService.getCumplimientoDetalle(request));
     }
 }

@@ -354,6 +354,21 @@ public class AsistenciaService implements IAsistencia {
 
     @Override
     @Transactional(readOnly = true)
+    public CumplimientoDetalleEmpleadoResponse getMiCumplimientoMes(Integer anio, Integer mes) {
+        Long idEmpleado = currentUser.empleadoID();
+        YearMonth periodo = resolvePeriodoMensual(anio, mes);
+        YearMonth actual = OperationalDateTime.currentMonth();
+        if (periodo.isAfter(actual) || periodo.isBefore(actual.minusMonths(1))) {
+            throw new BadRequestException("Solo puedes consultar tu asistencia del mes actual o del mes anterior");
+        }
+        LocalDate desde = periodo.atDay(1);
+        LocalDate hasta = periodo.atEndOfMonth();
+        Map<Long, Map<LocalDate, Asistencia>> asistencias = cargarAsistenciasPorEmpleado(List.of(idEmpleado), desde, hasta);
+        return construirDetalleCumplimientoEmpleado(idEmpleado, desde, hasta, asistencias.getOrDefault(idEmpleado, Map.of()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<EstadoMonitorResponse> getEstadosMonitor(ConsultaMonitoreoRequest request) {
         return attendanceMonitorResolver.getEstadosMonitor(request);
     }

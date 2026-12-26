@@ -1,0 +1,151 @@
+@if (visible()) {
+  <button class="ms-scrim" type="button" aria-label="Cerrar mi horario" (click)="close()"></button>
+  <aside class="ms-drawer" role="dialog" aria-modal="true" aria-labelledby="ms-title">
+    <header class="ms-head">
+      <div class="ms-head__title">
+        <span class="ms-eyebrow">Mi horario</span>
+        <h2 id="ms-title">{{ displayName() || 'Mi asistencia' }}</h2>
+      </div>
+      <div class="ms-head__actions">
+        <nav class="ms-months" aria-label="Mes de consulta">
+          @for (option of monthOptions; track option.value) {
+            <button
+              type="button"
+              class="ms-month"
+              [class.is-active]="month() === option.value"
+              [attr.aria-pressed]="month() === option.value"
+              [disabled]="isLoading()"
+              (click)="selectMonth(option.value)"
+            >{{ option.label }}</button>
+          }
+        </nav>
+        <button class="ms-icon" type="button" aria-label="Cerrar" (click)="close()"><i class="ti ti-x" aria-hidden="true"></i></button>
+      </div>
+    </header>
+
+    <div class="ms-body">
+      @if (error()) {
+        <section class="ms-state ms-state--error" role="alert">
+          <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+          <div><strong>No se pudo cargar tu asistencia</strong><p>{{ error() }}</p></div>
+          <button type="button" class="ms-retry" (click)="retry()">Reintentar</button>
+        </section>
+      } @else if (isLoading()) {
+        <div class="ms-state" role="status"><span class="ms-spinner"></span><span>Cargando…</span></div>
+      } @else {
+        <div class="ms-top">
+          <section class="ms-kpis" aria-label="Resumen del mes">
+            <div class="ms-kpi"><span>Presentes</span><strong>{{ metrics().presentes }}</strong></div>
+            <div class="ms-kpi"><span>Faltas</span><strong [class.is-danger]="metrics().faltas > 0">{{ metrics().faltas }}</strong></div>
+            <div class="ms-kpi"><span>Tardanzas</span><strong [class.is-warning]="metrics().tardanzas > 0">{{ metrics().tardanzas }}</strong></div>
+            <div class="ms-kpi" title="Horas que faltaron para cubrir lo programado en los días ya transcurridos">
+              <span>Balance</span><strong [class.is-danger]="metrics().balance < 0">{{ metrics().balanceLabel }}</strong>
+            </div>
+          </section>
+
+          <section class="ms-schedule" aria-labelledby="ms-schedule-title">
+            <div class="ms-schedule__head">
+              <h3 id="ms-schedule-title">Horario</h3>
+              @if (currentSchedule(); as block) {
+                <span class="ms-chip">{{ block.modalidad }}</span>
+                <small>{{ block.vigencia }}</small>
+              }
+              <button
+                type="button"
+                class="ms-changes-toggle"
+                [class.is-active]="changesOpen()"
+                [attr.aria-expanded]="changesOpen()"
+                aria-controls="ms-changes-panel"
+                (click)="toggleChanges()"
+              >
+                <i class="ti ti-history" aria-hidden="true"></i>
+                Cambios del mes
+                <span class="ms-count">{{ changes().length }}</span>
+              </button>
+            </div>
+            @if (scheduleError()) {
+              <p class="ms-muted">{{ scheduleError() }}</p>
+            } @else if (!weekForm()) {
+              <p class="ms-muted">No tienes un horario asignado en este mes.</p>
+            } @else {
+              <app-schedule-week-editor
+                class="ms-week"
+                [horarioForm]="weekForm()"
+                [perDayLunch]="true"
+                [readOnly]="true"
+                [jornadaPeriodo]="weekPeriod()"
+              />
+            }
+          </section>
+        </div>
+
+        <section class="ms-attendance" aria-labelledby="ms-days-title">
+          <h3 id="ms-days-title">Asistencia</h3>
+          @if (!dayRows().length) {
+            <p class="ms-muted">Aún no hay jornadas registradas este mes.</p>
+          } @else {
+            <div class="ms-days" role="table" aria-labelledby="ms-days-title">
+              <div class="ms-days__head" role="row">
+                <span role="columnheader">Día</span>
+                <span role="columnheader">Estado</span>
+                <span role="columnheader">Programado</span>
+                <span role="columnheader">Marcaciones</span>
+                <span role="columnheader" class="ms-num">Balance</span>
+              </div>
+              @for (row of dayRows(); track row.fecha) {
+                <div class="ms-days__row" role="row">
+                  <span role="cell" class="ms-days__date">{{ row.fechaLabel }}</span>
+                  <span role="cell"><span [class]="'ms-status ms-status--' + row.state">{{ row.stateLabel }}</span></span>
+                  <span role="cell" class="ms-mono">{{ row.programado }}</span>
+                  <span role="cell" class="ms-mono">{{ row.marcaciones }}@if (row.nota) {<small>{{ row.nota }}</small>}</span>
+                  <span role="cell" class="ms-num ms-mono" [class.is-danger]="row.balance < 0">{{ row.balance < 0 ? balanceLabel(row.balance) : '—' }}</span>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        @if (changesOpen()) {
+          <section id="ms-changes-panel" class="ms-changes-panel" aria-labelledby="ms-changes-title">
+            <header class="ms-changes-panel__head">
+              <h3 id="ms-changes-title">Cambios del mes</h3>
+              <button class="ms-icon" type="button" aria-label="Cerrar cambios del mes" (click)="toggleChanges()"><i class="ti ti-x" aria-hidden="true"></i></button>
+            </header>
+            <div class="ms-changes-panel__body">
+              @if (!changes().length) {
+                <p class="ms-muted">Sin cambios a tu horario este mes.</p>
+              } @else {
+                <ul class="ms-changes">
+                  @for (change of changes(); track change.fecha) {
+                    <li>
+                      <span class="ms-changes__date">{{ change.fechaLabel }}</span>
+                      <span class="ms-changes__body">
+                        <strong>{{ change.tipo }}</strong>
+                        <span>{{ change.detalle }}</span>
+                        @if (change.motivo) { <em>{{ change.motivo }}</em> }
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+              @for (block of previousSchedules(); track block.id) {
+                <div class="ms-previous">
+                  <h4>Horario anterior <span class="ms-chip">{{ block.modalidad }}</span> <small>{{ block.vigencia }}</small></h4>
+                  <ul class="ms-week-list">
+                    @for (row of block.semana; track row.dia) {
+                      <li [class.is-off]="!row.laborable">
+                        <span class="ms-week-list__day">{{ row.label }}</span>
+                        <span class="ms-mono">{{ row.horario }}</span>
+                        @if (row.almuerzo) { <span class="ms-week-list__lunch">Alm. {{ row.almuerzo }}</span> }
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+            </div>
+          </section>
+        }
+      }
+    </div>
+  </aside>
+}

@@ -5,6 +5,7 @@ import pe.albrugroup.schedule_service.entity.request.asistencia.ConsultaMonitore
 import pe.albrugroup.schedule_service.entity.request.asistencia.MovimientoAsistenciaRequest;
 import pe.albrugroup.schedule_service.entity.request.horario.RegistrarAmpliacionRequest;
 import pe.albrugroup.schedule_service.entity.response.asistencia.AsistenciaMesResponse;
+import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDetalleEmpleadoResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDetalleResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoResumenResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.DetalleAsistenciaResponse;
@@ -26,6 +27,8 @@ public interface IAsistencia {
     DetalleAsistenciaResponse getAsistenciaDia(LocalDate fecha);
     CumplimientoResumenResponse getCumplimientoResumen(ConsultaCumplimientoRequest request);
     CumplimientoDetalleResponse getCumplimientoDetalle(ConsultaCumplimientoRequest request);
+    /** Detalle de cumplimiento del empleado autenticado (self-scoped): solo mes actual o anterior. */
+    CumplimientoDetalleEmpleadoResponse getMiCumplimientoMes(Integer anio, Integer mes);
     List<EstadoMonitorResponse> getEstadosMonitor(ConsultaMonitoreoRequest request);
     List<Long> listarEmpleadosJornadaAbiertaVencida();
     DetalleAsistenciaResponse autoCerrarJornada(Long idEmpleado);

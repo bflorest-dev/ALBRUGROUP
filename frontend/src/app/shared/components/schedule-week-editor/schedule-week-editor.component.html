@@ -104,7 +104,7 @@
       <div
         class="timeline__row"
         [class.timeline__row--readonly]="readOnly"
-        [class.timeline__row--selected]="singleDayMode || (readOnly ? selectedDate === bar.date : selected() === bar.index)"
+        [class.timeline__row--selected]="singleDayMode || (readOnly ? (!!bar.date && selectedDate === bar.date) : selected() === bar.index)"
         [class.timeline__row--today]="bar.esHoy"
         [attr.role]="readOnly || !singleDayMode ? 'button' : null"
         [attr.tabindex]="readOnly || !singleDayMode ? 0 : null"

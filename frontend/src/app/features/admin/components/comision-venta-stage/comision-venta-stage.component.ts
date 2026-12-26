@@ -77,13 +77,11 @@ export class ComisionVentaStageComponent implements OnInit {
   protected readonly facade = inject(AdminComisionVentaFacade);
 
   protected readonly cortes = this.facade.cortes;
-  protected readonly totales = this.facade.totales;
   protected readonly excluidosPorBaja = this.facade.excluidosPorBaja;
   protected readonly isLoading = this.facade.isLoading;
   protected readonly mesLabel = this.facade.mesLabel;
   protected readonly canGoNext = this.facade.canGoNext;
   protected readonly errorMessage = this.facade.errorMessage;
-  protected readonly config = this.facade.config;
   protected readonly fechaLimiteMorosidad = this.facade.fechaLimiteMorosidad;
   protected readonly auditContext = this.facade.auditContext;
   protected readonly auditRows = this.facade.auditRows;
@@ -119,32 +117,21 @@ export class ComisionVentaStageComponent implements OnInit {
     return this.cortes().find(c => c.etiqueta === id) ?? null;
   });
 
+  /** Totales del proveedor activo (montos del backend) + su detalle por corte para el hover. */
   protected readonly totalesFiltrados = computed<TotalFilaVM[]>(() => {
     const cortes = this.cortes();
     const proveedor = this.proveedorActivo();
-    const map = new Map<number, TotalFilaVM>();
-    cortes.forEach((c, i) => {
-      const asesores = proveedor === 'WIN' ? c.asesoresWin : c.asesoresClaro;
-      for (const a of asesores) {
-        let fila = map.get(a.idAsesor);
-        if (!fila) {
-          fila = {
-            idAsesor: a.idAsesor,
-            nombreAsesor: a.nombreAsesor,
-            comisionBruta: 0,
-            comisionFinal: 0,
-            cortes: cortes.map(cc => ({ etiqueta: cc.etiqueta, etiquetaCorta: etiquetaCorta(cc.etiqueta), asesor: null }))
-          };
-          map.set(a.idAsesor, fila);
-        }
-        fila.comisionBruta += a.comisionBruta;
-        fila.comisionFinal += a.comisionFinal;
-        fila.cortes[i].asesor = a;
-      }
-    });
-    return [...map.values()]
-      .filter(a => a.comisionFinal > 0)
-      .sort((a, b) => b.comisionFinal - a.comisionFinal);
+    const totales = proveedor === 'WIN' ? this.facade.totalesWin() : this.facade.totalesClaro();
+    return totales
+      .filter(t => t.comisionFinal > 0)
+      .map(t => ({
+        ...t,
+        cortes: cortes.map(c => ({
+          etiqueta: c.etiqueta,
+          etiquetaCorta: etiquetaCorta(c.etiqueta),
+          asesor: (proveedor === 'WIN' ? c.asesoresWin : c.asesoresClaro).find(a => a.idAsesor === t.idAsesor) ?? null
+        }))
+      }));
   });
 
   protected readonly hoverDetalle = signal<HoverDetalle | null>(null);
@@ -167,7 +154,6 @@ export class ComisionVentaStageComponent implements OnInit {
     this.facade.mesSiguiente();
   }
   protected recargar(): void { this.facade.recargar(); }
-  protected resetConfig(): void { this.facade.resetConfig(); }
 
   protected onFechaLimiteCambio(event: Event): void {
     const valor = (event.target as HTMLInputElement).value;

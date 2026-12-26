@@ -29,9 +29,8 @@ import {
 import { BitacoraPageComponent } from '../bitacora/pages/bitacora-page/bitacora-page.component';
 import { AsesorVentasWorkspacePageComponent } from '../asesor-ventas/pages/asesor-ventas-workspace-page/asesor-ventas-workspace-page.component';
 import { SupervisorVentasMonitoreoPageComponent } from '../supervisor-ventas/pages/supervisor-ventas-monitoreo-page/supervisor-ventas-monitoreo-page.component';
-import { AsesorVentasHorarioPageComponent } from '../asesor-ventas/pages/asesor-ventas-horario-page/asesor-ventas-horario-page.component';
 import { AsesorVentasMisPreventasPageComponent } from '../asesor-ventas/pages/asesor-ventas-mis-preventas-page/asesor-ventas-mis-preventas-page.component';
-import { AsesorVentasMetricasPageComponent } from '../asesor-ventas/pages/asesor-ventas-metricas-page/asesor-ventas-metricas-page.component';
+import { AsesorVentasComisionPageComponent } from '../asesor-ventas/pages/asesor-ventas-comision-page/asesor-ventas-comision-page.component';
 import { BackofficeWorkspacePageComponent } from '../backoffice/pages/backoffice-workspace-page/backoffice-workspace-page.component';
 import {
   BackofficeGeneralBoardPageComponent,
@@ -536,22 +535,22 @@ export const PLATFORM_ROUTES: Routes = [
     data: { roles: ['ASESOR_VENTAS', 'OJT'] }
   },
   {
-    path: 'asesor-ventas/mis-preventas',
+    path: 'asesor-ventas/ventas',
     component: AsesorVentasMisPreventasPageComponent,
     canActivate: [roleGuard],
     data: { roles: ['ASESOR_VENTAS', 'OJT'] }
   },
   {
-    path: 'asesor-ventas/horario',
-    component: AsesorVentasHorarioPageComponent,
-    canActivate: [roleGuard],
-    data: { roles: ['ASESOR_VENTAS'] }
+    // URL anterior de "Ventas": se conserva para enlaces o marcadores guardados.
+    path: 'asesor-ventas/mis-preventas',
+    pathMatch: 'full',
+    redirectTo: 'asesor-ventas/ventas'
   },
   {
-    path: 'asesor-ventas/metricas',
-    component: AsesorVentasMetricasPageComponent,
+    path: 'asesor-ventas/comision',
+    component: AsesorVentasComisionPageComponent,
     canActivate: [roleGuard],
-    data: { roles: ['ASESOR_VENTAS', 'OJT'] }
+    data: { roles: ['ASESOR_VENTAS'] }
   },
   {
     path: 'backoffice',

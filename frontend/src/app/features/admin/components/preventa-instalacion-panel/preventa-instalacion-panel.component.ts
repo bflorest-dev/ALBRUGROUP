@@ -1,11 +1,9 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DialogModule } from 'primeng/dialog';
 import { ModalidadContrato } from '../../services/admin-comision-venta.service';
 import {
   AsesorSemanaVM,
-  CUOTA_SEMANAL,
-  PAGO_POR_VENTA,
   PreventaInstalacionFacade,
   ProveedorSemanal
 } from '../../facades/preventa-instalacion.facade';
@@ -36,10 +34,16 @@ const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 })
 export class PreventaInstalacionPanelComponent {
   protected readonly facade = inject(PreventaInstalacionFacade);
-  protected readonly pagoPorVenta = PAGO_POR_VENTA;
-  protected readonly reglaCuotas = (Object.keys(CUOTA_SEMANAL) as ModalidadContrato[])
-    .map(m => `${MODALIDAD_LABELS[m]}: ${CUOTA_SEMANAL[m]}`)
-    .join(' · ');
+  protected readonly pagoPorVenta = this.facade.pagoPorVenta;
+  /** Regla de cuotas tal como la aplica el backend, en el orden de las modalidades. */
+  protected readonly reglaCuotas = computed(() => {
+    const cuotas = this.facade.cuotasPorModalidad();
+    if (!cuotas) return '';
+    return (Object.keys(MODALIDAD_LABELS) as ModalidadContrato[])
+      .filter(m => cuotas[m] !== undefined)
+      .map(m => `${MODALIDAD_LABELS[m]}: ${cuotas[m]}`)
+      .join(' · ');
+  });
 
   protected seleccionarProveedor(regla: ProveedorSemanal): void {
     this.facade.seleccionarProveedor(regla);

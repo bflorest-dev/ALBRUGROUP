@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import pe.albrugroup.schedule_service.configuration.OperationalDateTime;
 import pe.albrugroup.schedule_service.entity.request.asistencia.MovimientoAsistenciaRequest;
 import pe.albrugroup.schedule_service.entity.response.asistencia.AsistenciaMesResponse;
+import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDetalleEmpleadoResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.DetalleAsistenciaResponse;
 import pe.albrugroup.schedule_service.usecase.IAsistencia;
 
@@ -73,5 +74,15 @@ public class AsistenciaController {
             @RequestParam(required = false) @Min(1) @Max(12) Integer mes
     ) {
         return ResponseEntity.ok(asistenciaService.getAsistenciaMes(anio, mes));
+    }
+
+    /** "Mi horario": cumplimiento diario del empleado autenticado (mes actual o anterior). Sin empleadoIds. */
+    @GetMapping("/mi-cumplimiento")
+    @PreAuthorize("hasAuthority('READ_ASISTENCIAS_SELF')")
+    public ResponseEntity<CumplimientoDetalleEmpleadoResponse> getMiCumplimiento(
+            @RequestParam(required = false) Integer anio,
+            @RequestParam(required = false) @Min(1) @Max(12) Integer mes
+    ) {
+        return ResponseEntity.ok(asistenciaService.getMiCumplimientoMes(anio, mes));
     }
 }

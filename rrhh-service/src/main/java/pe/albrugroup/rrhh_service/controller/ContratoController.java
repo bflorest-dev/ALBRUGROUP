@@ -19,6 +19,7 @@ import pe.albrugroup.rrhh_service.entity.request.PageRequest;
 import pe.albrugroup.rrhh_service.entity.request.contrato.ActualizarContratoVigenteRequest;
 import pe.albrugroup.rrhh_service.entity.request.contrato.RegistrarContratoRequest;
 import pe.albrugroup.rrhh_service.entity.response.ContratoResponse;
+import pe.albrugroup.rrhh_service.entity.response.MiCategoriaPersonalResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoBancoResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoPlanillaResponse;
 import pe.albrugroup.rrhh_service.entity.response.ModalidadMesResponse;
@@ -48,6 +49,13 @@ public class ContratoController {
                 contratoService.listarContratosEmpleado(id, pageRequest)
         );
     }
+    @Operation(summary = "Categoria de mi contrato vigente",
+            description = "Devuelve solo la categoria (OPERATIVO/ESTRUCTURAL/MANTENIMIENTO) del contrato vigente del usuario autenticado.")
+    @GetMapping("/mi-categoria") @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<MiCategoriaPersonalResponse> getMiCategoriaPersonal(@AuthenticationPrincipal UserSession user) {
+        return ResponseEntity.ok(contratoService.getMiCategoriaPersonal(user.empleadoId()));
+    }
+
     @Operation(summary = "Contrato vigente por empleado",
             description = "Devuelve el contrato vigente del empleado según la fecha actual.")
     @GetMapping("/{id}/vigente") @PreAuthorize("hasAuthority('READ_CONTRATOS')")
@@ -84,6 +92,16 @@ public class ContratoController {
                     + "con los dias que cubre cada uno. Base para prorratear metas por modalidad.")
     @GetMapping("/modalidades-mes") @PreAuthorize("hasAnyAuthority('READ_CONTRATOS', 'READ_MODALIDADES_CONTRATO')")
     public ResponseEntity<List<ModalidadMesResponse>> listarModalidadesMes(
+            @RequestParam @Size(min = 1, max = 500) List<@Positive Long> ids,
+            @RequestParam @Min(2000) @Max(2100) Integer anio,
+            @RequestParam @Min(1) @Max(12) Integer mes) {
+        return ResponseEntity.ok(contratoService.listarModalidadesMes(ids, YearMonth.of(anio, mes)));
+    }
+
+    /** Modalidad por tramos del mes para servicios internos (lead-service: "Mi comision" del asesor). */
+    @GetMapping("/internal/modalidades-mes")
+    @PreAuthorize("hasAuthority('SERVICE_INTERNAL')")
+    public ResponseEntity<List<ModalidadMesResponse>> listarModalidadesMesInternal(
             @RequestParam @Size(min = 1, max = 500) List<@Positive Long> ids,
             @RequestParam @Min(2000) @Max(2100) Integer anio,
             @RequestParam @Min(1) @Max(12) Integer mes) {

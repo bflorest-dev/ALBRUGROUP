@@ -5,6 +5,7 @@ import pe.albrugroup.rrhh_service.entity.request.PageRequest;
 import pe.albrugroup.rrhh_service.entity.request.contrato.ActualizarContratoVigenteRequest;
 import pe.albrugroup.rrhh_service.entity.request.contrato.RegistrarContratoRequest;
 import pe.albrugroup.rrhh_service.entity.response.ContratoResponse;
+import pe.albrugroup.rrhh_service.entity.response.MiCategoriaPersonalResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoBancoResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoPlanillaResponse;
 import pe.albrugroup.rrhh_service.entity.response.ModalidadMesResponse;
@@ -17,6 +18,7 @@ public interface IContrato {
 
     PageResponse<ContratoResponse> listarContratosEmpleado(Long idEmpleado, PageRequest pageRequest);
     ContratoResponse getContratoVigente(Long idEmpleado);
+    MiCategoriaPersonalResponse getMiCategoriaPersonal(Long idEmpleado);
     ContratoResponse actualizarContratoVigente(Long idEmpleado, ActualizarContratoVigenteRequest request, String authHeader);
     ContratoResponse actualizarContrato(Long contratoId, ActualizarContratoVigenteRequest request, String authHeader);
 

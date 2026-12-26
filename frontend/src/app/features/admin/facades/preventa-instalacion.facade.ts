@@ -1,68 +1,29 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { catchError, of } from 'rxjs';
 import { LeadDetalleResponse } from '../../../shared/models/preventa/preventa.models';
 import { formatLocalDate, localToday } from '../../../shared/utils/metrics-period';
 import { SessionService } from '../../../core/services/session.service';
 import { DashboardVentaService, ProveedorRef } from '../services/dashboard-venta.service';
-import {
-  LeadPreventaInstalacionAsesor,
-  LeadPreventaInstalacionRow,
-  PreventaInstalacionService
-} from '../services/preventa-instalacion.service';
+import { LeadPreventaInstalacionRow, PreventaInstalacionService } from '../services/preventa-instalacion.service';
 import {
   AdminComisionVentaService,
-  ModalidadContrato,
-  ModalidadMesResponse
+  ComisionExcluido,
+  ComisionSemanalAdminResponse,
+  ComisionSemanalAsesor
 } from '../services/admin-comision-venta.service';
 
-// ── Reglas de Comisión Semanal ──
+// El cálculo de la comisión semanal vive SOLO en el backend (lead-service ComisionCalculadora), el mismo que
+// usa "Mi comisión" del asesor. Este facade solo navega semanas, carga y muestra.
+
 export type ProveedorSemanal = 'WIN' | 'CLARO';
 
-/** Día en que empieza la semana operativa de cada proveedor (Date.getDay: 5 = viernes, 6 = sábado). */
+/** Día en que empieza la semana operativa de cada proveedor (Date.getDay: 5 = viernes, 6 = sábado). Solo navegación. */
 const INICIO_SEMANA: Record<ProveedorSemanal, number> = { WIN: 6, CLARO: 5 };
-
-/** Ventas "misma semana" mínimas por modalidad para comisionar la semana. */
-export const CUOTA_SEMANAL: Record<ModalidadContrato, number> = {
-  PART_TIME: 14,
-  SEMI_FULL: 16,
-  FULL_TIME: 21,
-  SUPER_FULL: 25
-};
-
-/** Pago fijo por cada venta "misma semana" cuando se llega a la cuota. */
-export const PAGO_POR_VENTA = 7;
 
 const DIAS_SEMANA = 7;
 
-// ── View models ──
-export interface TramoSemanaVM {
-  modalidad: ModalidadContrato;
-  desde: string;
-  hasta: string;
-  dias: number;
-}
-
-export interface AsesorSemanaVM {
-  idAsesor: number;
-  nombreAsesor: string;
-  ventas: number;
-  /** Tramos de contrato dentro de la semana (historial de contratos). */
-  tramos: TramoSemanaVM[];
-  diasConContrato: number;
-  /** Cambio de modalidad, ingreso o cese dentro de la semana. */
-  prorrateado: boolean;
-  /** Cuota prorrateada exacta; null si no tuvo contrato en la semana. */
-  cuota: number | null;
-  cumpleCuota: boolean;
-  pago: number;
-}
-
-export interface AsesorExcluidoSemanaVM {
-  idAsesor: number;
-  nombreAsesor: string;
-  /** Último día con contrato visto entre el inicio de la semana y el día siguiente al cierre. */
-  fechaBaja: string | null;
-}
+export type AsesorSemanaVM = ComisionSemanalAsesor;
+export type AsesorExcluidoSemanaVM = ComisionExcluido;
 
 export interface SemanaVM {
   inicio: string;
@@ -80,8 +41,7 @@ export class PreventaInstalacionFacade {
   readonly proveedor = signal<ProveedorSemanal>('WIN');
   /** Inicio (ISO) de la semana consultada; null hasta conocer el proveedor. */
   private readonly _inicioSemana = signal<string | null>(null);
-  private readonly _porAsesor = signal<LeadPreventaInstalacionAsesor[]>([]);
-  private readonly _modalidades = signal<Map<string, ModalidadMesResponse>>(new Map());
+  private readonly _response = signal<ComisionSemanalAdminResponse | null>(null);
   readonly isLoading = signal(false);
   readonly errorMessage = signal('');
 
@@ -117,45 +77,14 @@ export class PreventaInstalacionFacade {
     return !!s && sumarDias(s.fin, 1) <= localToday();
   });
 
-  /** Asesores dados de baja a más tardar al cierre de la semana (sin contrato el día siguiente). */
-  readonly excluidosPorBaja = computed<AsesorExcluidoSemanaVM[]>(() => {
-    const s = this.semana();
-    if (!s) return [];
-    const modalidades = this._modalidades();
-    const diaSiguiente = sumarDias(s.fin, 1);
-    const result: AsesorExcluidoSemanaVM[] = [];
-    for (const a of this._porAsesor()) {
-      if (a.idAsesor === null) continue;
-      if (modalidadEnDia(modalidades, a.idAsesor, diaSiguiente) !== null) continue;
-      let fechaBaja: string | null = null;
-      for (const dia of diasEntre(s.inicio, diaSiguiente)) {
-        if (modalidadEnDia(modalidades, a.idAsesor, dia) !== null) fechaBaja = dia;
-      }
-      result.push({ idAsesor: a.idAsesor, nombreAsesor: a.nombreAsesor ?? '—', fechaBaja });
-    }
-    return result;
-  });
-
-  readonly asesores = computed<AsesorSemanaVM[]>(() => {
-    const s = this.semana();
-    if (!s) return [];
-    const modalidades = this._modalidades();
-    const excluidos = new Set(this.excluidosPorBaja().map(e => e.idAsesor));
-    return this._porAsesor()
-      .filter((a): a is LeadPreventaInstalacionAsesor & { idAsesor: number } =>
-        a.idAsesor !== null && !excluidos.has(a.idAsesor) && a.cumplenMismaSemana > 0)
-      .map(a => calcularAsesor(a, s, modalidades))
-      .sort((x, y) => y.pago - x.pago || y.ventas - x.ventas || x.nombreAsesor.localeCompare(y.nombreAsesor));
-  });
-
-  /** Ventas misma semana sin asesor de mérito: no se pueden comisionar. */
-  readonly ventasSinAsesor = computed(() =>
-    this._porAsesor().filter(a => a.idAsesor === null).reduce((sum, a) => sum + a.cumplenMismaSemana, 0)
-  );
-
-  readonly totalPago = computed(() => this.asesores().reduce((sum, a) => sum + a.pago, 0));
-  readonly totalVentas = computed(() => this.asesores().reduce((sum, a) => sum + a.ventas, 0));
-  readonly asesoresQueCumplen = computed(() => this.asesores().filter(a => a.cumpleCuota).length);
+  readonly excluidosPorBaja = computed<AsesorExcluidoSemanaVM[]>(() => this._response()?.excluidosPorBaja ?? []);
+  readonly asesores = computed<AsesorSemanaVM[]>(() => this._response()?.asesores ?? []);
+  readonly ventasSinAsesor = computed(() => this._response()?.ventasSinAsesor ?? 0);
+  readonly totalPago = computed(() => this._response()?.totalPago ?? 0);
+  readonly totalVentas = computed(() => this._response()?.totalVentas ?? 0);
+  readonly asesoresQueCumplen = computed(() => this._response()?.asesoresQueCumplen ?? 0);
+  readonly pagoPorVenta = computed(() => this._response()?.pagoPorVenta ?? null);
+  readonly cuotasPorModalidad = computed(() => this._response()?.cuotasPorModalidad ?? null);
 
   constructor() {
     this.dashboardVentaService.obtenerProveedores()
@@ -219,45 +148,15 @@ export class PreventaInstalacionFacade {
     this.isLoading.set(true);
     this.errorMessage.set('');
 
-    this.service.listar({
-      ...this.filtroSemana(s, prov.id),
-      idAsesorPreventa: null,
-      pageNumber: 0,
-      pageSize: 1
-    }).pipe(
-      switchMap(report => {
-        const ids = report.porAsesor.map(a => a.idAsesor).filter((id): id is number => id !== null);
-        if (ids.length === 0) return of({ porAsesor: report.porAsesor, modalidades: new Map<string, ModalidadMesResponse>() });
-        // Meses que tocan la semana y el día siguiente al cierre (para detectar bajas).
-        const meses = [...new Map(
-          [s.inicio, s.fin, sumarDias(s.fin, 1)].map(d => {
-            const [anio, mes] = d.split('-').map(Number);
-            return [`${anio}_${mes}`, { anio, mes }] as const;
-          })
-        ).values()];
-        return forkJoin(meses.map(m =>
-          this.comisionService.obtenerModalidadesMes(ids, m.anio, m.mes).pipe(map(resp => ({ ...m, resp })))
-        )).pipe(
-          map(resultados => {
-            const mapa = new Map<string, ModalidadMesResponse>();
-            for (const { anio, mes, resp } of resultados) {
-              for (const r of resp) mapa.set(`${r.idEmpleado}_${anio}_${mes}`, r);
-            }
-            return { porAsesor: report.porAsesor, modalidades: mapa };
-          })
-        );
-      })
-    ).subscribe({
-      next: ({ porAsesor, modalidades }) => {
+    this.comisionService.obtenerComisionSemanal(s.inicio, prov.id).subscribe({
+      next: response => {
         if (requestId !== this.cargaRequestId) return;
-        this._porAsesor.set(porAsesor);
-        this._modalidades.set(modalidades);
+        this._response.set(response);
         this.isLoading.set(false);
       },
       error: () => {
         if (requestId !== this.cargaRequestId) return;
-        this._porAsesor.set([]);
-        this._modalidades.set(new Map());
+        this._response.set(null);
         this.errorMessage.set('No se pudo cargar Comisión Semanal.');
         this.isLoading.set(false);
       }
@@ -343,59 +242,6 @@ export class PreventaInstalacionFacade {
   }
 }
 
-// ── Cálculo puro ──
-
-/**
- * Cuota prorrateada por días calendario: Σ cuota(modalidad del día) / 7. Los días sin contrato (ingreso o
- * cese dentro de la semana) pesan 0. Las ventas no se prorratean. Si llega a la cuota: S/7 por venta.
- */
-function calcularAsesor(
-  a: LeadPreventaInstalacionAsesor & { idAsesor: number },
-  s: SemanaVM,
-  modalidades: Map<string, ModalidadMesResponse>
-): AsesorSemanaVM {
-  const tramos: TramoSemanaVM[] = [];
-  let suma = 0;
-  let diasConContrato = 0;
-  for (const dia of diasEntre(s.inicio, s.fin)) {
-    const mod = modalidadEnDia(modalidades, a.idAsesor, dia);
-    if (mod === null) continue;
-    diasConContrato++;
-    suma += CUOTA_SEMANAL[mod];
-    const ultimo = tramos[tramos.length - 1];
-    if (ultimo && ultimo.modalidad === mod && sumarDias(ultimo.hasta, 1) === dia) {
-      ultimo.hasta = dia;
-      ultimo.dias++;
-    } else {
-      tramos.push({ modalidad: mod, desde: dia, hasta: dia, dias: 1 });
-    }
-  }
-  const ventas = a.cumplenMismaSemana;
-  const cuota = diasConContrato > 0 ? Math.round((suma / DIAS_SEMANA) * 1e6) / 1e6 : null;
-  const cumpleCuota = cuota !== null && ventas >= cuota;
-  return {
-    idAsesor: a.idAsesor,
-    nombreAsesor: a.nombreAsesor ?? '—',
-    ventas,
-    tramos,
-    diasConContrato,
-    prorrateado: tramos.length > 1 || (diasConContrato > 0 && diasConContrato < DIAS_SEMANA),
-    cuota,
-    cumpleCuota,
-    pago: cumpleCuota ? ventas * PAGO_POR_VENTA : 0
-  };
-}
-
-function modalidadEnDia(
-  modalidades: Map<string, ModalidadMesResponse>,
-  idEmpleado: number,
-  dia: string
-): ModalidadContrato | null {
-  const [anio, mes] = dia.split('-').map(Number);
-  const resp = modalidades.get(`${idEmpleado}_${anio}_${mes}`);
-  return resp?.tramos.find(t => t.desde <= dia && dia <= t.hasta)?.modalidad ?? null;
-}
-
 function reglaDe(nombre: string): ProveedorSemanal | null {
   const n = nombre.trim().toUpperCase();
   return n === 'WIN' || n === 'CLARO' ? n : null;
@@ -410,12 +256,6 @@ function sumarDias(iso: string, dias: number): string {
   const d = parseLocal(iso);
   d.setDate(d.getDate() + dias);
   return formatLocalDate(d);
-}
-
-function diasEntre(desde: string, hasta: string): string[] {
-  const dias: string[] = [];
-  for (let d = desde; d <= hasta; d = sumarDias(d, 1)) dias.push(d);
-  return dias;
 }
 
 /** Inicio de la semana operativa del proveedor que contiene la fecha. */

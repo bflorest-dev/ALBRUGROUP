@@ -76,6 +76,90 @@ export interface ModalidadMesResponse {
   tramos: ModalidadTramo[];
 }
 
+// ── Comisión calculada por el backend (misma fuente que "Mi comisión" del asesor) ──
+
+export interface ComisionMensualAsesor {
+  idAsesor: number;
+  nombreAsesor: string;
+  ventasTotales: number;
+  ventasValidas: number;
+  /** Modalidad con más días en el mes; null sin contrato. */
+  modalidad: ModalidadContrato | null;
+  tramos: ModalidadTramo[];
+  diasMes: number;
+  diasConContrato: number;
+  prorrateado: boolean;
+  /** Cuota prorrateada exacta; null si no hubo contrato en el mes. */
+  cuotaEfectiva: number | null;
+  cumpleCuota: boolean;
+  factor: number;
+  comisionBruta: number;
+  faltas: number;
+  pctDsctoFaltas: number;
+  /** Minutos de retraso del mes, SIN tolerancia (en la web se llama "Tardanza"). */
+  minutosTardanza: number;
+  pctDsctoTardanzas: number;
+  comisionFinal: number;
+}
+
+export interface ComisionMensualCorte {
+  mesCorteBase: string;
+  numeroCorteBase: number;
+  etiqueta: string;
+  mesAsistencia: number;
+  anioAsistencia: number;
+  asesoresWin: ComisionMensualAsesor[];
+  asesoresClaro: ComisionMensualAsesor[];
+}
+
+export interface ComisionExcluido {
+  idAsesor: number;
+  nombreAsesor: string;
+  fechaBaja: string | null;
+}
+
+export interface ComisionMensualTotal {
+  idAsesor: number;
+  nombreAsesor: string;
+  comisionBruta: number;
+  comisionFinal: number;
+}
+
+export interface ComisionMensualAdminResponse {
+  mesComision: string;
+  cortes: ComisionMensualCorte[];
+  excluidosPorBaja: ComisionExcluido[];
+  totalesWin: ComisionMensualTotal[];
+  totalesClaro: ComisionMensualTotal[];
+}
+
+export interface ComisionSemanalAsesor {
+  idAsesor: number;
+  nombreAsesor: string;
+  ventas: number;
+  tramos: ModalidadTramo[];
+  diasConContrato: number;
+  prorrateado: boolean;
+  cuota: number | null;
+  cumpleCuota: boolean;
+  pago: number;
+}
+
+export interface ComisionSemanalAdminResponse {
+  proveedor: { id: number; nombre: string };
+  semanaInicio: string;
+  semanaFin: string;
+  enCurso: boolean;
+  cuotasPorModalidad: Record<ModalidadContrato, number>;
+  pagoPorVenta: number;
+  asesores: ComisionSemanalAsesor[];
+  excluidosPorBaja: ComisionExcluido[];
+  ventasSinAsesor: number;
+  totalVentas: number;
+  totalPago: number;
+  asesoresQueCumplen: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AdminComisionVentaService {
   private readonly http = inject(HttpClient);
@@ -95,6 +179,20 @@ export class AdminComisionVentaService {
       `${this.leadsUrl}/comisiones/ventas-por-corte`,
       { params }
     );
+  }
+
+  /** Comisión Mensual de todos los asesores, ya calculada por el backend. */
+  obtenerComisionMensual(mesComision?: string, fechaLimiteMorosidad?: string | null): Observable<ComisionMensualAdminResponse> {
+    let params = new HttpParams();
+    if (mesComision) params = params.set('mesComision', mesComision);
+    if (fechaLimiteMorosidad) params = params.set('fechaLimiteMorosidad', fechaLimiteMorosidad);
+    return this.http.get<ComisionMensualAdminResponse>(`${this.leadsUrl}/comisiones/mensual`, { params });
+  }
+
+  /** Comisión Semanal de los asesores del proveedor, ya calculada por el backend. fecha: cualquier día de la semana. */
+  obtenerComisionSemanal(fecha: string, idProveedor: number): Observable<ComisionSemanalAdminResponse> {
+    const params = new HttpParams().set('fecha', fecha).set('idProveedor', idProveedor);
+    return this.http.get<ComisionSemanalAdminResponse>(`${this.leadsUrl}/comisiones/semanal`, { params });
   }
 
   obtenerDetalleVentasPorCorte(query: ComisionVentaAuditQuery): Observable<ComisionVentaDetalleResponse> {

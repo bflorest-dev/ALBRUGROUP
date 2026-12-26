@@ -90,6 +90,7 @@
       [overlayMode]="isMobileViewport()"
       (deleteLeadsToggled)="toggleAdminDeleteLeadsVisible()"
       (correctMeritoRequested)="openMeritoCorrection()"
+      (myScheduleRequested)="openMySchedule()"
       (providerSelected)="seleccionarProveedor($event)"
       (teamSelected)="seleccionarEquipo($event)"
       (empresaSelected)="seleccionarEmpresa($event)"
@@ -109,4 +110,5 @@
   </main>
 
   <app-lead-merito-correccion-drawer />
+  <app-my-schedule-drawer [displayName]="userDisplayName()" />
 </div>

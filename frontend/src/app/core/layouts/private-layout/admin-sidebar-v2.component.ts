@@ -97,6 +97,7 @@ export class AdminSidebarV2Component implements OnDestroy {
 
   readonly logoutRequested = output<void>();
   readonly correctMeritoRequested = output<void>();
+  readonly myScheduleRequested = output<void>();
   readonly deleteLeadsToggled = output<void>();
   readonly providerSelected = output<number>();
   readonly teamSelected = output<number>();
@@ -393,13 +394,14 @@ export class AdminSidebarV2Component implements OnDestroy {
     return Boolean(item.children?.some((child) => this.itemIsActive(child)));
   }
 
-  protected selectProfileAction(action: 'delete' | 'merito' | 'logout'): void {
+  protected selectProfileAction(action: 'delete' | 'merito' | 'mySchedule' | 'logout'): void {
     if (action === 'delete') {
       this.deleteLeadsToggled.emit();
       return;
     }
     this.closePanel();
     if (action === 'merito') this.correctMeritoRequested.emit();
+    if (action === 'mySchedule') this.myScheduleRequested.emit();
     if (action === 'logout') this.logoutRequested.emit();
     this.navigationDismissed.emit();
   }

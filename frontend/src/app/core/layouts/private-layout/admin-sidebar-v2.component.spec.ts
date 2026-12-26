@@ -343,11 +343,11 @@ describe('AdminSidebarV2Component', () => {
     fixture.detectChanges();
 
     const actions = fixture.nativeElement.querySelectorAll('.admin-nav-v2__profile-action') as NodeListOf<HTMLButtonElement>;
-    expect(actions[0].textContent).toContain('Postventa');
-    expect(actions[0].classList).toContain('is-active');
-    expect(actions[1].textContent).toContain('Backoffice');
+    expect(actions[1].textContent).toContain('Postventa');
+    expect(actions[1].classList).toContain('is-active');
+    expect(actions[2].textContent).toContain('Backoffice');
 
-    actions[1].click();
+    actions[2].click();
     fixture.detectChanges();
 
     expect(emitted).toEqual(['ASESOR_BACKOFFICE']);
@@ -375,13 +375,37 @@ describe('AdminSidebarV2Component', () => {
     fixture.detectChanges();
 
     const actions = fixture.nativeElement.querySelectorAll('.admin-nav-v2__profile-action') as NodeListOf<HTMLButtonElement>;
-    expect(actions[0].textContent).toContain('Win');
-    expect(actions[0].classList).toContain('is-active');
-    expect(actions[1].textContent).toContain('Claro');
+    expect(actions[1].textContent).toContain('Win');
+    expect(actions[1].classList).toContain('is-active');
+    expect(actions[2].textContent).toContain('Claro');
 
-    actions[1].click();
+    actions[2].click();
     fixture.detectChanges();
 
     expect(emitted).toEqual([2]);
+  });
+  it('ofrece "Mi horario" a cualquier usuario y emite al pedirlo', () => {
+    TestBed.configureTestingModule({
+      imports: [AdminSidebarV2Component],
+      providers: [provideRouter([])]
+    });
+
+    const fixture = TestBed.createComponent(AdminSidebarV2Component);
+    fixture.componentRef.setInput('items', items);
+    fixture.componentRef.setInput('domainDefinitions', domains);
+    let requested = 0;
+    fixture.componentInstance.myScheduleRequested.subscribe(() => requested++);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('.admin-nav-v2__profile-trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const actions = fixture.nativeElement.querySelectorAll('.admin-nav-v2__profile-action') as NodeListOf<HTMLButtonElement>;
+    expect(actions[0].textContent).toContain('Mi horario');
+
+    actions[0].click();
+    fixture.detectChanges();
+
+    expect(requested).toBe(1);
   });
 });

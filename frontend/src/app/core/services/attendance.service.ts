@@ -1,3 +1,4 @@
+import { CumplimientoDetalleEmpleadoResponse } from '../../shared/models/schedule/cumplimiento-response';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -119,6 +120,22 @@ export class AttendanceService {
     if (anio !== undefined) params = params.set('anio', anio);
     if (mes !== undefined) params = params.set('mes', mes);
     return this.http.get<AsistenciaMesResponse>(`${this.scheduleUrl}/asistencia/mes`, { params });
+  }
+
+  /** "Mi horario": cumplimiento diario del usuario autenticado (mes actual o anterior). */
+  getMiCumplimiento(anio: number, mes: number): Observable<CumplimientoDetalleEmpleadoResponse> {
+    const params = new HttpParams().set('anio', anio).set('mes', mes);
+    return this.http.get<CumplimientoDetalleEmpleadoResponse>(`${this.scheduleUrl}/asistencia/mi-cumplimiento`, { params });
+  }
+
+  /**
+   * "Mi horario": categoría del contrato vigente del usuario autenticado (rrhh-service). Decide qué balance
+   * se le muestra: OPERATIVO = operacional; cualquier otro (o sin contrato) = marcacional.
+   */
+  getMiCategoriaPersonal(): Observable<{ categoriaPersonal: 'ESTRUCTURAL' | 'OPERATIVO' | 'MANTENIMIENTO' | null }> {
+    return this.http.get<{ categoriaPersonal: 'ESTRUCTURAL' | 'OPERATIVO' | 'MANTENIMIENTO' | null }>(
+      `${API_CONSTANTS.gatewayBaseUrl}/rrhh/contratos/mi-categoria`
+    );
   }
 
   getHorarioMes(anio?: number, mes?: number): Observable<HorarioMesResponse> {
