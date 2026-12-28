@@ -1,26 +1,36 @@
 :host {
   display: block;
+  min-height: 0;
 }
 
+// Alto exacto (ver `.page-fit-viewport` en private-layout): encabezado fijo,
+// el panel toma el resto y solo sus tablas hacen scroll.
 .admin-maintenance-page {
-  display: grid;
-  gap: 1rem;
-}
-
-.admin-maintenance-hero__content,
-.admin-maintenance-hero__actions {
-  align-items: center;
   display: flex;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.875rem;
+  height: 100%;
+  min-height: 0;
+
+  > app-catalog-maintenance-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
 }
 
-.admin-maintenance-hero__content {
+.page-head {
+  align-items: flex-end;
+  display: flex;
+  flex: none;
+  gap: 1rem;
   justify-content: space-between;
+  padding: 1rem 0.25rem 0.25rem;
 }
 
-.admin-maintenance-hero__actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
+.page-head__text {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
 }
 
 h1,
@@ -30,26 +40,22 @@ p {
 
 h1 {
   color: var(--role-primary);
-  font-size: clamp(1.5rem, 2.3vw, 2rem);
-  margin-top: 0.55rem;
+  font-size: 1.625rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
 }
 
 p {
   color: var(--role-muted);
-  margin-top: 0.3rem;
-}
-
-:host ::ng-deep .admin-maintenance-hero .p-card-body {
-  padding: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  max-width: 70ch;
 }
 
 @media (max-width: 760px) {
-  .admin-maintenance-hero__content {
+  .page-head {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .admin-maintenance-hero__actions {
-    justify-content: flex-start;
   }
 }

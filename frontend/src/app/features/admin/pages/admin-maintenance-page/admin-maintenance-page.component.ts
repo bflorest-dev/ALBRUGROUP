@@ -3,8 +3,6 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, effect, inject 
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { TagModule } from 'primeng/tag';
 import {
   CATALOG_MAINTENANCE_SECTIONS,
   CatalogMaintenancePanelComponent
@@ -13,11 +11,13 @@ import { CommunitySection, CommunityWorkspaceFacade } from '../../../community/f
 
 @Component({
   selector: 'app-admin-maintenance-page',
-  imports: [ButtonModule, CardModule, TagModule, CatalogMaintenancePanelComponent],
+  imports: [ButtonModule, CatalogMaintenancePanelComponent],
   providers: [CommunityWorkspaceFacade],
   templateUrl: './admin-maintenance-page.component.html',
   styleUrl: './admin-maintenance-page.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  // Entra completo en el viewport; solo las tablas del panel hacen scroll.
+  host: { class: 'page-fit-viewport' }
 })
 export class AdminMaintenancePageComponent implements OnInit {
   protected readonly facade = inject(CommunityWorkspaceFacade);
