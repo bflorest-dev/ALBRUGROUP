@@ -483,6 +483,28 @@ services:
     networks:
       - albru-network
 
+  # Cloudflare Tunnel de PRODUCCION (app.albru.pe / api.albru.pe).
+  # Perfil propio a proposito: NUNCA levantarlo en local. Un conector extra con
+  # este token entra como replica del tunel de produccion y Cloudflare le manda
+  # trafico real de usuarios que desde otra red no puede atender.
+  # Las rutas (origen http://192.168.1.200:8090) se configuran en el panel de
+  # Cloudflare, no aqui.
+  # --protocol http2: con QUIC (UDP 7844) la red del servidor cortaba las
+  # conexiones cada pocos minutos -> lentitud y Error 1033 (2026-12-28).
+  cloudflared:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:2026.6.0
+    command: tunnel --no-autoupdate --protocol http2 run
+    environment:
+      # Solo en el .env de produccion. No usar ":?": compose interpola el archivo
+      # entero aunque el perfil no este activo y romperia el `up` en local.
+      # Sin token, cloudflared se niega a arrancar (falla ruidosamente).
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    mem_limit: ${CLOUDFLARED_MEM_LIMIT:-128m}
+    restart: unless-stopped
+    networks:
+      - albru-network
+
 volumes:
   postgres-core-data:
   postgres-lead-data:
