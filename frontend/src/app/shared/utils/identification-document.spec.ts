@@ -23,4 +23,12 @@ describe('looksLikeIdentificationDocument', () => {
     expect(looksLikeIdentificationDocument('EfrainBay')).toBe(false);
     expect(looksLikeIdentificationDocument('1234567')).toBe(false);
   });
+
+  it('permite coordenadas decimales y sigue detectando un documento junto a ellas', () => {
+    expect(looksLikeIdentificationDocument('-8.094989738406214, -79.005372190936')).toBe(false);
+    expect(looksLikeIdentificationDocument('-8,094989738406214, -79,005372190936')).toBe(false);
+    expect(looksLikeIdentificationDocument('8.12345678 -79.005372190936')).toBe(false);
+    expect(looksLikeIdentificationDocument('Jr. Lima 46852020, -8.094989738406214, -79.005372190936')).toBe(true);
+    expect(looksLikeIdentificationDocument('Av. Gerardo Unger, 46852020')).toBe(true);
+  });
 });
