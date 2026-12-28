@@ -26,7 +26,9 @@ import { CommunityPageMode, CommunitySection, CommunityWorkspaceFacade } from '.
   providers: [CommunityWorkspaceFacade],
   templateUrl: './community-workspace-page.component.html',
   styleUrl: './community-workspace-page.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  // Mantenimiento entra completo en el viewport; solo sus tablas hacen scroll.
+  host: { '[class.page-fit-viewport]': "pageMode() === 'mantenimiento'" }
 })
 export class CommunityWorkspacePageComponent implements OnInit {
   protected readonly facade = inject(CommunityWorkspaceFacade);
@@ -39,9 +41,12 @@ export class CommunityWorkspacePageComponent implements OnInit {
 
   constructor() {
     // Restaurar la tab activa desde la URL al recargar (lectura sincrónica antes del primer effect)
+    // setSection también redirige a una pestaña permitida si el rol está acotado (SUPERVISOR_VENTAS).
     const savedTab = this.route.snapshot.queryParams['tab'] as CommunitySection | undefined;
     if (savedTab && this.sections.some((s) => s.id === savedTab)) {
       this.facade.setSection(savedTab);
+    } else if (!this.facade.isSectionAvailable(this.facade.section())) {
+      this.facade.setSection(this.facade.section());
     }
 
     // Mantener la URL sincronizada cuando el usuario cambia de tab (sin disparar navegación)

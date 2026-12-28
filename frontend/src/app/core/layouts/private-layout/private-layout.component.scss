@@ -69,6 +69,25 @@
   min-width: 0;
 }
 
+// Vistas de alto exacto: la vista marca su host con `.page-fit-viewport`, el area de contenido
+// mide exactamente el viewport (con o sin top-banner) y solo las tablas internas hacen scroll.
+@media (min-width: 901px) {
+  :host ::ng-deep .content:has(> .page-fit-viewport) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  :host ::ng-deep .content:has(> .page-fit-viewport) > router-outlet {
+    display: none;
+  }
+
+  :host ::ng-deep .content > .page-fit-viewport {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
 @media (min-width: 901px) and (max-width: 1599px) {
   .layout-shell {
     --layout-sidebar-width: 4.5rem;

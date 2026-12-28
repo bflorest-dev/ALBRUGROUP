@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import pe.albrugroup.lead_service.entity.request.ZonaRequest;
 import pe.albrugroup.lead_service.entity.response.ZonaResponse;
+import pe.albrugroup.lead_service.service.CatalogoProveedorScopeService;
 import pe.albrugroup.lead_service.service.ZonaService;
 
 import java.util.List;
@@ -28,6 +29,7 @@ import java.util.List;
 public class ZonaController {
 
     private final ZonaService zonaService;
+    private final CatalogoProveedorScopeService scopeService;
 
     @PostMapping @PreAuthorize("hasAuthority('CREATE_ZONAS')")
     public ResponseEntity<ZonaResponse> registrarZona(@Valid @RequestBody ZonaRequest request) {
@@ -37,7 +39,8 @@ public class ZonaController {
     @GetMapping @PreAuthorize("hasAuthority('READ_ZONAS')")
     public ResponseEntity<List<ZonaResponse>> listarZonas(@RequestParam(required = false) Long idProveedor,
                                                           @RequestParam(required = false) Boolean activo) {
-        return ResponseEntity.ok(zonaService.listarZonas(idProveedor, activo));
+        return ResponseEntity.ok(scopeService.filtrarLectura(
+                zonaService.listarZonas(idProveedor, activo), ZonaResponse::getIdProveedor));
     }
 
     @PatchMapping("/{idZona}/estado") @PreAuthorize("hasAuthority('UPDATE_ZONAS')")

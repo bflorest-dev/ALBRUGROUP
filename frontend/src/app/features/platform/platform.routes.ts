@@ -650,7 +650,8 @@ export const PLATFORM_ROUTES: Routes = [
     component: CommunityWorkspacePageComponent,
     canActivate: [roleGuard],
     data: {
-      roles: ['COMMUNITY'],
+      // SUPERVISOR_VENTAS: solo Planes/Promociones de los proveedores de su equipo (scope en facade + backend).
+      roles: ['COMMUNITY', 'SUPERVISOR_VENTAS'],
       section: 'mantenimiento'
     }
   },

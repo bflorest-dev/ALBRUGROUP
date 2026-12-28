@@ -1,22 +1,24 @@
 <section class="catalog-maintenance-panel">
-  @if (facade.successMessage()) {
-    <p-message severity="success" [text]="facade.successMessage() ?? ''" />
-  }
-  @if (facade.errorMessage()) {
-    <p-message severity="error" [text]="facade.errorMessage() ?? ''" />
-  }
+  @if (!facade.canDisplayOperationalData()) {
+    <p-message severity="info" text="Marca tu asistencia para ver catalogos y usar acciones de mantenimiento." />
+  } @else {
+    @if (facade.successMessage()) {
+      <p-message severity="success" size="small" [text]="facade.successMessage() ?? ''" />
+    }
+    @if (facade.errorMessage()) {
+      <p-message severity="error" size="small" [text]="facade.errorMessage() ?? ''" />
+    }
 
-  <p-card styleClass="community-workspace">
-    @if (!facade.canDisplayOperationalData()) {
-      <p-message severity="info" text="Marca tu asistencia para ver catalogos y usar acciones de mantenimiento." />
-    } @else {
-    <p-tabs [value]="facade.section()" (valueChange)="facade.setSection($any($event))">
+    <p-tabs class="catalog-tabs" [value]="facade.section()" (valueChange)="facade.setSection($any($event))">
       <p-tablist>
-        @for (section of sections; track section.id) {
+        @for (section of sections(); track section.id) {
           <p-tab [value]="section.id">
             <span class="tab-label">
               <i [class]="section.icon" aria-hidden="true"></i>
               {{ section.label }}
+              @if (sectionCount(section.id); as count) {
+                <span class="tab-count">{{ count }}</span>
+              }
             </span>
           </p-tab>
         }
@@ -369,59 +371,44 @@
         </p-tabpanel>
 
         <p-tabpanel value="planes">
-          <section class="stack">
-            <p-card styleClass="community-table-card">
-              <ng-template #title>
-                <div class="card-title-row">
-                  <span>Planes</span>
-                  <div class="inline-action">
-                    <button pButton type="button" icon="pi pi-plus" label="Agregar adicional" severity="secondary" (click)="facade.openAdditionalDialog()"></button>
-                    <button pButton type="button" icon="pi pi-plus" label="Agregar plan" (click)="facade.openCreatePlanDialog()"></button>
-                  </div>
-                </div>
-              </ng-template>
-              <div class="provider-filter-bar" aria-label="Filtrar planes por proveedor">
-                <span class="provider-filter-bar__label">Filtrar proveedor</span>
-                <div class="provider-filter-bar__tags">
-                  <button
-                    type="button"
-                    class="provider-filter-chip"
-                    (click)="facade.selectPlanCatalogProvider(0)"
-                  >
-                    <p-tag
-                      [value]="'Todos (' + (facade.planes().length + facade.adicionales().length) + ')'"
-                      [styleClass]="facade.planCatalogTagClass(0, 'info')"
-                    />
-                  </button>
-                  @for (proveedor of facade.planCatalogProviderFilters(); track proveedor.id) {
-                    <button
-                      type="button"
-                      class="provider-filter-chip"
-                      (click)="facade.selectPlanCatalogProvider(proveedor.id)"
-                    >
-                      <p-tag
-                        [value]="proveedor.nombre + ' (' + (proveedor.planesCount + proveedor.adicionalesCount) + ')'"
-                        [styleClass]="facade.planCatalogTagClass(proveedor.id, proveedor.activo === false ? 'danger' : 'success')"
-                      />
-                    </button>
-                  }
-                </div>
+          <section class="catalog-view">
+            <div class="catalog-toolbar">
+              <div class="segmented" role="group" aria-label="Lista del catálogo">
+                <button
+                  type="button"
+                  class="segmented__option"
+                  [class.segmented__option--active]="facade.planCatalogView() === 'planes'"
+                  [attr.aria-pressed]="facade.planCatalogView() === 'planes'"
+                  (click)="facade.planCatalogView.set('planes')"
+                >
+                  Planes <span class="segmented__count">{{ facade.filteredPlanes().length }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="segmented__option"
+                  [class.segmented__option--active]="facade.planCatalogView() === 'adicionales'"
+                  [attr.aria-pressed]="facade.planCatalogView() === 'adicionales'"
+                  (click)="facade.planCatalogView.set('adicionales')"
+                >
+                  Adicionales <span class="segmented__count">{{ facade.filteredAdicionales().length }}</span>
+                </button>
               </div>
-              <div class="plan-catalog-toolbar" aria-label="Ordenar planes">
-                <label class="plan-catalog-toolbar__field">
-                  <span>Ordenar</span>
+
+              <div class="catalog-toolbar__filters">
+                @if (facade.showProviderFilter()) {
                   <p-select
-                    [options]="facade.planCatalogSortOptions"
+                    [options]="facade.planCatalogProviderOptions()"
                     optionLabel="label"
                     optionValue="value"
-                    [ngModel]="facade.selectedPlanCatalogSort()"
+                    [ngModel]="facade.selectedPlanCatalogProviderId()"
                     [ngModelOptions]="{ standalone: true }"
                     appendTo="body"
-                    (ngModelChange)="facade.selectPlanCatalogSort($any($event))"
+                    size="small"
+                    ariaLabel="Proveedor"
+                    (ngModelChange)="facade.selectPlanCatalogProvider($any($event))"
                   />
-                </label>
-                <label class="plan-catalog-toolbar__field">
-                  <span>Tipo de plan</span>
+                }
+                @if (facade.planCatalogView() === 'planes') {
                   <p-select
                     [options]="facade.planCatalogCompositionOptions"
                     optionLabel="label"
@@ -429,71 +416,290 @@
                     [ngModel]="facade.selectedPlanCatalogComposition()"
                     [ngModelOptions]="{ standalone: true }"
                     appendTo="body"
+                    size="small"
+                    ariaLabel="Tipo de plan"
                     (ngModelChange)="facade.selectPlanCatalogComposition($any($event))"
                   />
-                </label>
+                }
               </div>
+
+              @if (facade.planCatalogView() === 'planes') {
+                <button pButton type="button" icon="pi pi-plus" label="Agregar plan" size="small" (click)="facade.openCreatePlanDialog()"></button>
+              } @else if (!facade.isProviderScoped()) {
+                <button pButton type="button" icon="pi pi-plus" label="Agregar adicional" size="small" (click)="facade.openAdditionalDialog()"></button>
+              }
+            </div>
+
+            <div class="table-region">
+              @if (facade.planCatalogView() === 'planes') {
+                <p-table
+                  [value]="facade.filteredPlanes()"
+                  [rowHover]="true"
+                  [scrollable]="true"
+                  scrollHeight="flex"
+                  [customSort]="true"
+                  (sortFunction)="sortPlans($event)"
+                  [tableStyle]="{ 'min-width': '1080px' }"
+                  styleClass="p-datatable-sm catalog-table"
+                >
+                  <ng-template #header>
+                    <tr>
+                      <th pSortableColumn="nombre">Plan <p-sortIcon field="nombre" /></th>
+                      @if (!facade.lockedProviderId()) {
+                        <th pSortableColumn="proveedor">Proveedor <p-sortIcon field="proveedor" /></th>
+                      }
+                      <th pSortableColumn="zona">Zona <p-sortIcon field="zona" /></th>
+                      <th class="num" pSortableColumn="precio">Precio regular <p-sortIcon field="precio" /></th>
+                      <th pSortableColumn="precioPromocional">Precio promocional <p-sortIcon field="precioPromocional" /></th>
+                      <th class="num" pSortableColumn="internet">Internet <p-sortIcon field="internet" /></th>
+                      <th pSortableColumn="velocidadPromocional">Velocidad promocional <p-sortIcon field="velocidadPromocional" /></th>
+                      <th>Televisión</th>
+                      <th>Telefonía</th>
+                      <th class="actions-col"><span class="sr-only">Acciones</span></th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-plan>
+                    <tr>
+                      <td>
+                        <div class="plan-cell">
+                          <strong>{{ plan.nombre }}</strong>
+                          <span class="combo-chip" [attr.data-combo]="facade.planCatalogCompositionSeverity(plan)">
+                            {{ facade.planCatalogCompositionLabel(plan) }}
+                          </span>
+                        </div>
+                      </td>
+                      @if (!facade.lockedProviderId()) {
+                        <td>{{ display(plan.nombreProveedor) }}</td>
+                      }
+                      <td>{{ display(plan.nombreZona) }}</td>
+                      <td class="num mono">{{ money(plan.precio) }}</td>
+                      <td>
+                        @if (plan.precioPromocional) {
+                          <span class="promo-value">
+                            <span class="mono">{{ money(plan.precioPromocional) }}</span>
+                            @if (plan.mesesPromocionPrecio) {
+                              <span class="promo-term">{{ monthsLabel(plan.mesesPromocionPrecio) }}</span>
+                            }
+                          </span>
+                        } @else {
+                          <span class="empty-cell" aria-label="Sin precio promocional">—</span>
+                        }
+                      </td>
+                      <td class="num">
+                        @if (facade.planInternetLabel(plan); as internet) {
+                          <span class="mono">{{ internet }}</span>
+                        } @else {
+                          <span class="empty-cell" aria-label="Sin internet">—</span>
+                        }
+                      </td>
+                      <td>
+                        @if (facade.planPromoSpeedLabel(plan); as promoSpeed) {
+                          <span class="promo-value">
+                            <span class="mono">{{ promoSpeed }}</span>
+                            @if (plan.mesesPromocionVelocidad) {
+                              <span class="promo-term">{{ monthsLabel(plan.mesesPromocionVelocidad) }}</span>
+                            }
+                          </span>
+                        } @else {
+                          <span class="empty-cell" aria-label="Sin velocidad promocional">—</span>
+                        }
+                      </td>
+                      <td>
+                        @if (facade.planTelevisionLabel(plan); as tv) {
+                          {{ tv }}
+                        } @else {
+                          <span class="empty-cell" aria-label="Sin televisión">—</span>
+                        }
+                      </td>
+                      <td>
+                        @if (facade.planPhoneLabel(plan); as phone) {
+                          {{ phone }}
+                        } @else {
+                          <span class="empty-cell" aria-label="Sin telefonía">—</span>
+                        }
+                      </td>
+                      <td class="actions-col">
+                        <div class="row-actions">
+                          <button
+                            pButton
+                            type="button"
+                            size="small"
+                            icon="pi pi-pencil"
+                            severity="secondary"
+                            [text]="true"
+                            pTooltip="Editar"
+                            tooltipPosition="left"
+                            [attr.aria-label]="'Editar ' + plan.nombre"
+                            (click)="facade.openEditPlanDialog(plan)"
+                          ></button>
+                          @if (plan.activo !== false) {
+                            <button
+                              pButton
+                              type="button"
+                              size="small"
+                              icon="pi pi-ban"
+                              severity="danger"
+                              [text]="true"
+                              pTooltip="Desactivar"
+                              tooltipPosition="left"
+                              [attr.aria-label]="'Desactivar ' + plan.nombre"
+                              [disabled]="facade.isSaving()"
+                              (click)="facade.deactivatePlan(plan.id)"
+                            ></button>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  </ng-template>
+                  <ng-template #emptymessage>
+                    <tr><td class="table-empty" colspan="10">No hay planes con estos filtros.</td></tr>
+                  </ng-template>
+                </p-table>
+              } @else {
+                <p-table
+                  [value]="facade.filteredAdicionales()"
+                  [rowHover]="true"
+                  [scrollable]="true"
+                  scrollHeight="flex"
+                  styleClass="p-datatable-sm catalog-table"
+                >
+                  <ng-template #header>
+                    <tr>
+                      <th pSortableColumn="nombre">Adicional <p-sortIcon field="nombre" /></th>
+                      @if (!facade.lockedProviderId()) {
+                        <th pSortableColumn="nombreProveedor">Proveedor <p-sortIcon field="nombreProveedor" /></th>
+                      }
+                      <th class="num" pSortableColumn="precioUnitario">Precio unitario <p-sortIcon field="precioUnitario" /></th>
+                      <th>Estado</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-adicional>
+                    <tr>
+                      <td><strong>{{ adicional.nombre }}</strong></td>
+                      @if (!facade.lockedProviderId()) {
+                        <td>{{ display(adicional.nombreProveedor) }}</td>
+                      }
+                      <td class="num mono">{{ money(adicional.precioUnitario) }}</td>
+                      <td><p-tag [severity]="statusSeverity(adicional.activo)" [value]="statusLabel(adicional.activo)" /></td>
+                    </tr>
+                  </ng-template>
+                  <ng-template #emptymessage>
+                    <tr><td class="table-empty" colspan="4">No hay adicionales para este proveedor.</td></tr>
+                  </ng-template>
+                </p-table>
+              }
+            </div>
+          </section>
+        </p-tabpanel>
+
+        <p-tabpanel value="promociones">
+          <section class="catalog-view">
+            <div class="catalog-toolbar">
+              <form class="catalog-toolbar__filters" [formGroup]="facade.promotionFiltersForm" (ngSubmit)="facade.filterPromotions()">
+                @if (facade.showProviderFilter()) {
+                  <p-select
+                    formControlName="idProveedor"
+                    [options]="facade.proveedoresActivos()"
+                    optionLabel="nombre"
+                    optionValue="id"
+                    placeholder="Proveedor"
+                    size="small"
+                    [showClear]="true"
+                    appendTo="body"
+                    (onChange)="facade.onFilterProviderChanged()"
+                  />
+                }
+                <p-select
+                  formControlName="idZona"
+                  [options]="facade.availableFilterZonas()"
+                  optionLabel="nombre"
+                  optionValue="id"
+                  placeholder="Zona"
+                  size="small"
+                  [showClear]="true"
+                  [disabled]="!facade.selectedFilterProviderId()"
+                  appendTo="body"
+                />
+                <p-select
+                  formControlName="etapa"
+                  [options]="facade.etapaOptions"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Etapa"
+                  size="small"
+                  [showClear]="true"
+                  appendTo="body"
+                />
+                <button pButton type="submit" icon="pi pi-filter" label="Filtrar" size="small" severity="secondary" [outlined]="true"></button>
+              </form>
+              <button pButton type="button" icon="pi pi-plus" label="Agregar promoción" size="small" (click)="facade.openPromotionDialog()"></button>
+            </div>
+
+            <div class="table-region">
               <p-table
-                [value]="facade.filteredPlanes()"
-                [paginator]="true"
-                [rows]="8"
+                [value]="facade.promociones()"
                 [rowHover]="true"
                 [scrollable]="true"
-                [tableStyle]="{ 'min-width': '1400px' }"
-                styleClass="p-datatable-sm"
+                scrollHeight="flex"
+                styleClass="p-datatable-sm catalog-table"
               >
                 <ng-template #header>
                   <tr>
-                    <th>Plan</th>
-                    <th>Combo</th>
-                    <th>Proveedor</th>
-                    <th>Zona</th>
-                    <th>Precio</th>
-                    <th>Precio Promocional</th>
-                    <th>Meses Promo</th>
-                    <th>Internet</th>
-                    <th>TV</th>
-                    <th>Telefonía</th>
+                    <th>Regla</th>
+                    <th>Etapa</th>
+                    @if (!facade.lockedProviderId()) {
+                      <th>Proveedor</th>
+                    }
+                    <th>Zonas</th>
+                    <th>Planes</th>
+                    <th>Cashback</th>
                     <th>Estado</th>
-                    <th>Acciones</th>
+                    <th class="actions-col"><span class="sr-only">Acciones</span></th>
                   </tr>
                 </ng-template>
-                <ng-template #body let-plan>
+                <ng-template #body let-promocion>
                   <tr>
-                    <td><strong>{{ plan.nombre }}</strong></td>
+                    <td><strong>{{ promocion.reglaComercial }}</strong></td>
+                    <td><p-tag [value]="promocion.etapa" [severity]="promocion.etapa === 'POSTVENTA' ? 'info' : 'warn'" /></td>
+                    @if (!facade.lockedProviderId()) {
+                      <td>{{ scopeLabel(promocion.nombreProveedor, 'Todos') }}</td>
+                    }
+                    <td>{{ promocion.nombresZonas?.length ? promocion.nombresZonas.join(', ') : 'Todas' }}</td>
+                    <td>{{ planScopeLabel(promocion.nombresPlanes, promocion.idsPlanes) }}</td>
                     <td>
-                      <p-tag [severity]="facade.planCatalogCompositionSeverity(plan)" [value]="facade.planCatalogCompositionLabel(plan)" />
+                      @if (promocion.cashbackPeriodos?.length) {
+                        <span class="cashback-summary">
+                          {{ promocion.cashbackPeriodos.length }}
+                          periodo{{ promocion.cashbackPeriodos.length > 1 ? 's' : '' }}
+                        </span>
+                      } @else {
+                        <span class="empty-cell" aria-label="Sin cashback">—</span>
+                      }
                     </td>
-                    <td>{{ display(plan.nombreProveedor) }}</td>
-                    <td>{{ display(plan.nombreZona) }}</td>
-                    <td>{{ money(plan.precio) }}</td>
-                    <td>{{ money(plan.precioPromocional) }}</td>
-                    <td>{{ plan.mesesPromocionPrecio ? (plan.mesesPromocionPrecio + 'm') : '—' }}</td>
-                    <td>{{ facade.planInternetLabel(plan) }}</td>
-                    <td>{{ facade.planTelevisionLabel(plan) }}</td>
-                    <td>{{ facade.planPhoneLabel(plan) }}</td>
-                    <td><p-tag [severity]="statusSeverity(plan.activo)" [value]="statusLabel(plan.activo)" /></td>
+                    <td><p-tag [severity]="statusSeverity(promocion.activo)" [value]="statusLabel(promocion.activo)" /></td>
                     <td>
-                      <div class="inline-action">
-                        <button
-                          pButton
-                          type="button"
-                          size="small"
-                          icon="pi pi-pencil"
-                          label="Editar"
-                          severity="secondary"
-                          (click)="facade.openEditPlanDialog(plan)"
-                        ></button>
-                        @if (plan.activo !== false) {
+                      <div class="promotion-actions">
+                        @if (promocion.activo !== false) {
+                          <button
+                            pButton
+                            type="button"
+                            size="small"
+                            icon="pi pi-pencil"
+                            severity="secondary"
+                            [text]="true"
+                            (click)="facade.startPromotionEdit(promocion)"
+                            pTooltip="Editar"
+                          ></button>
                           <button
                             pButton
                             type="button"
                             size="small"
                             icon="pi pi-ban"
-                            label="Desactivar"
-                            severity="secondary"
+                            severity="danger"
+                            [text]="true"
                             [loading]="facade.isSaving()"
-                            (click)="facade.deactivatePlan(plan.id)"
+                            (click)="facade.deactivatePromotion(promocion.id)"
+                            pTooltip="Desactivar"
                           ></button>
                         }
                       </div>
@@ -501,142 +707,10 @@
                   </tr>
                 </ng-template>
                 <ng-template #emptymessage>
-                  <tr><td colspan="12">No hay planes para el proveedor seleccionado.</td></tr>
+                  <tr><td class="table-empty" colspan="8">No hay promociones con estos filtros.</td></tr>
                 </ng-template>
               </p-table>
-            </p-card>
-
-            <p-card styleClass="community-table-card">
-              <ng-template #title>Adicionales</ng-template>
-              <p-table [value]="facade.filteredAdicionales()" [paginator]="true" [rows]="8" [rowHover]="true" styleClass="p-datatable-sm">
-                <ng-template #header>
-                  <tr>
-                    <th>Adicional</th>
-                    <th>Proveedor</th>
-                    <th>Precio unitario</th>
-                    <th>Estado</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-adicional>
-                  <tr>
-                    <td><strong>{{ adicional.nombre }}</strong></td>
-                    <td>{{ display(adicional.nombreProveedor) }}</td>
-                    <td>{{ money(adicional.precioUnitario) }}</td>
-                    <td><p-tag [severity]="statusSeverity(adicional.activo)" [value]="statusLabel(adicional.activo)" /></td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="4">No hay adicionales para el proveedor seleccionado.</td></tr>
-                </ng-template>
-              </p-table>
-            </p-card>
-          </section>
-        </p-tabpanel>
-
-        <p-tabpanel value="promociones">
-          <section class="stack">
-            <div class="card-title-row">
-              <span>Promociones</span>
-              <button pButton type="button" icon="pi pi-plus" label="Agregar promocion" (click)="facade.openPromotionDialog()"></button>
             </div>
-
-            <form class="promotion-filter-bar" [formGroup]="facade.promotionFiltersForm" (ngSubmit)="facade.filterPromotions()">
-              <p-select
-                formControlName="idProveedor"
-                [options]="facade.proveedoresActivos()"
-                optionLabel="nombre"
-                optionValue="id"
-                placeholder="Proveedor"
-                [showClear]="true"
-                appendTo="body"
-                (onChange)="facade.onFilterProviderChanged()"
-              />
-              <p-select
-                formControlName="idZona"
-                [options]="facade.availableFilterZonas()"
-                optionLabel="nombre"
-                optionValue="id"
-                placeholder="Zona"
-                [showClear]="true"
-                [disabled]="!facade.selectedFilterProviderId()"
-                appendTo="body"
-              />
-              <p-select
-                formControlName="etapa"
-                [options]="facade.etapaOptions"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Etapa"
-                [showClear]="true"
-                appendTo="body"
-              />
-              <button pButton type="submit" icon="pi pi-filter" severity="secondary" pTooltip="Filtrar"></button>
-            </form>
-
-            <p-table [value]="facade.promociones()" [paginator]="true" [rows]="10" [rowHover]="true" styleClass="p-datatable-sm">
-              <ng-template #header>
-                <tr>
-                  <th>Regla</th>
-                  <th>Etapa</th>
-                  <th>Proveedor</th>
-                  <th>Zonas</th>
-                  <th>Planes</th>
-                  <th>Cashback</th>
-                  <th>Estado</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-promocion>
-                <tr>
-                  <td><strong>{{ promocion.reglaComercial }}</strong></td>
-                  <td><p-tag [value]="promocion.etapa" [severity]="promocion.etapa === 'POSTVENTA' ? 'info' : 'warn'" /></td>
-                  <td>{{ scopeLabel(promocion.nombreProveedor, 'Todos') }}</td>
-                  <td>{{ promocion.nombresZonas?.length ? promocion.nombresZonas.join(', ') : 'Todas' }}</td>
-                  <td>{{ planScopeLabel(promocion.nombresPlanes, promocion.idsPlanes) }}</td>
-                  <td>
-                    @if (promocion.cashbackPeriodos?.length) {
-                      <span class="cashback-summary">
-                        {{ promocion.cashbackPeriodos.length }}
-                        periodo{{ promocion.cashbackPeriodos.length > 1 ? 's' : '' }}
-                      </span>
-                    } @else {
-                      <span class="text-muted">—</span>
-                    }
-                  </td>
-                  <td><p-tag [severity]="statusSeverity(promocion.activo)" [value]="statusLabel(promocion.activo)" /></td>
-                  <td>
-                    <div class="promotion-actions">
-                      @if (promocion.activo !== false) {
-                        <button
-                          pButton
-                          type="button"
-                          size="small"
-                          icon="pi pi-pencil"
-                          severity="secondary"
-                          [text]="true"
-                          (click)="facade.startPromotionEdit(promocion)"
-                          pTooltip="Editar"
-                        ></button>
-                        <button
-                          pButton
-                          type="button"
-                          size="small"
-                          icon="pi pi-ban"
-                          severity="danger"
-                          [text]="true"
-                          [loading]="facade.isSaving()"
-                          (click)="facade.deactivatePromotion(promocion.id)"
-                          pTooltip="Desactivar"
-                        ></button>
-                      }
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="8">No hay promociones registradas.</td></tr>
-              </ng-template>
-            </p-table>
           </section>
         </p-tabpanel>
 
@@ -822,8 +896,7 @@
 
       </p-tabpanels>
     </p-tabs>
-    }
-  </p-card>
+  }
 
   <p-dialog
     header="Registrar adicional"

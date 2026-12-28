@@ -516,6 +516,13 @@ export class PrivateLayoutComponent implements AfterViewInit {
           icon: 'pi pi-desktop',
           exact: true
         },
+        {
+          domainId: 'workspace',
+          label: 'Mantenimiento',
+          route: '/app/community/mantenimiento',
+          icon: 'pi pi-database',
+          exact: true
+        },
         { domainId: 'insights', label: 'Dashboard', route: '/app/supervisor-ventas/dashboard', icon: 'pi pi-chart-pie', exact: true },
         { domainId: 'insights', label: 'Comisión Semanal', route: '/app/supervisor-ventas/revision-semanal', icon: 'pi pi-calendar-clock', exact: true }
       ];

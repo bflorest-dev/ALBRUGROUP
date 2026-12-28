@@ -59,6 +59,7 @@
             placeholder="Seleccionar proveedor"
             [value]="facade.selectedPlanProviderId() || ''"
             [options]="providerOptions()"
+            [disabled]="!!facade.lockedProviderId()"
             (selectionChange)="providerChanged($event)"
           />
         } @else {

@@ -561,6 +561,13 @@ public class DataLoader {
 
         // SUPERVISOR_VENTAS
         Set<Permiso> supervisorVentasPermisos = Set.of(
+                // Mantenimiento (Planes/Promociones) acotado a los proveedores de su equipo (V75).
+                getPermiso("READ_PROVEEDORES"),
+                getPermiso("CREATE_PLANES"),
+                getPermiso("UPDATE_PLANES"),
+                getPermiso("DELETE_PLANES"),
+                getPermiso("CREATE_PROMOCIONES"),
+                getPermiso("DELETE_PROMOCIONES"),
                 getPermiso("READ_CAMPANA"),
                 getPermiso("READ_ZONAS"),
                 getPermiso("READ_UBIGEO"),

@@ -15,6 +15,7 @@ import pe.albrugroup.lead_service.entity.response.AdicionalResponse;
 import pe.albrugroup.lead_service.entity.response.PlanResponse;
 import pe.albrugroup.lead_service.entity.response.ServiciosProveedorResponse;
 import pe.albrugroup.lead_service.service.CatalogoEquipoService;
+import pe.albrugroup.lead_service.service.CatalogoProveedorScopeService;
 import pe.albrugroup.lead_service.service.PlanService;
 
 import java.util.List;
@@ -27,6 +28,7 @@ public class PlanController {
 
     private final PlanService service;
     private final CatalogoEquipoService catalogoEquipoService;
+    private final CatalogoProveedorScopeService scopeService;
     
     @PostMapping("/adicionales") @PreAuthorize("hasAuthority('CREATE_ADICIONALES')")
     public ResponseEntity<AdicionalResponse> registrarAdicional(@Valid @RequestBody AdicionalRequest request) {
@@ -35,6 +37,7 @@ public class PlanController {
 
     @PostMapping @PreAuthorize("hasAuthority('CREATE_PLANES')")
     public ResponseEntity<PlanResponse> registrarPlan(@Valid @RequestBody PlanRequest request) {
+        scopeService.validarGestion(request.getIdProveedor());
         return ResponseEntity.status(HttpStatus.CREATED).body(service.registrarPlan(request));
     }
 
@@ -69,11 +72,13 @@ public class PlanController {
 
     @GetMapping("/adicionales") @PreAuthorize("hasAuthority('READ_ADICIONALES')")
     public ResponseEntity<List<AdicionalResponse>> listarAdicionales(@RequestParam Long idProveedor) {
+        scopeService.validarLectura(idProveedor);
         return ResponseEntity.ok(service.listarAdicionales(idProveedor));
     }
 
     @GetMapping("/servicios") @PreAuthorize("hasAuthority('READ_PLANES')")
     public ResponseEntity<ServiciosProveedorResponse> listarServicios(@RequestParam Long idProveedor) {
+        scopeService.validarLectura(idProveedor);
         return ResponseEntity.ok(service.listarServicios(idProveedor));
     }
 
@@ -82,11 +87,13 @@ public class PlanController {
             @PathVariable Long idPlan,
             @Valid @RequestBody PlanUpdateRequest request
     ) {
+        scopeService.validarGestionPlan(idPlan);
         return ResponseEntity.ok(service.actualizarPlan(idPlan, request));
     }
 
     @DeleteMapping("/{idPlan}") @PreAuthorize("hasAuthority('DELETE_PLANES')")
     public ResponseEntity<PlanResponse> desactivarPlan(@PathVariable Long idPlan) {
+        scopeService.validarGestionPlan(idPlan);
         return ResponseEntity.ok(service.desactivarPlan(idPlan));
     }
 }

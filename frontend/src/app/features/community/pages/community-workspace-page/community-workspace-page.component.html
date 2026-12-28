@@ -1,55 +1,38 @@
-<section class="community-page">
+<section class="community-page" [class.community-page--fit]="pageMode() === 'mantenimiento'">
   @if (pageMode() !== 'finanzas') {
-  <p-card styleClass="community-hero">
-    <div class="community-hero__content">
-      <div>
-        <span class="community-hero__eyebrow">COMMUNITY</span>
-        <h1>Catalogo comercial</h1>
-        <p>Administra los datos base que alimentan el ingreso, asignacion y oferta de leads.</p>
+  <header class="page-head">
+    <div class="page-head__text">
+      <div class="page-head__title">
+        <h1>Catálogo comercial</h1>
+        @if (facade.lockedProviderId()) {
+          <span class="provider-pill" title="Proveedor de tu equipo">
+            <i class="pi pi-building" aria-hidden="true"></i>
+            {{ facade.proveedoresActivos()[0].nombre }}
+          </span>
+        }
       </div>
-
-      <div class="community-hero__actions">
-        <p-tag severity="success" [value]="facade.proveedoresActivos().length + ' proveedores activos'" />
-        <button
-          pButton
-          type="button"
-          icon="pi pi-refresh"
-          label="Actualizar datos"
-          severity="secondary"
-          [loading]="facade.isLoading()"
-          [disabled]="!facade.canDisplayOperationalData()"
-          (click)="facade.loadAll()"
-        ></button>
-      </div>
+      <p>
+        @if (facade.isProviderScoped()) {
+          Planes y promociones que ofrece tu equipo a los clientes.
+        } @else {
+          Datos base que alimentan el ingreso, la asignación y la oferta de leads.
+        }
+      </p>
     </div>
-  </p-card>
 
-  <section class="metric-grid" aria-label="Resumen Community">
-    <p-card styleClass="community-metric">
-      <div class="metric-content">
-        <span>Campañas activas</span>
-        <p-tag severity="info" [value]="display(facade.campanasActivas().length)" />
-      </div>
-    </p-card>
-    <p-card styleClass="community-metric">
-      <div class="metric-content">
-        <span>Planes activos</span>
-        <p-tag severity="info" [value]="display(facade.planesActivos().length)" />
-      </div>
-    </p-card>
-    <p-card styleClass="community-metric">
-      <div class="metric-content">
-        <span>Promociones activas</span>
-        <p-tag severity="info" [value]="display(facade.promocionesActivas().length)" />
-      </div>
-    </p-card>
-    <p-card styleClass="community-metric">
-      <div class="metric-content">
-        <span>Zonas activas</span>
-        <p-tag severity="info" [value]="display(facade.zonasActivas().length)" />
-      </div>
-    </p-card>
-  </section>
+    <button
+      pButton
+      type="button"
+      icon="pi pi-refresh"
+      label="Actualizar"
+      severity="secondary"
+      [outlined]="true"
+      size="small"
+      [loading]="facade.isLoading()"
+      [disabled]="!facade.canDisplayOperationalData()"
+      (click)="facade.loadAll()"
+    ></button>
+  </header>
   }
 
 

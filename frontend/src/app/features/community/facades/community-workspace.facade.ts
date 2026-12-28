@@ -3,6 +3,7 @@ import { NonNullableFormBuilder, Validators, type FormControl, type FormGroup, t
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { OperationalGateService } from '../../../core/services/operational-gate.service';
+import { SessionService } from '../../../core/services/session.service';
 import {
   AdicionalResponse,
   CampanaGastoCampanaResumenResponse,
@@ -53,6 +54,11 @@ export type CommunitySection =
   | 'plataformas-digitales';
 export type CommunityPageMode = 'mantenimiento' | 'metricas' | 'finanzas';
 export type CommunityAccessMode = 'community' | 'admin';
+
+/** Roles que usan Mantenimiento acotado a los proveedores de su equipo (el backend aplica el mismo scope). */
+const PROVIDER_SCOPED_ROLES = new Set(['SUPERVISOR_VENTAS']);
+/** Pestañas de Mantenimiento disponibles para los roles acotados por proveedor. */
+const PROVIDER_SCOPED_SECTIONS: readonly CommunitySection[] = ['planes', 'promociones'];
 
 export type PlanDialogMode = 'create' | 'edit';
 export type PlanType = 'ONE_PLAY' | 'TWO_PLAY' | 'THREE_PLAY';
@@ -113,6 +119,7 @@ export class CommunityWorkspaceFacade {
   private readonly destroyRef = inject(DestroyRef);
   private readonly operationalGateService = inject(OperationalGateService);
   private readonly operationalGate = this.operationalGateService.createGate('community-workspace');
+  private readonly sessionService = inject(SessionService);
   private readonly ubigeoLabels = new Map<string, string>();
   private ubigeoDirectoryLoaded = false;
   private catalogLoadInFlight = false;
@@ -132,6 +139,17 @@ export class CommunityWorkspaceFacade {
   readonly canMutateOperationalData = this.operationalGate.canMutateOperationalData;
   readonly canUseFinanceExpenses = this.operationalGate.canUseFinanceData;
   readonly operationalGateMessage = this.operationalGate.blockedMessage;
+
+  /** SUPERVISOR_VENTAS: solo Planes/Promociones y solo de los proveedores de su equipo. */
+  readonly isProviderScoped = computed(() => PROVIDER_SCOPED_ROLES.has(this.sessionService.getActiveRole() ?? ''));
+  /** Filtro por proveedor solo si el usuario puede elegir entre varios (acotado con 1 → oculto, también mientras carga). */
+  readonly showProviderFilter = computed(() => !this.isProviderScoped() || this.proveedoresActivos().length > 1);
+  /** Proveedor fijo cuando el usuario acotado tiene exactamente uno; 0 = sin bloqueo. */
+  readonly lockedProviderId = computed(() => {
+    if (!this.isProviderScoped()) return 0;
+    const activos = this.proveedoresActivos();
+    return activos.length === 1 ? activos[0].id : 0;
+  });
 
   readonly proveedores = signal<ProveedorResponse[]>([]);
   readonly proveedoresActivos = computed(() => this.proveedores().filter((proveedor) => proveedor.activo !== false));
@@ -190,6 +208,17 @@ export class CommunityWorkspaceFacade {
       this.matchesPlanCatalogComposition(plan, composition)
     );
     return [...filtered].sort((left, right) => this.comparePlanCatalogItems(left, right, sort));
+  });
+  /** Planes y adicionales comparten la pestaña; se muestra una lista a la vez. */
+  readonly planCatalogView = signal<'planes' | 'adicionales'>('planes');
+  readonly planCatalogProviderOptions = computed(() => {
+    const view = this.planCatalogView();
+    const count = (item: PlanCatalogProviderFilter) => (view === 'planes' ? item.planesCount : item.adicionalesCount);
+    const total = view === 'planes' ? this.planes().length : this.adicionales().length;
+    return [
+      { label: `Todos los proveedores (${total})`, value: 0 },
+      ...this.planCatalogProviderFilters().map((item) => ({ label: `${item.nombre} (${count(item)})`, value: item.id }))
+    ];
   });
   readonly filteredAdicionales = computed(() => {
     const idProveedor = this.selectedPlanCatalogProviderId();
@@ -743,7 +772,14 @@ export class CommunityWorkspaceFacade {
     }
   }
 
+  isSectionAvailable(section: CommunitySection): boolean {
+    return !this.isProviderScoped() || PROVIDER_SCOPED_SECTIONS.includes(section);
+  }
+
   setSection(section: CommunitySection): void {
+    if (!this.isSectionAvailable(section)) {
+      section = PROVIDER_SCOPED_SECTIONS[0];
+    }
     this.section.set(section);
     this.clearMessages();
     if (section === 'plataformas-digitales') {
@@ -762,11 +798,18 @@ export class CommunityWorkspaceFacade {
     try {
       const proveedores = await firstValueFrom(this.leadService.listarProveedores());
       this.proveedores.set(proveedores);
+      this.applyProviderLock();
 
+      // Rol acotado: solo los catálogos de Planes/Promociones (no tiene permisos sobre cuentas ni campañas).
+      const scopedLoads = this.isProviderScoped()
+        ? []
+        : [
+            this.loadList('cuentas', () => firstValueFrom(this.leadService.listarCuentas())),
+            this.loadList('cuentas activas', () => firstValueFrom(this.leadService.listarCuentasActivas())),
+            this.refreshCampaigns()
+          ];
       const results = await Promise.allSettled([
-        this.loadList('cuentas', () => firstValueFrom(this.leadService.listarCuentas())),
-        this.loadList('cuentas activas', () => firstValueFrom(this.leadService.listarCuentasActivas())),
-        this.refreshCampaigns(),
+        ...scopedLoads,
         this.loadList('adicionales', () => this.loadAdditionalsByProviders(proveedores)),
         this.loadList('planes', () => firstValueFrom(this.leadService.listarPlanes())),
         this.loadList('promociones', () => firstValueFrom(this.leadService.listarPromociones({}))),
@@ -804,7 +847,7 @@ export class CommunityWorkspaceFacade {
       this.dailyExpenseSummary.set(daily);
       this.monthlyExpenseSummary.set(monthly);
     } catch (error) {
-      this.errorMessage.set(this.getErrorMessage(error, 'No se pudo cargar finanzas de campa�as.'));
+      this.errorMessage.set(this.getErrorMessage(error, 'No se pudo cargar finanzas de campañas.'));
     } finally {
       this.isLoadingFinance.set(false);
     }
@@ -845,7 +888,7 @@ export class CommunityWorkspaceFacade {
     } catch (error) {
       if (checkId === this.expenseRegistrationCheckId) {
         this.expenseRegistrationCheckError.set(
-          this.getErrorMessage(error, 'No se pudo verificar la fecha del registro. Al guardar, el sistema la definir�.')
+          this.getErrorMessage(error, 'No se pudo verificar la fecha del registro. Al guardar, el sistema la definirá.')
         );
       }
     }
@@ -857,7 +900,7 @@ export class CommunityWorkspaceFacade {
       return;
     }
     if (this.expenseForm.invalid) {
-      this.errorMessage.set('Selecciona una campa�a e indica leads y costo acumulado.');
+      this.errorMessage.set('Selecciona una campaña e indica leads y costo acumulado.');
       return;
     }
 
@@ -919,7 +962,7 @@ export class CommunityWorkspaceFacade {
       const snapshots = await firstValueFrom(this.leadService.listarGastosCampanaDia(row.idCampana, this.financeDate()));
       this.campaignExpenseSnapshots.set(snapshots);
     } catch (error) {
-      this.errorMessage.set(this.getErrorMessage(error, 'No se pudo cargar el detalle de gastos de la campa�a.'));
+      this.errorMessage.set(this.getErrorMessage(error, 'No se pudo cargar el detalle de gastos de la campaña.'));
     } finally {
       this.isLoadingFinanceSnapshots.set(false);
     }
@@ -1002,11 +1045,11 @@ export class CommunityWorkspaceFacade {
 
   async submitCampaign(): Promise<void> {
     if (this.campaignForm.invalid) {
-      this.errorMessage.set('Completa los datos de la campa�a.');
+      this.errorMessage.set('Completa los datos de la campaña.');
       return;
     }
 
-    await this.saveAction(() => this.leadService.registrarCampana(this.campaignForm.getRawValue()), 'Campa�a registrada.', () =>
+    await this.saveAction(() => this.leadService.registrarCampana(this.campaignForm.getRawValue()), 'Campaña registrada.', () =>
       this.refreshCampaigns()
     );
   }
@@ -1072,14 +1115,14 @@ export class CommunityWorkspaceFacade {
   async saveCampaignWhatsapp(): Promise<void> {
     const campana = this.selectedCampaign();
     if (!campana || this.campaignWhatsappForm.invalid) {
-      this.errorMessage.set('Indica la campa�a y el nuevo WhatsApp.');
+      this.errorMessage.set('Indica la campaña y el nuevo WhatsApp.');
       return;
     }
 
     const raw = this.campaignWhatsappForm.getRawValue();
     await this.saveAction(
       () => this.leadService.actualizarWhatsappCampana(campana.id, raw),
-      'WhatsApp de campa�a actualizado.',
+      'WhatsApp de campaña actualizado.',
       async () => {
         await this.refreshCampaigns();
         this.closeWhatsappDialog();
@@ -1126,7 +1169,7 @@ export class CommunityWorkspaceFacade {
   }
 
   async toggleCampaign(idCampana: number): Promise<void> {
-    await this.saveAction(() => this.leadService.alternarCampana(idCampana), 'Estado de campa�a actualizado.', () =>
+    await this.saveAction(() => this.leadService.alternarCampana(idCampana), 'Estado de campaña actualizado.', () =>
       this.refreshCampaigns()
     );
   }
@@ -1181,15 +1224,55 @@ export class CommunityWorkspaceFacade {
 
   planInternetLabel(plan: PlanResponse): string {
     const speed = this.getPlanInternetSpeed(plan);
-    return speed ? `${speed} ${this.getPlanInternetUnit(plan) ?? 'MBPS'}` : '�';
+    return speed ? `${speed} ${this.formatSpeedUnit(this.getPlanInternetUnit(plan))}` : '';
+  }
+
+  /** Valor por el que se ordena cada columna de la tabla de planes (null = sin dato, va al final). */
+  planSortValue(plan: PlanResponse, field: string): string | number | null {
+    switch (field) {
+      case 'nombre':
+        return this.toOptionalText(plan.nombre);
+      case 'proveedor':
+        return this.toOptionalText(plan.nombreProveedor);
+      case 'zona':
+        return this.toOptionalText(plan.nombreZona);
+      case 'precio':
+        return this.toOptionalNumber(plan.precio);
+      case 'precioPromocional':
+        return this.toOptionalNumber(plan.precioPromocional);
+      case 'internet':
+        return this.getPlanInternetSpeed(plan);
+      case 'velocidadPromocional':
+        return this.toOptionalPositiveInteger(plan.velocidadPromocional);
+      default:
+        return null;
+    }
+  }
+
+  private toOptionalNumber(value: unknown): number | null {
+    if (value === null || value === undefined || value === '') {
+      return null;
+    }
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  planPromoSpeedLabel(plan: PlanResponse): string {
+    const speed = this.toOptionalPositiveInteger(plan.velocidadPromocional);
+    return speed ? `${speed} ${this.formatSpeedUnit(this.getPlanInternetUnit(plan))}` : '';
+  }
+
+  private formatSpeedUnit(unit: string | null | undefined): string {
+    const normalized = String(unit ?? 'MBPS').toUpperCase();
+    return normalized === 'GBPS' ? 'Gbps' : normalized === 'KBPS' ? 'Kbps' : 'Mbps';
   }
 
   planTelevisionLabel(plan: PlanResponse): string {
-    return this.getPlanTelevisionName(plan) ?? (this.getPlanTelevisionChannels(plan) ? `${this.getPlanTelevisionChannels(plan)} ch` : '�');
+    return this.getPlanTelevisionName(plan) ?? (this.getPlanTelevisionChannels(plan) ? `${this.getPlanTelevisionChannels(plan)} ch` : '');
   }
 
   planPhoneLabel(plan: PlanResponse): string {
-    return this.getPlanPhoneDescription(plan) ?? (this.getPlanPhoneMinutes(plan) ? `${this.getPlanPhoneMinutes(plan)} min` : '�');
+    return this.getPlanPhoneDescription(plan) ?? (this.getPlanPhoneMinutes(plan) ? `${this.getPlanPhoneMinutes(plan)} min` : '');
   }
 
   async submitAdditional(): Promise<void> {
@@ -1331,6 +1414,12 @@ export class CommunityWorkspaceFacade {
     this.planPricePromotional.set(false);
     this.planSpeedPromotional.set(false);
     this.syncPlanFormBehavior('create');
+    // Rol acotado con un único proveedor: el plan nace siempre en ese proveedor.
+    const lockedProviderId = this.lockedProviderId();
+    if (lockedProviderId) {
+      this.createPlanForm.controls.idProveedor.setValue(lockedProviderId);
+      this.onCreatePlanProviderChanged();
+    }
     this.createPlanDialogOpen.set(true);
     this.clearMessages();
   }
@@ -1588,9 +1677,37 @@ export class CommunityWorkspaceFacade {
   }
 
   private resetPromotionForm(): void {
-    this.promotionForm.reset({ reglaComercial: '', etapa: 'PREVENTA', scopes: [], idProveedor: 0, idsZonas: [], idsPlanes: [] });
-    this.selectedPromotionProviderId.set(0);
+    const lockedProviderId = this.lockedProviderId();
+    this.promotionForm.reset({
+      reglaComercial: '',
+      etapa: 'PREVENTA',
+      scopes: lockedProviderId ? ['proveedor'] : [],
+      idProveedor: lockedProviderId,
+      idsZonas: [],
+      idsPlanes: []
+    });
+    this.selectedPromotionProviderId.set(lockedProviderId);
     this.promotionCashbackPeriodos.set([]);
+  }
+
+  /**
+   * Fija el proveedor del usuario acotado en filtros y formularios. El backend rechaza cualquier
+   * otro proveedor; esto solo evita que la UI ofrezca opciones que no puede usar.
+   */
+  private applyProviderLock(): void {
+    const lockedProviderId = this.lockedProviderId();
+    const control = this.promotionForm.controls.idProveedor;
+    const filterControl = this.promotionFiltersForm.controls.idProveedor;
+    if (!lockedProviderId) {
+      control.enable({ emitEvent: false });
+      filterControl.enable({ emitEvent: false });
+      return;
+    }
+    this.selectedPlanCatalogProviderId.set(lockedProviderId);
+    filterControl.setValue(lockedProviderId, { emitEvent: false });
+    filterControl.disable({ emitEvent: false });
+    this.selectedFilterProviderId.set(lockedProviderId);
+    control.disable({ emitEvent: false });
   }
 
   hasPromotionScope(scope: PromotionScope): boolean {
@@ -1598,7 +1715,12 @@ export class CommunityWorkspaceFacade {
   }
 
   onPromotionScopesChanged(scopes: PromotionScope[]): void {
-    const selectedScopes = scopes ?? [];
+    let selectedScopes = scopes ?? [];
+    // Rol acotado: la promoción siempre lleva su proveedor (el backend exige idProveedor).
+    if (this.isProviderScoped() && !selectedScopes.includes('proveedor')) {
+      selectedScopes = ['proveedor', ...selectedScopes];
+      this.promotionForm.controls.scopes.setValue(selectedScopes);
+    }
     if (!selectedScopes.includes('proveedor')) {
       this.promotionForm.patchValue({ idProveedor: 0 });
       this.selectedPromotionProviderId.set(0);

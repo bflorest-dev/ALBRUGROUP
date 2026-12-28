@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { ConfirmationService } from 'primeng/api';
+import { ConfirmationService, SortEvent } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -19,7 +19,7 @@ import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { TooltipModule } from 'primeng/tooltip';
 import { PhoneNumberFieldComponent } from '../../../../shared/components/phone-number-field/phone-number-field.component';
 import { CommunitySection, CommunityWorkspaceFacade } from '../../facades/community-workspace.facade';
-import { CampanaResponse } from '../../services/community-lead.service';
+import { CampanaResponse, PlanResponse } from '../../services/community-lead.service';
 import { PlanFormDialogComponent } from '../plan-form-dialog/plan-form-dialog.component';
 
 export const CATALOG_MAINTENANCE_SECTIONS: { id: CommunitySection; label: string; icon: string }[] = [
@@ -64,7 +64,52 @@ export const CATALOG_MAINTENANCE_SECTIONS: { id: CommunitySection; label: string
 export class CatalogMaintenancePanelComponent {
   protected readonly facade = inject(CommunityWorkspaceFacade);
   private readonly confirmationService = inject(ConfirmationService);
-  protected readonly sections = CATALOG_MAINTENANCE_SECTIONS;
+  protected readonly sections = computed(() =>
+    CATALOG_MAINTENANCE_SECTIONS.filter((section) => this.facade.isSectionAvailable(section.id))
+  );
+
+  /** Conteo visible en cada pestaña (reemplaza las tarjetas de métricas del encabezado). */
+  protected sectionCount(section: CommunitySection): number {
+    switch (section) {
+      case 'proveedores':
+        return this.facade.proveedoresActivos().length;
+      case 'campanas':
+        return this.facade.campanasActivas().length;
+      case 'zonas':
+        return this.facade.zonasActivas().length;
+      case 'planes':
+        return this.facade.planesActivos().length;
+      case 'promociones':
+        return this.facade.promocionesActivas().length;
+      default:
+        return 0;
+    }
+  }
+
+  /** Orden por cabecera de la tabla de planes: numérico donde aplica y sin dato siempre al final. */
+  protected sortPlans(event: SortEvent): void {
+    const field = event.field;
+    const order = event.order ?? 1;
+    if (!field || !event.data) {
+      return;
+    }
+    event.data.sort((left: PlanResponse, right: PlanResponse) => {
+      const a = this.facade.planSortValue(left, field);
+      const b = this.facade.planSortValue(right, field);
+      if (a === null && b === null) return 0;
+      if (a === null) return 1;
+      if (b === null) return -1;
+      const result =
+        typeof a === 'number' && typeof b === 'number'
+          ? a - b
+          : String(a).localeCompare(String(b), 'es', { numeric: true, sensitivity: 'base' });
+      return result * order;
+    });
+  }
+
+  protected monthsLabel(months: number): string {
+    return months === 1 ? '1 mes' : `${months} meses`;
+  }
 
   protected preventNonInteger(event: KeyboardEvent): void {
     const allowed = ['Backspace', 'Delete', 'Tab', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
@@ -125,7 +170,8 @@ export class CatalogMaintenancePanelComponent {
     if (value === null || value === undefined || value === '') {
       return '-';
     }
-    return `S/ ${value}`;
+    const amount = Number(value);
+    return Number.isFinite(amount) ? `S/ ${amount.toFixed(2)}` : `S/ ${value}`;
   }
 
   protected compactDatePart(value: string | null | undefined): string {

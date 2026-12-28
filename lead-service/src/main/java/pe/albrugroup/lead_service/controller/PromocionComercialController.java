@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import pe.albrugroup.lead_service.entity.enums.Etapa;
 import pe.albrugroup.lead_service.entity.request.PromocionComercialRequest;
 import pe.albrugroup.lead_service.entity.response.PromocionComercialResponse;
+import pe.albrugroup.lead_service.service.CatalogoProveedorScopeService;
 import pe.albrugroup.lead_service.service.PromocionComercialService;
 
 import java.util.List;
@@ -21,11 +22,13 @@ import java.util.List;
 public class PromocionComercialController {
 
     private final PromocionComercialService service;
+    private final CatalogoProveedorScopeService scopeService;
 
     @PostMapping @PreAuthorize("hasAuthority('CREATE_PROMOCIONES')")
     public ResponseEntity<PromocionComercialResponse> registrarPromocion(
             @Valid @RequestBody PromocionComercialRequest request
     ) {
+        scopeService.validarGestion(request.getIdProveedor());
         return ResponseEntity.status(HttpStatus.CREATED).body(service.registrarPromocion(request));
     }
 
@@ -34,6 +37,8 @@ public class PromocionComercialController {
             @PathVariable Long idPromocion,
             @Valid @RequestBody PromocionComercialRequest request
     ) {
+        scopeService.validarGestionPromocion(idPromocion);
+        scopeService.validarGestion(request.getIdProveedor());
         return ResponseEntity.ok(service.editarPromocion(idPromocion, request));
     }
 
@@ -44,11 +49,15 @@ public class PromocionComercialController {
             @RequestParam(required = false) Long idPlan,
             @RequestParam(required = false) Etapa etapa
     ) {
-        return ResponseEntity.ok(service.listarPromociones(idProveedor, idZona, idPlan, etapa));
+        // La lista cacheada se devuelve completa; el scope por proveedor se aplica en memoria.
+        return ResponseEntity.ok(scopeService.filtrarLectura(
+                service.listarPromociones(idProveedor, idZona, idPlan, etapa),
+                PromocionComercialResponse::getIdProveedor));
     }
 
     @DeleteMapping("/{idPromocion}") @PreAuthorize("hasAuthority('DELETE_PROMOCIONES')")
     public ResponseEntity<PromocionComercialResponse> desactivarPromocion(@PathVariable Long idPromocion) {
+        scopeService.validarGestionPromocion(idPromocion);
         return ResponseEntity.ok(service.desactivarPromocion(idPromocion));
     }
 }
