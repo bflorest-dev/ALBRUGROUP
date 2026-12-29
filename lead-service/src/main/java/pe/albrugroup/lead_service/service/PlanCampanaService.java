@@ -13,6 +13,7 @@ import pe.albrugroup.lead_service.exception.BadRequestException;
 import pe.albrugroup.lead_service.exception.ConflictException;
 import pe.albrugroup.lead_service.exception.NotFoundException;
 import pe.albrugroup.lead_service.repository.PlanCampanaRepository;
+import pe.albrugroup.lead_service.repository.PlanRepository;
 import pe.albrugroup.lead_service.repository.ProveedorRepository;
 
 import java.util.HashMap;
@@ -26,6 +27,7 @@ import java.util.Map;
 public class PlanCampanaService {
 
     private final PlanCampanaRepository repository;
+    private final PlanRepository planRepository;
     private final ProveedorRepository proveedorRepository;
 
     @Transactional(readOnly = true)
@@ -63,6 +65,8 @@ public class PlanCampanaService {
         String nombre = nombreValido(request.getNombre());
         validarNoDuplicada(campana.getProveedor().getId(), nombre, id);
         campana.setNombre(nombre);
+        // plan.nombre guarda la etiqueta calculada ("<CAMPAÑA> · N PLAY"): se reescribe al renombrar.
+        planRepository.findByCampanaId(id).forEach(plan -> plan.setNombre(PlanEtiqueta.de(plan)));
         if (request.getActivo() != null) {
             campana.setActivo(request.getActivo());
         }

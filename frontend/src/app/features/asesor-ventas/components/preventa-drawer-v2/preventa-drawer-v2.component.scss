@@ -10,6 +10,13 @@
   --pv2-good: #16835c;
   display: contents;
   font-family: Archivo, 'Segoe UI', sans-serif;
+  /* app-option-select (listas del drawer) con los tokens del drawer. */
+  --option-select-accent: var(--pv2-signal);
+  --option-select-accent-soft: #fff6e8;
+  --option-select-line: var(--pv2-line);
+  --option-select-ink: var(--pv2-ink);
+  --option-select-muted: var(--pv2-muted);
+  --option-select-bg: #fff;
 }
 
 .preventa-v2 { inset: 0 0 0 4.5rem; position: fixed; z-index: 1200; }
@@ -55,6 +62,10 @@
 .preventa-v2__simple form { display: grid; gap: .65rem; grid-template-columns: 1fr 1.4fr; }
 .preventa-v2__simple label, .preventa-v2__form-grid label, .preventa-v2__command-bar label { display: grid; gap: .3rem; min-width: 0; }
 .preventa-v2__simple label.is-wide { grid-column: 1 / -1; }
+/* Panel oscuro: el campo sigue el estilo de sus inputs; la lista desplegada queda clara. */
+.preventa-v2__simple { --option-select-bg: rgba(255,255,255,.08); --option-select-bg-open: rgba(255,255,255,.12); --option-select-line: rgba(255,255,255,.18); --option-select-ink: #fff; --option-select-muted: rgba(255,255,255,.6); --option-select-menu-ink: var(--pv2-ink); --option-select-menu-line: var(--pv2-line); --option-select-height: 2.35rem; --option-select-accent: #f0a845; --option-select-disabled-bg: rgba(255,255,255,.04); --option-select-disabled-line: rgba(255,255,255,.1); --option-select-disabled-ink: rgba(255,255,255,.45); }
+.preventa-v2__simple app-option-select .option-select__option.active, .preventa-v2__simple app-option-select .option-select__option:hover { color: var(--pv2-signal); }
+.preventa-v2__command-bar { --option-select-height: 2.35rem; }
 .preventa-v2 label > span, .preventa-v2__coordinates > div > span, .preventa-v2__coordinates label > span { color: var(--pv2-context-muted); font-size: .66rem; font-weight: 750; }
 .preventa-v2__simple input, .preventa-v2__simple select { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 7px; box-sizing: border-box; color: #fff; font: inherit; font-size: .78rem; min-height: 2.35rem; padding: 0 .55rem; width: 100%; }
 .preventa-v2__simple select option { color: var(--pv2-ink); }
@@ -100,6 +111,10 @@
 .preventa-v2__section.is-open .preventa-v2__section-index { color: var(--pv2-provider-ink, var(--pv2-signal)); }
 .preventa-v2__form-grid { border-top: 1px solid var(--pv2-line); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .preventa-v2__form-grid > label { align-content: start; border-bottom: 1px solid var(--pv2-line); border-right: 1px solid var(--pv2-line); padding: .8rem; }
+.preventa-v2__form-grid > .preventa-v2__field { border-bottom: 1px solid var(--pv2-line); border-right: 1px solid var(--pv2-line); padding: .8rem; }
+/* Campo con app-option-select (lista con el diseño de Planes de Community), con los tokens del drawer. */
+.preventa-v2__field { align-content: start; display: grid; gap: .3rem; min-width: 0; }
+.preventa-v2__field > span { color: var(--pv2-muted); font-size: .68rem; font-weight: 700; }
 .preventa-v2__form-grid .span-2 { grid-column: span 2; }
 .preventa-v2__form-grid .span-4 { grid-column: 1 / -1; }
 .preventa-v2__form-grid > label.span-4 { border-right: 0; }
@@ -138,10 +153,17 @@
 .preventa-v2__plan-filter-toggles span { display: grid; gap: .1rem; }
 .preventa-v2__plan-filter-toggles strong { font-size: .7rem; line-height: 1.3; }
 .preventa-v2__plan-filter-toggles small { font-size: .65rem; font-weight: 500; line-height: 1.3; }
-.preventa-v2__service-filter { display: grid; gap: .4rem; }
+.preventa-v2__service-filter { display: grid; gap: .4rem; min-width: 0; }
+/* Servicios y campañas en una fila: las campañas pueden ser muchas, así que van en una
+   sola línea con desplazamiento horizontal en vez de empujar el resto del formulario. */
+.preventa-v2__filter-row { align-items: end; display: grid; gap: .75rem 1.25rem; grid-template-columns: auto minmax(0, 1fr); }
+.preventa-v2__campaign-chips.preventa-v2__campaign-chips { flex-wrap: nowrap; mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent); overflow-x: auto; padding-bottom: .2rem; padding-right: 1.5rem; scrollbar-width: thin; }
+.preventa-v2__campaign-chips button { flex: 0 0 auto; white-space: nowrap; }
+.preventa-v2__provider-tag { background: var(--pv2-context); border-radius: 4px; color: #fff; font-size: .64rem; font-weight: 800; letter-spacing: .04em; margin-right: .4rem; padding: .12rem .4rem; }
 .preventa-v2__service-filter > div { display: flex; flex-wrap: wrap; gap: .35rem; }
 .preventa-v2__service-filter button { background: #fff; border: 1px solid var(--pv2-line); border-radius: 6px; color: var(--pv2-muted); cursor: pointer; font: inherit; font-size: .7rem; font-weight: 700; min-height: 2rem; padding: .35rem .6rem; }
 .preventa-v2__service-filter button.is-active { background: var(--pv2-context); border-color: var(--pv2-context); color: #fff; }
+.preventa-v2__service-filter button small { font-family: 'Spline Sans Mono', ui-monospace, monospace; font-size: .62rem; margin-left: .2rem; opacity: .75; }
 .preventa-v2__service-filter button:disabled { cursor: not-allowed; opacity: .5; }
 .preventa-v2__plan-choice { border-bottom: 1px solid var(--pv2-line); display: grid; gap: .48rem; min-width: 0; padding: .85rem; }
 .preventa-v2__plan-choice-head { align-items: baseline; display: flex; justify-content: space-between; }
@@ -155,17 +177,27 @@
 .preventa-v2__plan-search { background: #f9fafc; border: 1px solid var(--pv2-line); border-radius: 6px; color: var(--pv2-ink); font: inherit; font-size: .78rem; min-height: 2.35rem; padding: .35rem .6rem; width: 100%; }
 .preventa-v2__plan-results { max-height: min(29rem, 50vh); overflow-y: auto; }
 .preventa-v2__plan-none, .preventa-v2__plan-result { background: #fff; border: 0; border-bottom: 1px solid var(--pv2-line); color: var(--pv2-ink); cursor: pointer; display: grid; font: inherit; text-align: left; width: 100%; }
-.preventa-v2__plan-none { gap: .45rem; grid-template-columns: auto 1fr; padding: .7rem .85rem; }
+.preventa-v2__plan-none { align-items: baseline; font-size: .79rem; font-weight: 800; gap: .45rem; grid-template-columns: auto 1fr; padding: .7rem .85rem; }
+.preventa-v2__plan-none > span { color: var(--pv2-muted); font-size: .68rem; font-weight: 500; }
 .preventa-v2__plan-result { gap: .4rem; padding: .8rem .85rem; }
 .preventa-v2__plan-none:hover, .preventa-v2__plan-result:hover { background: #f3f7fa; }
 .preventa-v2__plan-none.is-selected, .preventa-v2__plan-result.is-selected { background: #fff9ee; box-shadow: inset 2px 0 var(--pv2-signal); }
 .preventa-v2__plan-result-head { display: flex; gap: .75rem; justify-content: space-between; }
 .preventa-v2__plan-result-price { display: grid; flex: 0 0 auto; text-align: right; }
 .preventa-v2__plan-result-price b { font-family: 'Spline Sans Mono', ui-monospace, monospace; font-size: .85rem; font-variant-numeric: tabular-nums; }
-.preventa-v2__plan-result-metrics { color: #3e4d5e; display: flex; flex-wrap: wrap; gap: .15rem 1rem; }
-.preventa-v2__plan-result-metrics > span, .preventa-v2__plan-result-services { font-size: .68rem; line-height: 1.45; }
-.preventa-v2__plan-result-metrics em, .preventa-v2__plan-result-services em { color: var(--pv2-muted); font-style: normal; font-weight: 750; margin-right: .3rem; }
-.preventa-v2__plan-result-services { color: #3e4d5e; display: flex; flex-wrap: wrap; gap: .15rem .35rem; }
+.preventa-v2__plan-result-head { align-items: center; }
+.preventa-v2__plan-result-badge { background: #fff4e0; border: 1px solid #f3c98b; border-radius: 999px; color: #8a5308; flex: 0 0 auto; font-size: .63rem; font-weight: 800; padding: .1rem .5rem; }
+/* Filas etiqueta | valores alineadas en columna para leer cada plan de un vistazo. */
+.preventa-v2__plan-result-rows { display: grid; gap: .3rem; }
+.preventa-v2__plan-result-row { align-items: center; display: grid; font-size: .68rem; gap: .6rem; grid-template-columns: 4.2rem minmax(0, 1fr); line-height: 1.4; }
+.preventa-v2__plan-result-row > em { color: var(--pv2-muted); font-style: normal; font-weight: 750; }
+.preventa-v2__plan-result-values { align-items: center; color: #3e4d5e; display: flex; flex-wrap: wrap; gap: .3rem .45rem; }
+.preventa-v2__price-chip { background: #fff7ea; border: 1px solid #f0d2a4; border-radius: 5px; color: #6b4206; padding: .08rem .4rem; white-space: nowrap; }
+.preventa-v2__price-chip b, .preventa-v2__speed b, .preventa-v2__then b { font-family: 'Spline Sans Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-weight: 700; }
+.preventa-v2__price-chip.is-regular { background: #f3f6f9; border-color: var(--pv2-line); color: var(--pv2-ink); }
+.preventa-v2__speed { color: var(--pv2-ink); white-space: nowrap; }
+.preventa-v2__then { color: var(--pv2-muted); white-space: nowrap; }
+.preventa-v2__plan-result-services > span:not(:last-child)::after { color: var(--pv2-line); content: '·'; margin-left: .45rem; }
 .preventa-v2__plan-empty { color: var(--pv2-muted); font-size: .75rem; line-height: 1.5; margin: 0; padding: 1rem; }
 .preventa-v2__offer-technology { align-items: end; border-bottom: 1px solid var(--pv2-line); display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: .8rem; }
 .preventa-v2__offer-technology .preventa-v2__offer-check { align-items: center; background: #f7f9fb; border: 1px solid var(--pv2-line); border-radius: 7px; display: flex; gap: .55rem; min-height: 2.3rem; padding: 0 .7rem; }
@@ -248,6 +280,7 @@
   .preventa-v2__birth-location > div, .preventa-v2__plan-filter-toggles, .preventa-v2__offer-technology { grid-template-columns: 1fr; }
   .preventa-v2__plan-filters-head, .preventa-v2__additionals-head { align-items: flex-start; flex-direction: column; }
   .preventa-v2__zone-state { text-align: left; }
+  .preventa-v2__filter-row { grid-template-columns: minmax(0, 1fr); }
   .preventa-v2__coordinates { border-right: 0; }
   .preventa-v2__command-bar label { flex-basis: 100%; }
   .preventa-v2__submit, .preventa-v2__next-opportunity, .preventa-v2__save-close { min-height: 2.65rem; width: 100%; }

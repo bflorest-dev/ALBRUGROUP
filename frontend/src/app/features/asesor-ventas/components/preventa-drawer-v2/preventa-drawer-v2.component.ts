@@ -1,10 +1,13 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, OnInit, WritableSignal, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, OnInit, WritableSignal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
 import { firstValueFrom, startWith } from 'rxjs';
 import { PhoneActionButtonComponent } from '../../../../shared/components/phone-action-button/phone-action-button.component';
 import { PhoneNumberFieldComponent } from '../../../../shared/components/phone-number-field/phone-number-field.component';
+import { PlanPrecioOpcionComponent } from '../../../../shared/components/plan-precio-opcion/plan-precio-opcion.component';
+import { OptionSelectComponent, type OptionSelectItem } from '../../../../shared/components/option-select/option-select.component';
+import { OPCION_PRECIO_REGULAR } from '../../../../shared/utils/plan-precio-opcion';
 import { PlanOfertaFilterChange, PlanOfertaServiceComposition, PlanResponse, UbigeoItem } from '../../../../shared/models/preventa/preventa.models';
 import { normalizePersonNameFinal, normalizePersonNameInput } from '../../../../shared/utils/person-name';
 import { PreventaLeadService } from '../../../preventa/services/preventa-lead.service';
@@ -16,7 +19,7 @@ type DrawerSection = 'personal' | 'address' | 'offer';
 @Component({
   selector: 'app-preventa-drawer-v2',
   standalone: true,
-  imports: [ReactiveFormsModule, PhoneActionButtonComponent, PhoneNumberFieldComponent],
+  imports: [ReactiveFormsModule, PhoneActionButtonComponent, PhoneNumberFieldComponent, PlanPrecioOpcionComponent, OptionSelectComponent],
   templateUrl: './preventa-drawer-v2.component.html',
   styleUrl: './preventa-drawer-v2.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -62,12 +65,99 @@ export class PreventaDrawerV2Component implements OnInit, OnDestroy {
   protected readonly additionalsExpanded = signal(false);
   protected readonly planPickerOpen = signal(false);
   protected readonly planSearch = signal('');
+  /** Filtro local de campaña: '' = todas, 'REGULAR' = sin campaña, '<id>' = campaña. */
+  protected readonly planCampaign = signal('');
+  /** Opciones de las listas del drawer (app-option-select). */
+  protected readonly tipoDocumentoSelectOptions = computed<OptionSelectItem<string>[]>(() => [
+    { value: '', label: 'Selecciona' },
+    ...this.facade.tipoDocumentoOptions.map((item) => ({ value: item, label: item }))
+  ]);
+  protected readonly parentescoSelectOptions: OptionSelectItem<string>[] = [
+    { value: '', label: 'Selecciona' },
+    { value: 'TITULAR', label: 'Titular' },
+    { value: 'MADRE', label: 'Madre' },
+    { value: 'PADRE', label: 'Padre' },
+    { value: 'HERMANO_A', label: 'Hermano(a)' },
+    { value: 'TIO_A', label: 'Tío(a)' },
+    { value: 'CONOCIDO', label: 'Conocido' }
+  ];
+  protected readonly departamentoSelectOptions = computed(() => this.ubigeoSelectOptions(this.facade.departamentos()));
+  protected readonly birthProvinceSelectOptions = computed(() => this.ubigeoSelectOptions(this.birthProvinces()));
+  protected readonly birthDistrictSelectOptions = computed(() => this.ubigeoSelectOptions(this.birthDistricts()));
+  protected readonly provinciaDomicilioSelectOptions = computed(() => this.ubigeoSelectOptions(this.facade.provinciasDomicilio()));
+  protected readonly distritoDomicilioSelectOptions = computed(() => this.ubigeoSelectOptions(this.facade.distritosDomicilio()));
+  protected readonly tipoDomicilioSelectOptions = computed<OptionSelectItem<number | null>[]>(() => [
+    { value: null, label: 'Selecciona' },
+    ...this.facade.tipoDomicilioOptions().map((item) => ({ value: item.id, label: item.nombre ?? `Tipo ${item.id}` }))
+  ]);
+  protected readonly tipoViaSelectOptions = computed<OptionSelectItem<string>[]>(() => [
+    { value: '', label: 'Sin vía' },
+    ...this.facade.tipoViaOptions.map((item) => ({ value: item, label: item }))
+  ]);
+  protected readonly tipoUrbanizacionSelectOptions = computed<OptionSelectItem<string>[]>(() => [
+    { value: '', label: 'Selecciona' },
+    ...this.facade.tipoUrbanizacionOptions().map((item) => ({ value: item, label: item }))
+  ]);
+  protected readonly proveedorSelectOptions = computed<OptionSelectItem<number>[]>(() => [
+    { value: 0, label: 'Selecciona' },
+    ...this.facade.ofertaProviderOptions().map((item) => ({ value: item.id, label: item.nombre }))
+  ]);
+  protected readonly tipificacionSelectOptions = computed<OptionSelectItem<string>[]>(() => [
+    { value: '', label: 'Selecciona' },
+    ...this.facade.tipificaciones().map((item) => ({ value: item.codigo, label: `${item.codigo} — ${item.descripcion}` }))
+  ]);
+  protected readonly subtipificacionSelectOptions = computed<OptionSelectItem<string>[]>(() => [
+    { value: '', label: 'Selecciona' },
+    ...this.facade.subtipificaciones().map((item) => ({
+      value: item.codigo,
+      label: `${item.codigo} — ${item.descripcion}`,
+      disabled: !!item.disabled
+    }))
+  ]);
+  /** Opciones de las listas del paso Plan y servicio (computed: PrimeNG/OnPush no recibe refs nuevas). */
+  protected readonly tecnologiaSelectOptions = computed<OptionSelectItem<string>[]>(() => [
+    { value: '', label: 'Selecciona' },
+    ...this.facade.tecnologiaOptions.map((item) => ({ value: item, label: item }))
+  ]);
+  protected readonly promocionSelectOptions = computed<OptionSelectItem<number>[]>(() =>
+    this.facade.promocionOptions().map((item) => ({ value: item.id, label: item.reglaComercial ?? '' }))
+  );
+  protected readonly plataformaSelectOptions = computed<OptionSelectItem<number | null>[]>(() => [
+    { value: null, label: 'Sin plataforma' },
+    ...this.facade.plataformasDigitales().map((item) => ({ value: item.id, label: item.nombre ?? `Plataforma ${item.id}` }))
+  ]);
+  /** Proveedor resuelto del asesor (sin selector cuando su equipo tiene uno solo). */
+  protected readonly selectedProviderName = computed(() => {
+    const id = this.facade.selectedOfertaProviderId();
+    return this.facade.ofertaProviderOptions().find((item) => item.id === id)?.nombre ?? null;
+  });
+  protected readonly planCampaignOptions = computed(() => {
+    const plans: PlanResponse[] = this.facade.planOptions().filter((plan) => plan.id !== 0);
+    const campaigns = new Map<number, { label: string; count: number }>();
+    let regular = 0;
+    for (const plan of plans) {
+      if (!plan.idPlanCampana) { regular++; continue; }
+      const current = campaigns.get(plan.idPlanCampana);
+      campaigns.set(plan.idPlanCampana, { label: plan.nombreCampana || 'Campaña', count: (current?.count ?? 0) + 1 });
+    }
+    return [
+      { value: '', label: 'Todas', count: plans.length },
+      ...(regular ? [{ value: 'REGULAR', label: 'Regular', count: regular }] : []),
+      ...[...campaigns.entries()]
+        .sort((a, b) => a[1].label.localeCompare(b[1].label, 'es'))
+        .map(([id, item]) => ({ value: String(id), label: item.label, count: item.count }))
+    ];
+  });
   protected readonly visiblePlans = computed(() => {
     const query = this.normalizePlanSearch(this.planSearch());
-    const plans: PlanResponse[] = this.facade.planOptions().filter((plan) => plan.id !== 0);
+    const campaign = this.planCampaign();
+    const plans: PlanResponse[] = this.facade.planOptions().filter((plan) => plan.id !== 0 && (
+      !campaign || (campaign === 'REGULAR' ? !plan.idPlanCampana : String(plan.idPlanCampana ?? '') === campaign)
+    ));
     if (!query) return plans;
     return plans.filter((plan) => this.normalizePlanSearch([
       plan.nombre,
+      plan.nombreCampana || 'regular',
       plan.internetVelocidad,
       plan.velocidadPromocional,
       plan.televisionNombre || plan.televisionCanales ? 'TV television' : '',
@@ -90,6 +180,11 @@ export class PreventaDrawerV2Component implements OnInit, OnDestroy {
 
   constructor() {
     effect(() => this.syncOverlay(this.facade.detailDialogOpen()));
+    // El filtro de campaña es local al lead abierto: se limpia al cambiar de lead.
+    effect(() => {
+      this.facade.detail()?.id;
+      untracked(() => this.planCampaign.set(''));
+    });
     this.expireMessage(this.facade.errorMessage);
     this.expireMessage(this.facade.warningMessage);
     this.expireMessage(this.facade.successMessage);
@@ -292,6 +387,10 @@ export class PreventaDrawerV2Component implements OnInit, OnDestroy {
     }
   }
 
+  private ubigeoSelectOptions(items: ReadonlyArray<{ id: number; nombre?: string | null }>): OptionSelectItem<number>[] {
+    return [{ value: 0, label: 'Selecciona' }, ...items.map((item) => ({ value: item.id, label: item.nombre ?? String(item.id) }))];
+  }
+
   protected selectProvider(): void {
     const id = Number(this.facade.ofertaForm.controls.idProveedor.value) || 0;
     const previousId = this.facade.selectedOfertaProviderId() ?? 0;
@@ -306,6 +405,7 @@ export class PreventaDrawerV2Component implements OnInit, OnDestroy {
       return;
     }
     this.additionalsExpanded.set(false);
+    this.planCampaign.set('');
     void this.facade.onOfertaProviderChanged(id);
   }
 
@@ -339,6 +439,16 @@ export class PreventaDrawerV2Component implements OnInit, OnDestroy {
     this.facade.ofertaForm.controls.idPlan.markAsDirty();
     this.closePlanPicker();
     this.onPlanChange();
+  }
+
+  /** Precio que verá el asesor en el plan elegido: la opción marcada, o el resumen si falta elegir. */
+  protected selectedPriceLabel(plan: PlanResponse): string {
+    const opciones = plan.preciosPromocionales ?? [];
+    const value = this.facade.ofertaForm.controls.opcionPrecio.value;
+    const opcion = opciones.find((item) => String(item.id) === value);
+    if (opcion) return `${this.formatPlanPrice(opcion.precio)} promo × ${opcion.meses} meses`;
+    if (value === OPCION_PRECIO_REGULAR || !opciones.length) return `${this.formatPlanPrice(plan.precio)} regular`;
+    return 'Falta elegir el precio ofrecido';
   }
 
   protected formatPlanPrice(value: number | null | undefined): string {

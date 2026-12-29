@@ -1,5 +1,9 @@
 package pe.albrugroup.lead_service.configuration;
 
+import pe.albrugroup.lead_service.service.PlanEtiqueta;
+
+import pe.albrugroup.lead_service.entity.PlanPrecioPromocional;
+
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -427,7 +431,7 @@ public class DataLoader {
             Integer cantidadMaximaAdicional
     ) {
         Plan existente = planRepository.listarActivos(proveedor.getId(), false, OperationalDateTime.today()).stream()
-                .filter(plan -> plan.getNombre().equalsIgnoreCase(nombre))
+                .filter(plan -> plan.getCampana() == null)
                 .filter(plan -> Objects.equals(plan.getPrecio(), precio))
                 .filter(plan -> Objects.equals(obtenerVelocidadInternet(plan.getInternet()), obtenerVelocidadInternet(internet)))
                 .filter(plan -> Objects.equals(obtenerNombreTelevision(plan.getTelevision()), obtenerNombreTelevision(television)))
@@ -453,6 +457,12 @@ public class DataLoader {
                 .mesesPromocionVelocidad(mesesPromocionVelocidad)
                 .activo(Boolean.TRUE)
                 .build();
+        if (precioPromocional != null && mesesPromocionPrecio != null) {
+            plan.getPreciosPromocionales().add(PlanPrecioPromocional.builder()
+                    .plan(plan).precio(precioPromocional).meses(mesesPromocionPrecio).build());
+        }
+        // Rework 69: plan.nombre guarda la etiqueta calculada (campaña + N PLAY); el seed no asigna campaña.
+        plan.setNombre(PlanEtiqueta.de(plan));
         Plan planGuardado = planRepository.save(plan);
 
         if (adicional != null) {

@@ -1,9 +1,15 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, Validators, type FormControl, type FormGroup, type ValidatorFn } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { OperationalGateService } from '../../../core/services/operational-gate.service';
 import { SessionService } from '../../../core/services/session.service';
+import {
+  type PlanFormDraftContent,
+  clearPlanFormDraft,
+  readPlanFormDraft,
+  savePlanFormDraft
+} from '../utils/plan-form-draft';
 import {
   AdicionalResponse,
   CampanaGastoCampanaResumenResponse,
@@ -347,6 +353,10 @@ export class CommunityWorkspaceFacade {
   /** Texto del campo Campaña del diálogo de plan: existente, nueva o vacío (= Regular). */
   readonly planCampaignInput = signal('');
   readonly planCampanas = signal<PlanCampanaResponse[]>([]);
+  /** El diálogo de plan se abrió con cambios sin guardar recuperados tras una recarga. */
+  readonly planDraftRestored = signal(false);
+  /** Estado del diálogo al abrirse: el borrador solo se guarda si el usuario cambió algo. */
+  private planDraftBaseline: string | null = null;
   private planPromoKeySeq = 0;
   /** Campañas activas del proveedor del plan en edición, para sugerir en el campo Campaña. */
   readonly planCampaignSuggestions = computed(() => {
@@ -589,6 +599,126 @@ export class CommunityWorkspaceFacade {
 
   constructor() {
     this.bindPlanPromotionalMonthControls();
+    this.bindPlanFormDraft();
+  }
+
+  // ── Borrador del diálogo de plan ──────────────────────────────
+  private bindPlanFormDraft(): void {
+    // Solo escribe en localStorage (no en signals): no hay riesgo de bucle (PITFALLS #4).
+    effect(() => this.persistPlanDraft());
+    this.createPlanForm.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.persistPlanDraft());
+    this.editPlanForm.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.persistPlanDraft());
+  }
+
+  private openPlanDialogMode(): PlanDialogMode | null {
+    if (this.createPlanDialogOpen()) return 'create';
+    if (this.editPlanDialogOpen()) return 'edit';
+    return null;
+  }
+
+  private planDraftContent(mode: PlanDialogMode): PlanFormDraftContent {
+    return {
+      mode,
+      planId: mode === 'edit' ? this.activePlanId() : null,
+      form: this.getPlanForm(mode).getRawValue() as Record<string, unknown>,
+      providerId: this.selectedPlanProviderId(),
+      additionals: this.selectedPlanAdditionals().map((item) => ({ ...item })),
+      type: this.selectedPlanType(),
+      services: [...this.selectedPlanServices()],
+      pricePromotional: this.planPricePromotional(),
+      promoOptions: this.planPromoOptions().map((option) => ({ id: option.id, precio: option.precio, meses: option.meses })),
+      campaign: this.planCampaignInput(),
+      speedPromotional: this.planSpeedPromotional()
+    };
+  }
+
+  private persistPlanDraft(): void {
+    const mode = this.openPlanDialogMode();
+    if (!mode || this.planDraftBaseline === null) return;
+    const content = this.planDraftContent(mode);
+    if (JSON.stringify(content) === this.planDraftBaseline) {
+      clearPlanFormDraft();
+      return;
+    }
+    const owner = this.sessionService.getSession()?.username ?? '';
+    if (!owner) return;
+    savePlanFormDraft({ ...content, owner, savedAt: Date.now() });
+  }
+
+  /** Fija el estado "sin cambios" del diálogo recién abierto. */
+  private markPlanDraftBaseline(mode: PlanDialogMode): void {
+    this.planDraftBaseline = JSON.stringify(this.planDraftContent(mode));
+    this.planDraftRestored.set(false);
+  }
+
+  private resetPlanDraft(): void {
+    this.planDraftBaseline = null;
+    this.planDraftRestored.set(false);
+    clearPlanFormDraft();
+  }
+
+  /** Tras cargar el catálogo: si quedó un plan a medio crear/editar, reabre el diálogo con lo escrito. */
+  private restorePlanDraft(): void {
+    if (this.openPlanDialogMode()) return;
+    const owner = this.sessionService.getSession()?.username ?? '';
+    const draft = readPlanFormDraft(owner);
+    if (!draft) return;
+
+    if (draft.mode === 'edit') {
+      const plan = this.planes().find((item) => item.id === draft.planId);
+      if (!plan) {
+        clearPlanFormDraft();
+        return;
+      }
+      this.openEditPlanDialog(plan);
+    } else {
+      this.openCreatePlanDialog();
+    }
+    const mode = this.openPlanDialogMode();
+    if (mode !== draft.mode) return; // sin permiso para editar: no se abrió
+
+    const form = this.getPlanForm(mode);
+    if (mode === 'create' && !this.lockedProviderId()) {
+      this.createPlanForm.controls.idProveedor.setValue(draft.providerId, { emitEvent: false });
+      this.onCreatePlanProviderChanged();
+    }
+    form.patchValue(draft.form, { emitEvent: false });
+    this.selectedPlanAdditionals.set(draft.additionals.map((item) => ({ ...item })));
+    this.selectedPlanType.set(draft.type as PlanType | null);
+    this.selectedPlanServices.set(draft.services as PlanService[]);
+    this.planPricePromotional.set(draft.pricePromotional);
+    this.planPromoOptions.set(draft.promoOptions.map((option) => ({
+      key: this.nextPlanPromoKey(),
+      id: option.id,
+      precio: option.precio,
+      meses: option.meses,
+      precioInicial: option.precio,
+      mesesInicial: option.meses
+    })));
+    this.planCampaignInput.set(draft.campaign);
+    this.planSpeedPromotional.set(draft.speedPromotional);
+    this.syncPlanFormBehavior(mode);
+    this.planDraftRestored.set(true);
+    this.persistPlanDraft();
+  }
+
+  /** Descarta lo recuperado y vuelve al plan tal como está guardado (o a un formulario vacío). */
+  discardPlanDraft(): void {
+    const mode = this.openPlanDialogMode();
+    const planId = this.activePlanId();
+    // Sin baseline, los valueChanges de la reapertura no vuelven a escribir el borrador.
+    this.planDraftBaseline = null;
+    clearPlanFormDraft();
+    if (mode === 'edit') {
+      const plan = this.planes().find((item) => item.id === planId);
+      if (plan) {
+        this.openEditPlanDialog(plan);
+        return;
+      }
+      this.closeEditPlanDialog();
+    } else if (mode === 'create') {
+      this.openCreatePlanDialog();
+    }
   }
 
   private bindPlanPromotionalMonthControls(): void {
@@ -916,6 +1046,9 @@ export class CommunityWorkspaceFacade {
     } finally {
       this.catalogLoadInFlight = false;
       this.isLoading.set(false);
+    }
+    if (this.currentMode() === 'mantenimiento') {
+      this.restorePlanDraft();
     }
   }
 
@@ -1551,10 +1684,12 @@ export class CommunityWorkspaceFacade {
       this.onCreatePlanProviderChanged();
     }
     this.createPlanDialogOpen.set(true);
+    this.markPlanDraftBaseline('create');
     this.clearMessages();
   }
 
   closeCreatePlanDialog(): void {
+    this.resetPlanDraft();
     this.createPlanDialogOpen.set(false);
     this.selectedPlanProviderId.set(0);
     this.selectedPlanAdditionals.set([]);
@@ -1617,10 +1752,12 @@ export class CommunityWorkspaceFacade {
     this.planSpeedPromotional.set(this.toOptionalPositiveInteger(plan.velocidadPromocional) !== null);
     this.syncPlanFormBehavior('edit');
     this.editPlanDialogOpen.set(true);
+    this.markPlanDraftBaseline('edit');
     this.clearMessages();
   }
 
   closeEditPlanDialog(): void {
+    this.resetPlanDraft();
     this.editPlanDialogOpen.set(false);
     this.activePlanId.set(null);
     this.activePlanProviderName.set('');

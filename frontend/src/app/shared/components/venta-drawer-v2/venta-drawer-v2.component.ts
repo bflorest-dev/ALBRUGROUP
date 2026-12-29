@@ -38,6 +38,8 @@ import { LeadCommentsPopoverComponent } from '../lead-comments-popover/lead-comm
 import { normalizeEmailInput } from '../../utils/email';
 import { normalizePersonNameFinal, normalizePersonNameInput } from '../../utils/person-name';
 import { removeDigits } from '../../utils/place-name';
+import { PlanPrecioOpcionComponent } from '../plan-precio-opcion/plan-precio-opcion.component';
+import { opcionPrecioParaPlanNuevo, opcionPrecioPendiente, precioVendidoLabel } from '../../utils/plan-precio-opcion';
 
 export type VentaDrawerMode = 'gestion' | 'consulta';
 export type VentaPostventaConfirmationStep = 'review' | 'final';
@@ -75,7 +77,8 @@ type HistoryGroup = { key: string; label: string; events: EventoResponse[] };
     InputTextModule,
     SelectModule,
     PhoneActionButtonComponent,
-    LeadCommentsPopoverComponent
+    LeadCommentsPopoverComponent,
+    PlanPrecioOpcionComponent
   ],
   templateUrl: './venta-drawer-v2.component.html',
   styleUrl: './venta-drawer-v2.component.scss',
@@ -174,6 +177,7 @@ export class VentaDrawerV2Component implements OnChanges, OnDestroy {
 
   private sectionSnapshot: Record<string, unknown> | null = null;
   private planSnapshot: Record<string, unknown> | null = null;
+  protected readonly planPriceRequired = signal(false);
   private previousBodyOverflow = '';
   private previousRootOverflow = '';
   private readonly pickerDateCache = new Map<string, Date | null>();
@@ -278,6 +282,11 @@ export class VentaDrawerV2Component implements OnChanges, OnDestroy {
 
   protected async applyPlanEdit(): Promise<void> {
     if (!this.saveChanges || this.sectionSaving()) return;
+    if (opcionPrecioPendiente(this.selectedPlan(), this.opcionPrecioValue())) {
+      this.planPriceRequired.set(true);
+      return;
+    }
+    this.planPriceRequired.set(false);
     this.sectionSaving.set(true);
     try {
       if (await this.saveChanges()) {
@@ -310,7 +319,7 @@ export class VentaDrawerV2Component implements OnChanges, OnDestroy {
 
     control.setValue(this.planOptions[nextIndex].id);
     control.markAsDirty();
-    this.planChange.emit();
+    this.onPlanSelected();
   }
 
   protected formForSection(section: Exclude<EditableSection, null>): FormGroup {
@@ -597,6 +606,28 @@ export class VentaDrawerV2Component implements OnChanges, OnDestroy {
       return this.previewPlanPrice() + this.previewAdditionalsPrice();
     }
     return Number(this.detail?.precioFinal ?? (this.previewPlanPrice() + this.previewAdditionalsPrice()));
+  }
+
+  /** Al cambiar de plan, la opción de precio se vuelve a elegir (o queda en regular si el plan no tiene). */
+  protected onPlanSelected(): void {
+    this.ofertaForm.get('opcionPrecio')?.setValue(opcionPrecioParaPlanNuevo(this.selectedPlan()));
+    this.planChange.emit();
+  }
+
+  protected opcionPrecioValue(): string {
+    return String(this.ofertaForm.get('opcionPrecio')?.value ?? '');
+  }
+
+  protected setOpcionPrecio(value: string): void {
+    const control = this.ofertaForm.get('opcionPrecio');
+    if (!control) return;
+    control.setValue(value);
+    control.markAsDirty();
+  }
+
+  /** Precio con que quedó vendido el plan (valores congelados en el lead). */
+  protected precioVendido(): string {
+    return precioVendidoLabel(this.detail?.precioPlan, this.detail?.precioPromocionalSnapshot, this.detail?.mesesPromocionPrecioSnapshot);
   }
 
   protected selectedPlan(): Array<Partial<PlanResponse> & { id: number; nombre: string }> [number] | null {

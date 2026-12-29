@@ -12,6 +12,7 @@ import pe.albrugroup.lead_service.configuration.OperationalDateTime;
 import pe.albrugroup.lead_service.entity.*;
 import pe.albrugroup.lead_service.entity.enums.*;
 import pe.albrugroup.lead_service.repository.OrigenRepository;
+import pe.albrugroup.lead_service.repository.TipoDomicilioRepository;
 import pe.albrugroup.lead_service.entity.request.LeadDatosPreventaRequest;
 import pe.albrugroup.lead_service.entity.request.LeadDireccionRequest;
 import pe.albrugroup.lead_service.entity.request.SubsanacionRequest;
@@ -54,6 +55,7 @@ class SubsanacionServiceTest {
     @Mock LeadSeguimientoService leadSeguimientoService;
     @Mock ZonaService zonaService;
     @Mock OrigenRepository origenRepository;
+    @Mock TipoDomicilioRepository tipoDomicilioRepository;
     @Mock LeadMapper leadMapper;
     @Mock LeadRealtimeNotifier realtimeNotifier;
     @Mock CurrentUser currentUser;
@@ -69,7 +71,7 @@ class SubsanacionServiceTest {
                 equipoProveedorRepository, tipificacionRepository, subtipificacionRepository,
                 eventoRepository, resumenRepository, calendarioRepository, periodoRepository,
                 pagoRepository, encuestaRepository, entregaRepository, dispositivoRepository,
-                auditoriaRepository, calendarioService, leadService, leadSeguimientoService, zonaService, origenRepository, leadMapper, realtimeNotifier,
+                auditoriaRepository, calendarioService, leadService, leadSeguimientoService, zonaService, origenRepository, tipoDomicilioRepository, leadMapper, realtimeNotifier,
                 currentUser, objectMapper);
         request = requestValido();
         when(auditoriaRepository.findByRequestId(any())).thenReturn(Optional.empty());

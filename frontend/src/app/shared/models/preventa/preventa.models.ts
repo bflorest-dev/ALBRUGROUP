@@ -310,6 +310,10 @@ export interface LeadVentaResponse {
   nombrePlanSnapshot?: string | null;
   nombreProveedorSnapshot?: string | null;
   precioPlanSnapshot?: number | null;
+  /** Opción de precio promocional vendida (rework 69). null = precio regular. */
+  idPlanPrecioPromocional?: number | null;
+  precioPromocionalSnapshot?: number | null;
+  mesesPromocionPrecioSnapshot?: number | null;
   nombrePromocionInternaSnapshot?: string | null;
   precioAdicionalesSnapshot?: number | null;
   precioFinal?: number | null;
@@ -543,6 +547,11 @@ export interface CampoConfigItem {
 }
 
 export interface LeadDetalleResponse extends LeadAsesorVentasResponse {
+  /** Opción de precio promocional vendida (rework 69). null = precio regular. */
+  idPlanPrecioPromocional?: number | null;
+  /** Precio promocional y meses congelados al asignar el plan. */
+  precioPromocionalSnapshot?: number | null;
+  mesesPromocionPrecioSnapshot?: number | null;
   lastEntryAt?: string | null;
   nombreCampana?: string | null;
   nombreProveedorCampana?: string | null;
@@ -671,6 +680,11 @@ export interface LeadPlanDetalleResponse {
     permiteCompraAdicional?: boolean | null;
     cantidadMaximaAdicional?: number | null;
   }> | null;
+  /** Rework 69: campaña, N PLAY y opciones de precio activas del plan. */
+  idPlanCampana?: number | null;
+  nombreCampana?: string | null;
+  cantidadServicios?: number | null;
+  preciosPromocionales?: PlanPrecioPromocionalOpcion[] | null;
 }
 
 export interface LeadPromocionCashbackPeriodoResponse {
@@ -1024,6 +1038,10 @@ export interface LeadOfertaAdicionalRequest {
 
 export interface LeadOfertaComercialRequest {
   idPlan?: number | null;
+  /** Opción de precio promocional elegida (debe ser del plan). */
+  idPlanPrecioPromocional?: number | null;
+  /** true = se eligió "Precio regular" explícitamente. */
+  sinPrecioPromocional?: boolean | null;
   idPromocionInterna?: number | null;
   adicionales?: LeadOfertaAdicionalRequest[] | null;
 }
@@ -1199,11 +1217,27 @@ export interface CampanaResponse {
   activo?: boolean;
 }
 
+export interface PlanPrecioPromocionalOpcion {
+  id: number;
+  precio: number;
+  meses: number;
+}
+
 export interface PlanResponse {
   id: number;
+  /** Etiqueta calculada: "<CAMPAÑA> · <N> PLAY" o "<N> PLAY" si es Regular. */
   nombre: string;
+  /** null = Regular. */
+  idPlanCampana?: number | null;
+  nombreCampana?: string | null;
+  /** 1/2/3 PLAY. */
+  cantidadServicios?: number | null;
   precio?: number;
+  /** Opciones de precio promocional activas (rework 69). */
+  preciosPromocionales?: PlanPrecioPromocionalOpcion[] | null;
+  /** @deprecated primera opción de preciosPromocionales. */
   precioPromocional?: number | null;
+  /** @deprecated primera opción de preciosPromocionales. */
   mesesPromocionPrecio?: number | null;
   idProveedor?: number;
   nombreProveedor?: string;

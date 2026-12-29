@@ -34,7 +34,9 @@ public class SubsanacionOpcionesResponse {
             LocalDate vigenciaHasta,
             boolean activo,
             boolean compatibleHistoricamente,
-            String razonIncompatibilidad
+            String razonIncompatibilidad,
+            /** Opciones de precio promocional activas (rework 69). */
+            List<PlanPrecioPromocionalResponse> preciosPromocionales
     ) { }
 
     public record TipificacionOpcion(

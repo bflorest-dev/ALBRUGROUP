@@ -39,6 +39,7 @@ import {
   soloDigitos,
   telefonoValidator
 } from '../utils/bitacora-input.rules';
+import { OPCION_PRECIO_REGULAR, opcionPrecioInicial, opcionPrecioParaPlanNuevo, opcionPrecioPendiente, opcionPrecioRequest, opcionesPrecioDe, precioVendidoLabel } from '../../../shared/utils/plan-precio-opcion';
 
 export type BitacoraTab = 'datos' | 'direccion' | 'oferta' | 'historial' | 'instalacion';
 
@@ -85,7 +86,8 @@ const DIRECCION_LABELS: Record<string, string> = {
 };
 
 const OFERTA_LABELS: Record<string, string> = {
-  idPlan: 'Plan'
+  idPlan: 'Plan',
+  opcionPrecio: 'Precio ofrecido'
 };
 
 const HISTORIAL_QUERY: PageQuery = { pageNumber: 0, pageSize: 100, sortBy: 'createdAt', direction: 'desc' };
@@ -206,7 +208,9 @@ export class BitacoraFacade {
   });
 
   readonly ofertaForm: FormGroup = this.fb.group({
-    idPlan: [null as number | null]
+    idPlan: [null as number | null],
+    /** '' | 'REGULAR' | id de opción de precio promocional (rework 69). */
+    opcionPrecio: ['']
   });
 
   private readonly identidadOriginal = signal<Record<string, string>>({});
@@ -232,6 +236,15 @@ export class BitacoraFacade {
     this.ofertaValues();
     const idPlan = this.ofertaForm.controls['idPlan'].value;
     return this.planesDisponibles().find((plan) => plan.id === idPlan) ?? null;
+  });
+  /** Precio que quedará vendido con la elección actual del formulario (vista previa de la corrección). */
+  readonly precioVendidoPreview = computed<string | null>(() => {
+    const valor = this.ofertaValues()['opcionPrecio'] ?? '';
+    const plan = this.planSeleccionado();
+    if (!plan || !valor) return null;
+    if (valor === OPCION_PRECIO_REGULAR) return precioVendidoLabel(plan.precio, null, null);
+    const opcion = opcionesPrecioDe(plan).find((item) => String(item.id) === valor);
+    return opcion ? precioVendidoLabel(plan.precio, opcion.precio, opcion.meses) : null;
   });
   readonly tipoDomicilioOptions = signal<TipoDomicilioOption[]>([]);
   readonly tipoUrbanizacionOptions = signal<string[]>([]);
@@ -262,7 +275,7 @@ export class BitacoraFacade {
     ...this.diffGrupo(this.identidadOriginal(), this.identidadValues(), IDENTIDAD_LABELS),
     ...this.diffGrupo(this.datosOriginal(), this.datosValues(), DATOS_LABELS),
     ...this.diffGrupo(this.direccionOriginal(), this.direccionValues(), DIRECCION_LABELS),
-    ...this.diffGrupo(this.ofertaOriginal(), this.ofertaValues(), OFERTA_LABELS)
+    ...this.diffGrupo(this.ofertaOriginal(), this.ofertaValues(), OFERTA_LABELS, (control, valor) => this.formatoOferta(control, valor))
   ]);
   readonly fieldCount = computed(() => this.camposModificados().length);
   readonly evtCount = computed(() => this.marcadosEventos().length);
@@ -289,9 +302,16 @@ export class BitacoraFacade {
     this.direccionForm.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => this.direccionValues.set(this.normalizeRecord(value)));
+    // Cambiar de plan obliga a volver a elegir el precio (o queda en regular si el plan no tiene opciones).
+    this.ofertaForm.controls['idPlan'].valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((idPlan) => {
+        const plan = this.planesDisponibles().find((item) => item.id === idPlan) ?? null;
+        this.ofertaForm.controls['opcionPrecio'].setValue(opcionPrecioParaPlanNuevo(plan), { emitEvent: false });
+      });
     this.ofertaForm.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value) => this.ofertaValues.set(this.normalizeRecord(value)));
+      .subscribe(() => this.ofertaValues.set(this.normalizeRecord(this.ofertaForm.getRawValue())));
   }
 
   private configurarValidadores(): void {
@@ -820,6 +840,9 @@ export class BitacoraFacade {
       ...(direccionCambio ? this.camposInvalidosModificados(this.direccionForm, this.direccionOriginal(), this.direccionValues(), DIRECCION_LABELS, 'Dirección') : []),
       ...(ofertaCambio ? this.camposInvalidosModificados(this.ofertaForm, this.ofertaOriginal(), this.ofertaValues(), OFERTA_LABELS, 'Oferta') : [])
     ];
+    if (ofertaCambio && opcionPrecioPendiente(this.planSeleccionado(), this.ofertaForm.controls['opcionPrecio'].value)) {
+      invalidDetails.push('Oferta: elige el precio ofrecido al cliente');
+    }
     if (invalidDetails.length) {
       this.validacionDetalle.set(Array.from(new Set(invalidDetails)).slice(0, 8));
       this.error.set('No se puede guardar todavía. Revisa estos campos:');
@@ -929,7 +952,10 @@ export class BitacoraFacade {
     this.identidadOriginal.set(this.normalizeRecord(identidad));
     this.datosOriginal.set(this.normalizeRecord(datos));
     this.direccionOriginal.set(this.normalizeRecord(direccion));
-    const oferta = { idPlan: detalle.idPlan ?? null };
+    const oferta = {
+      idPlan: detalle.idPlan ?? null,
+      opcionPrecio: opcionPrecioInicial(detalle.idPlan, detalle.idPlanPrecioPromocional)
+    };
     this.ofertaForm.reset(oferta, { emitEvent: false });
     this.ofertaOriginal.set(this.normalizeRecord(oferta));
     this.ofertaValues.set(this.normalizeRecord(oferta));
@@ -1000,6 +1026,7 @@ export class BitacoraFacade {
 
     return {
       idPlan,
+      ...(idPlan ? opcionPrecioRequest(this.ofertaForm.getRawValue().opcionPrecio) : {}),
       // La Bitácora solo edita el plan. Una promoción de la oferta anterior puede dejar de aplicar
       // al nuevo plan, por eso se descarta de forma explícita y se evita una asociación inválida.
       idPromocionInterna: null,
@@ -1166,6 +1193,10 @@ export class BitacoraFacade {
     return (this.originalDe(grupo)[control] ?? '') !== (this.valuesDe(grupo)[control] ?? '');
   }
 
+  setOpcionPrecio(value: string): void {
+    this.ofertaForm.controls['opcionPrecio'].setValue(value);
+  }
+
   valorOriginal(grupo: 'identidad' | 'datos' | 'direccion' | 'oferta', control: string): string {
     return this.originalDe(grupo)[control] ?? '';
   }
@@ -1173,17 +1204,42 @@ export class BitacoraFacade {
   private diffGrupo(
     original: Record<string, string>,
     actual: Record<string, string>,
-    labels: Record<string, string>
+    labels: Record<string, string>,
+    formato: (control: string, valor: string) => string = (_control, valor) => valor
   ): BitacoraFieldChange[] {
     const cambios: BitacoraFieldChange[] = [];
     for (const control of Object.keys(labels)) {
       const antes = original[control] ?? '';
       const despues = actual[control] ?? '';
       if (antes !== despues) {
-        cambios.push({ label: labels[control], antes: antes || '—', despues: despues || '—' });
+        cambios.push({
+          label: labels[control],
+          antes: antes ? formato(control, antes) : '—',
+          despues: despues ? formato(control, despues) : '—'
+        });
       }
     }
     return cambios;
+  }
+
+  /** Valores legibles en el resumen de la corrección: el plan por su nombre y el precio ofrecido por su monto. */
+  private formatoOferta(control: string, valor: string): string {
+    if (control === 'idPlan') {
+      const plan = this.planes().find((item) => String(item.id) === valor);
+      return plan?.nombre ?? valor;
+    }
+    if (control === 'opcionPrecio') {
+      if (valor === OPCION_PRECIO_REGULAR) return 'Precio regular';
+      for (const plan of this.planes()) {
+        const opcion = opcionesPrecioDe(plan).find((item) => String(item.id) === valor);
+        if (opcion) return `S/ ${Number(opcion.precio).toFixed(2)} × ${opcion.meses} ${opcion.meses === 1 ? 'mes' : 'meses'}`;
+      }
+      const d = this.detalle();
+      if (d && String(d.idPlanPrecioPromocional) === valor && d.precioPromocionalSnapshot != null) {
+        return `S/ ${Number(d.precioPromocionalSnapshot).toFixed(2)} × ${d.mesesPromocionPrecioSnapshot} meses`;
+      }
+    }
+    return valor;
   }
 
   private grupoTieneCambios(original: Record<string, string>, actual: Record<string, string>): boolean {
@@ -1265,7 +1321,7 @@ export class BitacoraFacade {
     this.datosValues.set({});
     this.direccionValues.set({});
     this.ofertaValues.set({});
-    this.ofertaForm.reset({ idPlan: null }, { emitEvent: false });
+    this.ofertaForm.reset({ idPlan: null, opcionPrecio: '' }, { emitEvent: false });
     this.planes.set([]);
     this.errorPlanes.set(null);
     this.provinciasNacimiento.set([]);

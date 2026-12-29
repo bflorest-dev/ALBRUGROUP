@@ -34,6 +34,8 @@ import {
   readFreelanceDrawerDraft,
   saveFreelanceDrawerDraft
 } from '../../utils/freelance-drawer-draft';
+import { PlanPrecioOpcionComponent } from '../../../../shared/components/plan-precio-opcion/plan-precio-opcion.component';
+import { opcionPrecioInicial, opcionPrecioParaPlanNuevo, opcionPrecioRequest, opcionesPrecioDe, precioVendidoLabel } from '../../../../shared/utils/plan-precio-opcion';
 
 type DrawerMode = 'crear' | 'corregir';
 type OfferFilter = 'TODOS' | 'INTERNET' | 'DUO' | 'TRIO';
@@ -41,7 +43,7 @@ type OfferFilter = 'TODOS' | 'INTERNET' | 'DUO' | 'TRIO';
 @Component({
   selector: 'app-freelance-venta-drawer',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DateFieldComponent],
+  imports: [CommonModule, ReactiveFormsModule, DateFieldComponent, PlanPrecioOpcionComponent],
   templateUrl: './freelance-venta-drawer.component.html',
   styleUrl: './freelance-venta-drawer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -135,7 +137,9 @@ export class FreelanceVentaDrawerComponent {
     piso: [''],
     interior: [''],
     idProveedor: [null as number | null, Validators.required],
-    idPlan: [null as number | null, Validators.required]
+    idPlan: [null as number | null, Validators.required],
+    /** '' | 'REGULAR' | id de opción; obligatorio solo si el plan tiene opciones (ver syncOpcionPrecioValidator). */
+    opcionPrecio: ['']
   });
 
   readonly providers = computed(() => this.opciones()?.proveedores ?? []);
@@ -254,15 +258,41 @@ export class FreelanceVentaDrawerComponent {
     }
     if (!this.isWin()) this.form.controls.parentesco.setValue('', { emitEvent: false });
     const plan = this.opciones()?.planes.find((item) => item.id === this.form.controls.idPlan.value);
-    if (plan && plan.idProveedor !== id) this.form.controls.idPlan.setValue(null);
+    if (plan && plan.idProveedor !== id) {
+      this.form.controls.idPlan.setValue(null);
+      this.form.controls.opcionPrecio.setValue('');
+      this.syncOpcionPrecioValidator();
+    }
     this.applyConfiguredValidators();
     this.applyTechnologyValidator();
+  }
+
+  selectedPlanOption(): FreelancePlanOpcion | null {
+    const id = this.form.controls.idPlan.value;
+    return id ? this.opciones()?.planes.find((plan) => plan.id === id) ?? null : null;
+  }
+
+  setOpcionPrecio(value: string): void {
+    this.form.controls.opcionPrecio.setValue(value);
+    this.form.controls.opcionPrecio.markAsTouched();
+  }
+
+  /** La opción de precio es obligatoria solo cuando el plan elegido tiene opciones promocionales. */
+  private syncOpcionPrecioValidator(): void {
+    const control = this.form.controls.opcionPrecio;
+    control.setValidators(opcionesPrecioDe(this.selectedPlanOption()).length ? Validators.required : null);
+    control.updateValueAndValidity({ emitEvent: false });
   }
 
   selectPlan(id: number): void {
     const changed = this.form.controls.idPlan.value !== id;
     this.form.controls.idPlan.setValue(id);
     this.form.controls.idPlan.markAsTouched();
+    if (changed) {
+      this.form.controls.opcionPrecio.setValue(opcionPrecioParaPlanNuevo(this.selectedPlanOption()));
+      this.form.controls.opcionPrecio.markAsUntouched();
+    }
+    this.syncOpcionPrecioValidator();
     if (changed && this.isClaro()) {
       this.form.controls.tecnologia.reset('', { emitEvent: false });
       this.form.controls.tecnologia.markAsUntouched();
@@ -363,6 +393,7 @@ export class FreelanceVentaDrawerComponent {
     const common = {
       requestId: crypto.randomUUID(),
       idPlan: Number(v.idPlan),
+      ...opcionPrecioRequest(v.opcionPrecio),
       datosPreventa: {
         tipoDocumento: v.tipoDocumento!,
         numeroDocumentoTitularServicio: v.numeroDocumentoTitularServicio!,
@@ -431,6 +462,17 @@ export class FreelanceVentaDrawerComponent {
 
   planName(): string {
     return this.opciones()?.planes.find((plan) => plan.id === this.form.controls.idPlan.value)?.nombre ?? '—';
+  }
+
+  /** Precio ofrecido elegido, para la revisión final. */
+  planPriceSummary(): string {
+    const plan = this.selectedPlanOption();
+    if (!plan) return '—';
+    const value = this.form.controls.opcionPrecio.value;
+    const opcion = opcionesPrecioDe(plan).find((item) => String(item.id) === value);
+    return opcion
+      ? precioVendidoLabel(plan.precio, opcion.precio, opcion.meses)
+      : precioVendidoLabel(plan.precio, null, null);
   }
 
   speedUnit(unit: string | null | undefined): string {
@@ -534,8 +576,10 @@ export class FreelanceVentaDrawerComponent {
           direccion: d.direccion ?? '', referencia: d.referencia ?? '', latitud: d.latitud ?? '', longitud: d.longitud ?? '',
           urbanizacion: d.urbanizacion ?? '', numero: d.numero ?? '', manzana: d.manzana ?? '', lote: d.lote ?? '',
           nombreEdificio: d.nombreEdificio ?? '', nombreCondominio: d.nombreCondominio ?? '', plano: d.plano ?? '',
-          piso: d.piso ?? '', interior: d.interior ?? '', idPlan: d.idPlan ?? null
+          piso: d.piso ?? '', interior: d.interior ?? '', idPlan: d.idPlan ?? null,
+          opcionPrecio: opcionPrecioInicial(d.idPlan, d.idPlanPrecioPromocional)
         });
+        this.syncOpcionPrecioValidator();
         if (!d.tipoVia) this.form.controls.via.setValue('', { emitEvent: false });
         this.applyConfiguredValidators();
         this.applyTechnologyValidator();
@@ -566,7 +610,7 @@ export class FreelanceVentaDrawerComponent {
       }
       return controls;
     }
-    if (step === 2) return this.isClaro() ? ['idPlan', 'tecnologia'] : ['idPlan'];
+    if (step === 2) return this.isClaro() ? ['idPlan', 'opcionPrecio', 'tecnologia'] : ['idPlan', 'opcionPrecio'];
     return [];
   }
 
@@ -625,7 +669,8 @@ export class FreelanceVentaDrawerComponent {
       plan.telefonia,
       plan.minutosTelefonia,
       this.planPriceSearchText(plan.precio),
-      this.planPriceSearchText(plan.precioPromocional)
+      this.planPriceSearchText(plan.precioPromocional),
+      ...(plan.preciosPromocionales ?? []).map((opcion) => this.planPriceSearchText(opcion.precio))
     ].filter((value) => value != null).join(' ');
   }
 
@@ -737,6 +782,7 @@ export class FreelanceVentaDrawerComponent {
         const control = this.form.get(name);
         if (control) control.setValue(value, { emitEvent: false });
       }
+      this.syncOpcionPrecioValidator();
       this.form.updateValueAndValidity({ emitEvent: false });
       this.form.markAsDirty();
       this.step.set(draft.step);

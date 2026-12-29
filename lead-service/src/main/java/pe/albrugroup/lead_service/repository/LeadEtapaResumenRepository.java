@@ -1189,9 +1189,9 @@ public interface LeadEtapaResumenRepository extends JpaRepository<LeadEtapaResum
                    l.lead,
                    COALESCE(dp.numeroDocumentoTitularServicio, l.numeroDocumentoTitularServicioSnapshot),
                    dp.nombreTitularServicio,
-                   COALESCE(c.planSnapshot, l.nombrePlanSnapshot, p.nombre),
+                   COALESCE(c.planSnapshot, l.nombrePlanSnapshot),
                    COALESCE(c.montoPlanSnapshot, l.precioFinal, l.precioPlanSnapshot,
-                            p.precioPromocional, p.precio),
+                            l.precioPromocionalSnapshot, p.precio),
                    COALESCE(z.nombre, pz.nombre),
                    c.fechaInstalacion
             FROM Lead l

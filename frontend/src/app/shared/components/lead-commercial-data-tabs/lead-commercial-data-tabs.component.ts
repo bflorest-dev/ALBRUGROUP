@@ -21,6 +21,8 @@ import {
 } from '../../models/preventa/preventa.models';
 import { normalizePersonNameFinal, normalizePersonNameInput } from '../../utils/person-name';
 import { DateFieldComponent } from '../date-field/date-field.component';
+import { PlanPrecioOpcionComponent } from '../plan-precio-opcion/plan-precio-opcion.component';
+import { opcionPrecioParaPlanNuevo } from '../../utils/plan-precio-opcion';
 
 export type LeadCommercialDataTab = 'datos' | 'direccion' | 'oferta' | 'historial';
 export type LeadCommercialDataTabsLayoutMode = 'default' | 'drawer';
@@ -54,7 +56,8 @@ type ParentescoOption = { label: string; value: string };
     SelectButtonModule,
     TabsModule,
     TagModule,
-    TooltipModule
+    TooltipModule,
+    PlanPrecioOpcionComponent
   ],
   templateUrl: './lead-commercial-data-tabs.component.html',
   styleUrl: './lead-commercial-data-tabs.component.scss',
@@ -176,6 +179,30 @@ export class LeadCommercialDataTabsComponent implements OnChanges {
   @Output() distritoDomicilioChange = new EventEmitter<void>();
   @Output() ofertaProviderChange = new EventEmitter<number>();
   @Output() planChange = new EventEmitter<void>();
+
+  /** Plan elegido, solo si el formulario maneja la opción de precio (control 'opcionPrecio'). */
+  protected selectedPlanForPrice(): (Partial<PlanResponse> & { id: number; nombre: string }) | null {
+    if (!this.ofertaForm.get('opcionPrecio')) return null;
+    const id = Number(this.ofertaForm.get('idPlan')?.value ?? 0);
+    return id ? this.planOptions.find((plan) => plan.id === id) ?? null : null;
+  }
+
+  protected onPlanSelected(): void {
+    const id = Number(this.ofertaForm.get('idPlan')?.value ?? 0);
+    this.ofertaForm.get('opcionPrecio')?.setValue(opcionPrecioParaPlanNuevo(this.planOptions.find((plan) => plan.id === id)));
+    this.planChange.emit();
+  }
+
+  protected opcionPrecioValue(): string {
+    return String(this.ofertaForm.get('opcionPrecio')?.value ?? '');
+  }
+
+  protected setOpcionPrecio(value: string): void {
+    const control = this.ofertaForm.get('opcionPrecio');
+    if (!control) return;
+    control.setValue(value);
+    control.markAsDirty();
+  }
   @Output() planOfertaFilterChange = new EventEmitter<PlanOfertaFilterChange>();
   @Output() incrementarAdicional = new EventEmitter<AdicionalResponse>();
   @Output() disminuirAdicional = new EventEmitter<AdicionalResponse>();

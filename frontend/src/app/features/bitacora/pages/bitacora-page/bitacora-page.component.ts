@@ -11,6 +11,7 @@ import { SubsanacionModo, SubsanacionResponse } from '../../models/subsanacion.m
 import { SubsanacionDrawerComponent } from '../../components/subsanacion-drawer/subsanacion-drawer.component';
 import { SubsanacionService } from '../../services/subsanacion.service';
 import { finalize } from 'rxjs';
+import { PlanPrecioOpcionComponent } from '../../../../shared/components/plan-precio-opcion/plan-precio-opcion.component';
 
 type FiltroChip = { label: string; accion: BitacoraAccion | null };
 type AccionMeta = { cls: string; label: string };
@@ -39,7 +40,7 @@ const ACCION_META: Record<string, AccionMeta> = {
 @Component({
   selector: 'app-bitacora-page',
   standalone: true,
-  imports: [ReactiveFormsModule, TooltipModule, SubsanacionDrawerComponent],
+  imports: [ReactiveFormsModule, TooltipModule, SubsanacionDrawerComponent, PlanPrecioOpcionComponent],
   providers: [BitacoraFacade],
   templateUrl: './bitacora-page.component.html',
   styleUrl: './bitacora-page.component.scss',

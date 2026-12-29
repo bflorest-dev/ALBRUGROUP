@@ -431,3 +431,17 @@ table.records {
   .diff .row { grid-template-columns: 1fr; gap: 3px; }
   .picker-selected { grid-template-columns: 1fr; text-align: left; .ps-arrow { transform: rotate(90deg); } }
 }
+
+.offer-price-row {
+  display: block;
+  padding-block: 0.6rem;
+  --precio-opcion-text: var(--ink);
+  --precio-opcion-muted: var(--ink-2);
+  --precio-opcion-surface: var(--panel);
+  --precio-opcion-border: var(--line-strong);
+  --precio-opcion-border-hover: var(--ink-3);
+  --precio-opcion-accent: var(--signal-fill);
+  --precio-opcion-warn: var(--signal);
+  --precio-opcion-danger: var(--cob);
+  --precio-opcion-danger-border: var(--cob);
+}

@@ -654,3 +654,15 @@ textarea:focus-visible { outline: 2px solid var(--sub-focus); outline-offset: 2p
   .subsanacion-drawer { animation: none; }
   .spinner { animation-duration: 1.4s; }
 }
+
+.sub-precio-opcion {
+  --precio-opcion-text: var(--sub-ink);
+  --precio-opcion-muted: var(--sub-muted);
+  --precio-opcion-surface: var(--sub-panel);
+  --precio-opcion-border: var(--sub-line-strong);
+  --precio-opcion-border-hover: var(--sub-muted);
+  --precio-opcion-accent: var(--sub-signal-fill);
+  --precio-opcion-warn: var(--sub-signal);
+  --precio-opcion-danger: var(--sub-danger);
+  --precio-opcion-danger-border: var(--sub-danger);
+}

@@ -268,7 +268,12 @@
           <div class="field-grid two">
             <label class="field"><span>Origen</span><select formControlName="idOrigen"><option [ngValue]="null">Selecciona</option>@for (item of origenes(); track item.id) { <option [ngValue]="item.id">{{ item.nombre }}</option> }</select></label>
             <label class="field"><span>Campaña</span><select formControlName="idCampana"><option [ngValue]="null">Selecciona</option>@for (item of opciones()?.campanas ?? []; track item.id) { <option [ngValue]="item.id">{{ item.nombre }}{{ item.activo ? '' : ' · histórica' }}</option> }</select></label>
-            <label class="field span2"><span>Plan</span><select formControlName="idPlan" (change)="validarPlanSeleccionado()"><option [ngValue]="null">Selecciona</option>@for (item of opciones()?.planes ?? []; track item.id) { <option [ngValue]="item.id" [disabled]="!item.compatibleHistoricamente">{{ item.nombre }} · S/ {{ item.precio ?? 0 }}{{ item.activo ? '' : ' · histórico' }}{{ item.compatibleHistoricamente ? '' : ' · fuera de vigencia' }}</option> }</select></label>
+            <label class="field span2"><span>Plan</span><select formControlName="idPlan" (change)="cambiarPlan()"><option [ngValue]="null">Selecciona</option>@for (item of opciones()?.planes ?? []; track item.id) { <option [ngValue]="item.id" [disabled]="!item.compatibleHistoricamente">{{ item.nombre }} · S/ {{ item.precio ?? 0 }}{{ item.activo ? '' : ' · histórico' }}{{ item.compatibleHistoricamente ? '' : ' · fuera de vigencia' }}</option> }</select></label>
+            @if (planSubsanacion(); as plan) {
+              @if (plan.preciosPromocionales?.length) {
+                <div class="field span2"><app-plan-precio-opcion class="sub-precio-opcion" name="subsanacion-precio" [plan]="plan" [value]="comercialForm.controls.opcionPrecio.value" [showRequired]="comercialForm.controls.opcionPrecio.invalid && comercialForm.controls.opcionPrecio.touched" (valueChange)="setOpcionPrecio($event)" /></div>
+              }
+            }
             <label class="field span2"><span>Tipificación PREVENTA</span><select formControlName="preventa"><option value="">Selecciona la matriz de cierre</option>@for (item of opciones()?.preventa ?? []; track item.idSubtipificacion) { <option [value]="matrizKey(item)">{{ opcionMatriz(item) }}</option> }</select></label>
             <label class="field span2"><span>Tipificación VENTA</span><select formControlName="venta" (change)="cambiarTipificacionVenta()"><option value="">Selecciona la matriz de instalación</option>@for (item of opciones()?.venta ?? []; track item.idSubtipificacion) { <option [value]="matrizKey(item)">{{ opcionMatriz(item) }}</option> }</select></label>
           </div>
@@ -301,6 +306,7 @@
             <div><span>Proveedor</span><b>{{ nombreProveedor(comercialForm.controls.idProveedor.value) }}</b></div>
             <div><span>Campaña</span><b>{{ nombreCampana(comercialForm.controls.idCampana.value) }}</b></div>
             <div><span>Plan</span><b>{{ nombrePlan(comercialForm.controls.idPlan.value) }}</b></div>
+            @if (precioOfrecidoLabel(); as precio) { <div><span>Precio ofrecido</span><b>{{ precio }}</b></div> }
           </div>
           @if (cambios().length) {
             <div class="review-group">

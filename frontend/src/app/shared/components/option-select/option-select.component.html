@@ -1,0 +1,49 @@
+<div class="option-select" [class.is-open]="open()" [class.is-disabled]="isDisabled()">
+  <button
+    type="button"
+    class="option-select__trigger"
+    [class.is-placeholder]="isEmpty()"
+    [disabled]="isDisabled()"
+    aria-haspopup="listbox"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="listboxId"
+    [attr.aria-label]="ariaLabel()"
+    (click)="toggle()"
+    (keydown)="onTriggerKeydown($event)"
+  >
+    <span class="option-select__value">{{ selectedLabel() }}</span>
+    <i class="ti ti-chevron-down" aria-hidden="true"></i>
+  </button>
+
+  @if (open()) {
+    <div
+      class="option-select__menu"
+      [class.is-up]="openUp()"
+      role="listbox"
+      [id]="listboxId"
+      [attr.aria-label]="ariaLabel()"
+      (keydown)="onMenuKeydown($event)"
+    >
+      @for (option of options(); track $index; let index = $index) {
+        <button
+          #optionButton
+          type="button"
+          role="option"
+          class="option-select__option"
+          [class.active]="index === selectedIndex()"
+          [attr.aria-selected]="index === selectedIndex()"
+          [disabled]="option.disabled"
+          [tabindex]="index === activeIndex() ? 0 : -1"
+          (click)="choose(option)"
+        >
+          <span>{{ option.label }}</span>
+          @if (index === selectedIndex()) {
+            <i class="ti ti-check" aria-hidden="true"></i>
+          }
+        </button>
+      } @empty {
+        <span class="option-select__empty">Sin opciones</span>
+      }
+    </div>
+  }
+</div>

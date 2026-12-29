@@ -42,6 +42,7 @@ import { PRIORITY_CAMPAIGN_LABEL, isPriorityCampaignName } from '../../../shared
 import { providerLogo as resolveProviderLogo } from '../../../shared/utils/provider-logo';
 import { LeadRealtimeService } from '../../preventa/services/lead-realtime.service';
 import { PreventaLeadService } from '../../preventa/services/preventa-lead.service';
+import { opcionPrecioInicial, opcionPrecioParaPlanNuevo, opcionPrecioPendiente, opcionPrecioRequest, opcionesPrecioDe } from '../../../shared/utils/plan-precio-opcion';
 
 type VisualLeadAsesor = LeadAsesorVentasResponse & { isNew?: boolean };
 type ActiveDataTab = 'datos' | 'direccion' | 'oferta';
@@ -277,6 +278,8 @@ export class AsesorVentasWorkspaceFacade {
   readonly ofertaForm = this.fb.group({
     idProveedor: [0],
     idPlan: [0],
+    /** Opción de precio promocional elegida ('' | 'REGULAR' | id). Ver shared/utils/plan-precio-opcion. */
+    opcionPrecio: [''],
     idPromocionInterna: [0]
   });
 
@@ -1242,6 +1245,7 @@ export class AsesorVentasWorkspaceFacade {
     this.selectedOfertaProviderId.set(idProveedor ?? null);
     this.limpiarDatosClaroSiNoCorresponde();
     this.ofertaForm.controls.idProveedor.setValue(idProveedor ?? 0);
+    this.ofertaForm.controls.opcionPrecio.setValue(opcionPrecioParaPlanNuevo(plan));
     this.ofertaForm.controls.idPromocionInterna.setValue(0);
     await Promise.all([
       this.refreshPlanPromotions(idPlan),
@@ -1258,6 +1262,7 @@ export class AsesorVentasWorkspaceFacade {
     this.ofertaForm.patchValue({
       idProveedor: idProveedor || 0,
       idPlan: 0,
+      opcionPrecio: '',
       idPromocionInterna: 0
     });
     this.selectedOfertaAdditionals.set([]);
@@ -2045,6 +2050,7 @@ export class AsesorVentasWorkspaceFacade {
     this.ofertaForm.patchValue({
       idProveedor: idProveedor ?? 0,
       idPlan,
+      opcionPrecio: opcionPrecioInicial(idPlan, detail.idPlanPrecioPromocional),
       idPromocionInterna: detail.idPromocionInterna ?? 0
     });
     this.limpiarDatosClaroSiNoCorresponde();
@@ -2067,7 +2073,10 @@ export class AsesorVentasWorkspaceFacade {
     const providerFromPlan = planProviderName
       ? detail.proveedoresEquipo?.find((proveedor) => proveedor.nombre?.trim().toUpperCase() === planProviderName)?.id
       : null;
-    return providerFromPlan ?? proveedorFallback ?? detail.idProveedorEquipo ?? null;
+    // Cada asesor trabaja con un solo proveedor: si el equipo tiene uno, queda resuelto sin elegirlo.
+    const proveedoresEquipo = (detail.proveedoresEquipo ?? []).filter((proveedor) => !!proveedor.id);
+    const proveedorUnico = proveedoresEquipo.length === 1 ? proveedoresEquipo[0].id : null;
+    return providerFromPlan ?? proveedorUnico ?? proveedorFallback ?? detail.idProveedorEquipo ?? null;
   }
 
   private reconcileTipificacionSelectionWithCatalog(): void {
@@ -2349,9 +2358,22 @@ export class AsesorVentasWorkspaceFacade {
 
     return {
       idPlan: raw.idPlan || null,
+      ...(raw.idPlan ? opcionPrecioRequest(raw.opcionPrecio) : {}),
       idPromocionInterna: raw.idPromocionInterna || null,
       adicionales: adicionales.length ? adicionales : null
     };
+  }
+
+  /** Plan elegido en el formulario de oferta (null si "Sin plan"). */
+  selectedOfertaPlan(): PlanResponse | null {
+    const id = this.ofertaForm.controls.idPlan.value;
+    return id ? this.planes().find((plan) => plan.id === id) ?? null : null;
+  }
+
+  /** Cambia la opción de precio elegida (componente app-plan-precio-opcion). */
+  setOpcionPrecio(value: string): void {
+    this.ofertaForm.controls.opcionPrecio.setValue(value);
+    this.ofertaForm.markAsDirty();
   }
 
   protected getDireccionRequest(): LeadDireccionRequest {
@@ -2418,6 +2440,13 @@ export class AsesorVentasWorkspaceFacade {
       add('oferta', 'Tecnologia', this.tipificacionForm.controls.tecnologia.value);
     }
     checklist.push({ tab: 'oferta', campo: 'Plan', completo: !!this.ofertaForm.controls.idPlan.value });
+    if (opcionesPrecioDe(this.selectedOfertaPlan()).length) {
+      checklist.push({
+        tab: 'oferta',
+        campo: 'Precio ofrecido',
+        completo: !opcionPrecioPendiente(this.selectedOfertaPlan(), this.ofertaForm.controls.opcionPrecio.value)
+      });
+    }
 
     return checklist;
   }

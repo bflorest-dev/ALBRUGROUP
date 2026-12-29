@@ -34,7 +34,9 @@ public record FreelanceOpcionesResponse(
             Integer minutosTelefonia,
             List<AdicionalOpcion> adicionales,
             LocalDate vigenciaDesde,
-            LocalDate vigenciaHasta
+            LocalDate vigenciaHasta,
+            /** Opciones de precio promocional activas (rework 69); el freelance elige una o precio regular. */
+            List<PlanPrecioPromocionalResponse> preciosPromocionales
     ) { }
 
     public record AdicionalOpcion(

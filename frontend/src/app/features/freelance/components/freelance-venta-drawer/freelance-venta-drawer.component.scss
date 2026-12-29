@@ -139,3 +139,21 @@ input.invalid, select.invalid { border-color: #e17767; }
 button:focus-visible { outline:2px solid #70badc;outline-offset:2px; } button:disabled { opacity:.55;cursor:not-allowed; }
 @media (max-width:700px){.drawer{width:100vw}.drawer-head,.drawer-body{padding-left:18px;padding-right:18px}.steps button{font-size:0}.steps button span{margin:0;font-size:12px}.two-columns,.identity-grid,.review dl,.location-fields,.provider-fields{grid-template-columns:1fr}.full{grid-column:auto}.coordinate-label{align-items:flex-start;flex-wrap:wrap}.drawer-foot{padding:10px 16px}.drawer-foot>span{display:none}.offer-section-copy{align-items:stretch;flex-direction:column;gap:9px}.offer-summary{align-self:flex-start}.plan-option-head{align-items:flex-start;gap:14px;padding:15px 16px;flex-direction:column}.plan-price{justify-content:flex-start;max-width:none}.plan-facts{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.plan-additionals{padding:12px 16px}.technology-selection{align-items:stretch;flex-direction:column;gap:14px;padding:15px 16px}.technology-field{flex-basis:auto}.discard-dialog{padding:20px}.discard-actions{display:grid}.discard-actions button{width:100%;font-size:14px}}
 @media (prefers-reduced-motion:reduce){.loading-state span{animation:none}}
+
+.plan-price-more { flex-basis: 100%; text-align: right; color: #f5ac50; font-size: 11px; font-weight: 650; }
+.plan-price-option {
+  --precio-opcion-text: #f5f7f9;
+  --precio-opcion-muted: #9aa6b2;
+  --precio-opcion-surface: #171e26;
+  --precio-opcion-border: #3a4652;
+  --precio-opcion-border-hover: #697887;
+  --precio-opcion-accent: #f5ac50;
+  --precio-opcion-warn: #f5ac50;
+  --precio-opcion-danger: #ff9f91;
+  --precio-opcion-danger-border: #e17767;
+  margin: -2px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid #f5ac50;
+  border-radius: 12px;
+  background: #1d242b;
+}

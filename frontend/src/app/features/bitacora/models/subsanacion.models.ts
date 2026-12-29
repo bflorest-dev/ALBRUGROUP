@@ -74,6 +74,8 @@ export interface SubsanacionPlanOpcion {
   activo: boolean;
   compatibleHistoricamente: boolean;
   razonIncompatibilidad?: string | null;
+  /** Opciones de precio promocional activas (rework 69). */
+  preciosPromocionales?: Array<{ id: number; precio: number; meses: number }> | null;
 }
 
 export interface SubsanacionTipificacionOpcion {
@@ -110,6 +112,8 @@ export interface SubsanacionRequest {
   idEquipo: number;
   idCampana: number;
   idPlan: number;
+  idPlanPrecioPromocional?: number | null;
+  sinPrecioPromocional?: boolean | null;
   idOrigen: number;
   datosPreventa: LeadDatosPreventaRequest;
   direccion: LeadDireccionRequest;

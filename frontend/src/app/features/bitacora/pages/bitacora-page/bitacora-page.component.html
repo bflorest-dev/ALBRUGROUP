@@ -410,6 +410,18 @@
                 </div>
                 @if (f.campoModificado('oferta','idPlan')) { <span class="was">antes <s>{{ f.valorOriginal('oferta','idPlan') || 'sin plan' }}</s></span> }
               </div>
+              @if (f.planSeleccionado(); as plan) {
+                @if (plan.preciosPromocionales?.length) {
+                  <div class="offerrow offer-price-row" [class.dirty]="f.campoModificado('oferta','opcionPrecio')">
+                    <app-plan-precio-opcion name="bitacora-precio" [plan]="plan" [value]="f.ofertaForm.controls['opcionPrecio'].value" [showRequired]="true" (valueChange)="f.setOpcionPrecio($event)" />
+                  </div>
+                }
+              }
+              @if (f.precioVendidoPreview(); as vendido) {
+                <div class="offerrow" [class.dirty]="f.campoModificado('oferta','opcionPrecio')"><span class="l">Precio vendido</span><span class="r mono">{{ vendido }}</span></div>
+              } @else if (d.precioPromocionalSnapshot != null) {
+                <div class="offerrow"><span class="l">Precio vendido</span><span class="r mono">{{ soles(d.precioPromocionalSnapshot) }} × {{ d.mesesPromocionPrecioSnapshot }} meses, luego {{ soles(d.precioPlan) }}</span></div>
+              }
               <div class="offerrow"><span class="l">Proveedor asociado</span><span class="r">{{ f.planSeleccionado()?.nombreProveedor || d.nombreProveedorPlan || '—' }}</span></div>
               <div class="offerrow"><span class="l">Promoción interna</span><span class="r">{{ d.nombrePromocionInterna || '—' }}</span></div>
               @if (d.adicionales?.length) {

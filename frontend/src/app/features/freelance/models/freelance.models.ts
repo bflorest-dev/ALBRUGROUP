@@ -31,6 +31,8 @@ export interface FreelancePlanOpcion {
   adicionales: FreelancePlanAdicionalOpcion[];
   vigenciaDesde?: string | null;
   vigenciaHasta?: string | null;
+  /** Opciones de precio promocional activas (rework 69). */
+  preciosPromocionales?: Array<{ id: number; precio: number; meses: number }> | null;
 }
 
 export interface FreelancePlanAdicionalOpcion {
@@ -59,6 +61,8 @@ export interface FreelanceVentaCrearRequest {
   lead: string;
   usermeta?: string | null;
   idPlan: number;
+  idPlanPrecioPromocional?: number | null;
+  sinPrecioPromocional?: boolean | null;
   datosPreventa: LeadDatosPreventaRequest;
   direccion: LeadDireccionRequest;
 }
@@ -66,6 +70,8 @@ export interface FreelanceVentaCrearRequest {
 export interface FreelanceVentaReenvioRequest {
   requestId: string;
   idPlan: number;
+  idPlanPrecioPromocional?: number | null;
+  sinPrecioPromocional?: boolean | null;
   datosPreventa: LeadDatosPreventaRequest;
   direccion: LeadDireccionRequest;
 }

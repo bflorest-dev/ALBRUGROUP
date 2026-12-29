@@ -58,6 +58,7 @@ import {
 import { buildWhatsAppUrl } from '../../../../shared/utils/phone-link';
 import { LeadRealtimeService } from '../../../preventa/services/lead-realtime.service';
 import { BackofficeLeadService } from '../../services/backoffice-lead.service';
+import { opcionPrecioInicial, opcionPrecioRequest } from '../../../../shared/utils/plan-precio-opcion';
 
 type SortField = 'fechaIngresoEtapa' | 'fechaRelevante' | 'fechaUltimaGestion' | 'lead' | 'estado' | 'tipificacion';
 type SortDirection = 'asc' | 'desc';
@@ -362,6 +363,7 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
   protected readonly ofertaForm = this.fb.group({
     idProveedor: [0],
     idPlan: [0],
+    opcionPrecio: [''],
     idPromocionInterna: [0]
   });
 
@@ -1038,6 +1040,10 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
       precio: lead.precioPlan ?? lead.plan.precio ?? undefined,
       precioPromocional: lead.plan.precioPromocional,
       mesesPromocionPrecio: lead.plan.mesesPromocionPrecio,
+      preciosPromocionales: lead.plan.preciosPromocionales ?? [],
+      idPlanCampana: lead.plan.idPlanCampana ?? null,
+      nombreCampana: lead.plan.nombreCampana ?? null,
+      cantidadServicios: lead.plan.cantidadServicios ?? null,
       idProveedor,
       nombreProveedor: lead.nombreProveedorPlan ?? lead.plan.nombreProveedor ?? undefined,
       idZona: lead.idZona,
@@ -1101,7 +1107,7 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
   protected async onOfertaProviderChanged(idProveedor: number): Promise<void> {
     if (!this.canMutateDrawer() || this.offerLocked()) return;
     this.selectedOfertaProviderId.set(idProveedor || null);
-    this.ofertaForm.patchValue({ idProveedor: idProveedor || 0, idPlan: 0, idPromocionInterna: 0 });
+    this.ofertaForm.patchValue({ idProveedor: idProveedor || 0, idPlan: 0, opcionPrecio: '', idPromocionInterna: 0 });
     this.refreshDireccionCatalogos(idProveedor || null);
     this.adicionalesSeleccionados.set([]);
     this.promociones.set([]);
@@ -1284,6 +1290,7 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
       const raw = this.ofertaForm.getRawValue();
       const request: LeadOfertaComercialRequest = {
         idPlan: raw.idPlan || null,
+        ...(raw.idPlan ? opcionPrecioRequest(raw.opcionPrecio) : {}),
         idPromocionInterna: raw.idPromocionInterna || null,
         adicionales: this.adicionalesSeleccionados().map((item) => ({ ...item }))
       };
@@ -1612,6 +1619,7 @@ export class BackofficeGeneralBoardPageComponent implements OnInit {
     this.ofertaForm.patchValue({
       idProveedor: 0,
       idPlan: d.idPlan ?? 0,
+      opcionPrecio: opcionPrecioInicial(d.idPlan, d.idPlanPrecioPromocional),
       idPromocionInterna: d.idPromocionInterna ?? 0
     });
     this.selectedTipificacionCode.set(d.tipificacionActual ?? '');

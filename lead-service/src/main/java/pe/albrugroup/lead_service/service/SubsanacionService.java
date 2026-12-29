@@ -14,6 +14,7 @@ import pe.albrugroup.lead_service.entity.request.SubsanacionRequest;
 import pe.albrugroup.lead_service.entity.response.LeadRealtimeEvent;
 import pe.albrugroup.lead_service.entity.response.SubsanacionLeadBusquedaResponse;
 import pe.albrugroup.lead_service.entity.response.SubsanacionActaResumenResponse;
+import pe.albrugroup.lead_service.entity.response.PlanPrecioPromocionalResponse;
 import pe.albrugroup.lead_service.entity.response.SubsanacionOpcionesResponse;
 import pe.albrugroup.lead_service.entity.response.SubsanacionPreparacionResponse;
 import pe.albrugroup.lead_service.entity.response.SubsanacionResponse;
@@ -56,6 +57,7 @@ public class SubsanacionService {
     private final LeadSeguimientoService leadSeguimientoService;
     private final ZonaService zonaService;
     private final OrigenRepository origenRepository;
+    private final TipoDomicilioRepository tipoDomicilioRepository;
     private final LeadMapper leadMapper;
     private final LeadRealtimeNotifier realtimeNotifier;
     private final CurrentUser currentUser;
@@ -111,9 +113,12 @@ public class SubsanacionService {
                 .stream()
                 .filter(p -> p.getProveedor() != null && proveedoresPermitidos.contains(p.getProveedor().getId()))
                 .map(p -> new SubsanacionOpcionesResponse.PlanOpcion(
-                        p.getId(), p.getNombre(), p.getPrecio(), p.getProveedor().getId(), p.getProveedor().getNombre(),
+                        p.getId(), PlanEtiqueta.de(p), p.getPrecio(), p.getProveedor().getId(), p.getProveedor().getNombre(),
                         p.getVigenciaDesde(), p.getVigenciaHasta(), Boolean.TRUE.equals(p.getActivo()),
-                        esPlanCompatibleEnFecha(p, fechaGestion), razonIncompatibilidadPlan(p, fechaGestion)))
+                        esPlanCompatibleEnFecha(p, fechaGestion), razonIncompatibilidadPlan(p, fechaGestion),
+                        p.preciosPromocionalesActivos().stream()
+                                .map(o -> new PlanPrecioPromocionalResponse(o.getId(), o.getPrecio(), o.getMeses()))
+                                .toList()))
                 .toList();
 
         Long idProveedorMatriz = idProveedor != null
@@ -398,6 +403,10 @@ public class SubsanacionService {
         Direccion direccion = lead.getDireccion() == null ? new Direccion() : lead.getDireccion();
         leadMapper.updateDatosPreventa(request.getDatosPreventa(), datos);
         leadMapper.updateDireccion(request.getDireccion(), direccion);
+        // El mapper no resuelve la relación: igual que LeadService.actualizarDireccionInterno.
+        Long idTipoDomicilio = request.getDireccion() == null ? null : request.getDireccion().getIdTipoDomicilio();
+        direccion.setTipoDomicilio(idTipoDomicilio == null ? null : tipoDomicilioRepository.findById(idTipoDomicilio)
+                .orElseThrow(() -> new NotFoundException(TipoDomicilio.class, idTipoDomicilio)));
 
         lead.setIdEquipo(request.getIdEquipo());
         lead.setCampana(contexto.campana());
@@ -645,7 +654,7 @@ public class SubsanacionService {
                 .idEquipo(lead.getIdEquipo()).etapa(lead.getEtapa())
                 .campana(lead.getCampana() == null ? null : lead.getCampana().getNombre())
                 .proveedor(plan == null || plan.getProveedor() == null ? lead.getNombreProveedorSnapshot() : plan.getProveedor().getNombre())
-                .plan(plan == null ? lead.getNombrePlanSnapshot() : plan.getNombre())
+                .plan(plan == null ? lead.getNombrePlanSnapshot() : PlanEtiqueta.de(plan))
                 .createdAt(lead.getCreatedAt()).lastEntryAt(lead.getLastEntryAt())
                 .oportunidadesHermanas(hermanas)
                 .eventos(impacto.eventos()).resumenesEtapa(impacto.resumenes())

@@ -1,0 +1,101 @@
+:host {
+  /* Tematizable por el contenedor (p. ej. drawers oscuros). */
+  --_text: var(--precio-opcion-text, var(--role-primary, #0f1f33));
+  --_muted: var(--precio-opcion-muted, var(--role-muted, #64748b));
+  --_surface: var(--precio-opcion-surface, #fff);
+  --_border: var(--precio-opcion-border, #cbd5e1);
+  --_border-hover: var(--precio-opcion-border-hover, #94a3b8);
+  --_accent: var(--precio-opcion-accent, var(--role-accent, #1c7d62));
+  --_warn: var(--precio-opcion-warn, #b45309);
+  --_danger: var(--precio-opcion-danger, #b91c1c);
+  --_danger-border: var(--precio-opcion-danger-border, #fca5a5);
+  display: block;
+}
+
+.precio-opcion {
+  border: 0;
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.precio-opcion legend {
+  align-items: baseline;
+  color: var(--_text);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  font-weight: 800;
+  gap: 0.6rem;
+  margin-bottom: 0.45rem;
+  padding: 0;
+}
+
+.precio-opcion__required {
+  color: var(--_warn);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.precio-opcion.is-pending .precio-opcion__required {
+  color: var(--_danger);
+}
+
+.precio-opcion__list {
+  display: grid;
+  gap: 0.4rem;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+}
+
+.precio-opcion__item {
+  align-items: center;
+  background: var(--_surface);
+  border: 1px solid var(--_border);
+  border-radius: 8px;
+  column-gap: 0.55rem;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  padding: 0.55rem 0.7rem;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.precio-opcion__item:hover {
+  border-color: var(--_border-hover);
+}
+
+.precio-opcion__item.is-selected {
+  background: color-mix(in srgb, var(--_accent) 10%, var(--_surface));
+  border-color: var(--_accent);
+}
+
+.precio-opcion.is-pending .precio-opcion__item {
+  border-color: var(--_danger-border);
+}
+
+.precio-opcion__item input {
+  accent-color: var(--_accent);
+  grid-row: span 2;
+  margin: 0;
+}
+
+.precio-opcion__price {
+  color: var(--_text);
+  font-family: 'Spline Sans Mono', ui-monospace, monospace;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.precio-opcion__term {
+  color: var(--_muted);
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.precio-opcion:disabled .precio-opcion__item {
+  cursor: default;
+  opacity: 0.75;
+}

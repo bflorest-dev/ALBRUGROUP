@@ -22,6 +22,7 @@ import {
   SubsanacionImpacto,
   SubsanacionModo,
   SubsanacionOpciones,
+  SubsanacionPlanOpcion,
   SubsanacionPreparacion,
   SubsanacionRequest,
   SubsanacionResponse,
@@ -43,6 +44,8 @@ import {
   soloDigitos,
   telefonoValidator
 } from '../../utils/bitacora-input.rules';
+import { PlanPrecioOpcionComponent } from '../../../../shared/components/plan-precio-opcion/plan-precio-opcion.component';
+import { OPCION_PRECIO_REGULAR, opcionPrecioInicial, opcionPrecioParaPlanNuevo, opcionPrecioRequest, opcionesPrecioDe, precioVendidoLabel } from '../../../../shared/utils/plan-precio-opcion';
 
 interface CambioVisible {
   label: string;
@@ -79,13 +82,14 @@ const LABELS: Record<string, string> = {
   idProveedor: 'Proveedor',
   idCampana: 'Campaña',
   idPlan: 'Plan',
+  opcionPrecio: 'Precio ofrecido',
   idOrigen: 'Origen'
 };
 
 @Component({
   selector: 'app-subsanacion-drawer',
   standalone: true,
-  imports: [FormsModule, ReactiveFormsModule, DateFieldComponent],
+  imports: [FormsModule, ReactiveFormsModule, DateFieldComponent, PlanPrecioOpcionComponent],
   templateUrl: './subsanacion-drawer.component.html',
   styleUrl: './subsanacion-drawer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -215,6 +219,8 @@ export class SubsanacionDrawerComponent implements OnInit {
     idProveedor: [null as number | null, Validators.required],
     idCampana: [null as number | null, Validators.required],
     idPlan: [null as number | null, Validators.required],
+    /** '' | 'REGULAR' | id de opción; obligatorio solo si el plan tiene opciones (rework 69). */
+    opcionPrecio: [''],
     idOrigen: [null as number | null, Validators.required],
     preventa: ['', Validators.required],
     venta: ['', Validators.required],
@@ -478,7 +484,41 @@ export class SubsanacionDrawerComponent implements OnInit {
     this.actualizarValidadoresVenta();
   }
 
+  /** Cambio de plan desde el selector: el precio ofrecido se vuelve a elegir. */
+  cambiarPlan(): void {
+    this.comercialForm.controls.opcionPrecio.setValue(opcionPrecioParaPlanNuevo(this.planSubsanacion()));
+    this.comercialForm.controls.opcionPrecio.markAsUntouched();
+    this.validarPlanSeleccionado();
+  }
+
+  planSubsanacion(): SubsanacionPlanOpcion | null {
+    const id = this.comercialForm.controls.idPlan.value;
+    return id ? this.opciones()?.planes.find((item) => item.id === id) ?? null : null;
+  }
+
+  /** Texto del precio que quedará vendido, para la revisión. */
+  precioOfrecidoLabel(): string | null {
+    const plan = this.planSubsanacion();
+    const valor = this.comercialForm.controls.opcionPrecio.value;
+    if (!plan || !valor) return null;
+    if (valor === OPCION_PRECIO_REGULAR) return precioVendidoLabel(plan.precio, null, null);
+    const opcion = opcionesPrecioDe(plan).find((item) => String(item.id) === valor);
+    return opcion ? precioVendidoLabel(plan.precio, opcion.precio, opcion.meses) : null;
+  }
+
+  setOpcionPrecio(value: string): void {
+    this.comercialForm.controls.opcionPrecio.setValue(value);
+    this.comercialForm.controls.opcionPrecio.markAsTouched();
+  }
+
+  private sincronizarValidadorOpcionPrecio(): void {
+    const control = this.comercialForm.controls.opcionPrecio;
+    control.setValidators(opcionesPrecioDe(this.planSubsanacion()).length ? Validators.required : null);
+    control.updateValueAndValidity({ emitEvent: false });
+  }
+
   validarPlanSeleccionado(): void {
+    this.sincronizarValidadorOpcionPrecio();
     const control = this.comercialForm.controls.idPlan;
     control.updateValueAndValidity({ emitEvent: false });
     const plan = this.opciones()?.planes.find((item) => item.id === control.value);
@@ -606,7 +646,8 @@ export class SubsanacionDrawerComponent implements OnInit {
     this.fechasForm.reset({ fechaGestion: gestion, fechaInstalacion: prep.fechaInstalacionActual ?? gestion }, { emitEvent: false });
     this.comercialForm.reset({
       idEquipo: prep.idEquipo ?? null, idProveedor: prep.idProveedor ?? null, idCampana: prep.idCampana ?? null,
-      idPlan: prep.idPlan ?? null, idOrigen: this.idOrigenPorCodigo(d.origen), preventa: '', venta: '', sec: d.sec ?? '', sot: d.sot ?? '',
+      idPlan: prep.idPlan ?? null, opcionPrecio: opcionPrecioInicial(prep.idPlan, d.idPlanPrecioPromocional),
+      idOrigen: this.idOrigenPorCodigo(d.origen), preventa: '', venta: '', sec: d.sec ?? '', sot: d.sot ?? '',
       customerId: d.customerId ?? ''
     }, { emitEvent: false });
     this.formVersion.update((value) => value + 1);
@@ -628,8 +669,10 @@ export class SubsanacionDrawerComponent implements OnInit {
           this.opciones.set(opciones);
           if (preservar) {
             this.comercialForm.patchValue({
-              idProveedor: current.idProveedor, idCampana: current.idCampana, idPlan: current.idPlan
+              idProveedor: current.idProveedor, idCampana: current.idCampana, idPlan: current.idPlan,
+              opcionPrecio: current.opcionPrecio
             }, { emitEvent: false });
+            this.sincronizarValidadorOpcionPrecio();
           }
           this.autoseleccionarMatrices(opciones);
           this.actualizarValidadoresVenta();
@@ -1066,6 +1109,7 @@ export class SubsanacionDrawerComponent implements OnInit {
       idProveedor: 'Proveedor',
       idCampana: 'Campaña',
       idPlan: 'Plan',
+      opcionPrecio: 'Precio ofrecido',
       idOrigen: 'Origen',
       preventa: 'Tipificación PREVENTA',
       venta: 'Tipificación VENTA',
@@ -1134,6 +1178,7 @@ export class SubsanacionDrawerComponent implements OnInit {
       idLead: this.modo() === 'EXISTENTE' ? this.idLead() : null,
       prefijo: this.prefijoApi(identidad.prefijo), lead: identidad.lead ?? '', usermeta: this.nulo(identidad.usermeta),
       idEquipo: comercial.idEquipo, idCampana: comercial.idCampana, idPlan: comercial.idPlan,
+      ...opcionPrecioRequest(comercial.opcionPrecio),
       idOrigen: comercial.idOrigen,
       datosPreventa: {
         tipoDocumento: datos.tipoDocumento ?? '', numeroDocumentoTitularServicio: datos.numeroDocumentoTitularServicio ?? '',

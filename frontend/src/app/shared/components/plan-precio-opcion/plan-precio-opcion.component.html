@@ -1,0 +1,22 @@
+@if (opciones().length) {
+  <fieldset class="precio-opcion" [class.is-pending]="pendiente() && showRequired()" [disabled]="disabled()">
+    <legend>
+      Precio ofrecido al cliente
+      @if (pendiente()) { <span class="precio-opcion__required">Elige una opción</span> }
+    </legend>
+    <div class="precio-opcion__list" role="radiogroup" aria-label="Precio ofrecido al cliente">
+      @for (opcion of opciones(); track opcion.id) {
+        <label class="precio-opcion__item" [class.is-selected]="isSelected('' + opcion.id)">
+          <input type="radio" [name]="name()" [checked]="isSelected('' + opcion.id)" (change)="select('' + opcion.id)" />
+          <span class="precio-opcion__price">{{ money(opcion.precio) }}</span>
+          <span class="precio-opcion__term">{{ opcion.meses }} {{ opcion.meses === 1 ? 'mes' : 'meses' }}, luego {{ money(plan()?.precio) }}</span>
+        </label>
+      }
+      <label class="precio-opcion__item" [class.is-selected]="isSelected(regular)">
+        <input type="radio" [name]="name()" [checked]="isSelected(regular)" (change)="select(regular)" />
+        <span class="precio-opcion__price">{{ money(plan()?.precio) }}</span>
+        <span class="precio-opcion__term">Precio regular, sin promoción</span>
+      </label>
+    </div>
+  </fieldset>
+}

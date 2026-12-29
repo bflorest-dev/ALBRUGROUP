@@ -43,6 +43,13 @@
 
     <form class="plan-form" [formGroup]="form" (input)="markChanged()" (ngSubmit)="submit()" [attr.aria-label]="title">
       <div class="plan-form__body">
+        @if (facade.planDraftRestored()) {
+          <div class="plan-draft-note" role="status">
+            <i class="pi pi-history" aria-hidden="true"></i>
+            <span>Recuperamos los cambios sin guardar de este plan.</span>
+            <button type="button" class="plan-draft-note__discard" (click)="facade.discardPlanDraft()">Descartar</button>
+          </div>
+        }
 
     <fieldset class="plan-form__section plan-form__section--setup">
       <legend class="visually-hidden">Configuración del plan</legend>
@@ -86,35 +93,47 @@
       </div>
 
       <div class="plan-campaign">
-        <label class="plan-campaign__field" [for]="'plan-campaign-' + mode">
-          <span>Campaña</span>
+        <div class="plan-campaign__field">
+          <div class="plan-campaign__head">
+            <label [for]="'plan-campaign-' + mode">Campaña</label>
+            <span
+              class="plan-campaign__help"
+              tabindex="0"
+              role="img"
+              [attr.aria-label]="campaignHelp()"
+              [pTooltip]="campaignHelp()"
+              tooltipPosition="top"
+              tooltipEvent="both"
+            ><i class="ti ti-alert-circle" aria-hidden="true"></i></span>
+          </div>
           <p-autoComplete
             [inputId]="'plan-campaign-' + mode"
             [ngModel]="facade.planCampaignInput()"
             [ngModelOptions]="{ standalone: true }"
             (ngModelChange)="campaignChanged($event)"
             [suggestions]="campaignSuggestions()"
-            (completeMethod)="campaignQuery.set($event.query)"
+            (completeMethod)="searchCampaigns($event.query)"
             [dropdown]="true"
+            dropdownMode="blank"
             [forceSelection]="false"
             [showEmptyMessage]="false"
             [disabled]="!facade.selectedPlanProviderId()"
             [placeholder]="facade.selectedPlanProviderId() ? 'Regular (sin campaña)' : 'Selecciona proveedor primero'"
-            appendTo="body"
             styleClass="plan-campaign__input"
+            panelStyleClass="plan-campaign__panel"
+            dropdownIcon="ti ti-chevron-down"
             (keydown.escape)="$event.stopPropagation()"
-          />
-        </label>
-        <p class="plan-campaign__hint" aria-live="polite">
-          @if (facade.planCampaignIsNew()) {
-            Se creará la campaña <strong>{{ newCampaignName() }}</strong> al guardar.
-          } @else {
-            Elige una campaña del proveedor o escribe una nueva. Vacío = Regular.
-          }
-          @if (facade.planLabelPreview()) {
-            <span class="plan-campaign__preview">Se verá como <strong class="mono">{{ facade.planLabelPreview() }}</strong></span>
-          }
-        </p>
+          >
+            <ng-template #item let-option>
+              <span class="plan-campaign__option" [class.is-selected]="option === newCampaignName()">
+                <span>{{ option }}</span>
+                @if (option === newCampaignName()) {
+                  <i class="ti ti-check" aria-hidden="true"></i>
+                }
+              </span>
+            </ng-template>
+          </p-autoComplete>
+        </div>
       </div>
     </fieldset>
 

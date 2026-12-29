@@ -64,6 +64,7 @@ import {
 } from '../../../../shared/models/preventa/preventa.models';
 import { LeadRealtimeService } from '../../../preventa/services/lead-realtime.service';
 import { BackofficeLeadService, LeadRechazadosFilters } from '../../services/backoffice-lead.service';
+import { opcionPrecioInicial, opcionPrecioRequest } from '../../../../shared/utils/plan-precio-opcion';
 
 type BackofficeSection = 'plataforma' | 'programados' | 'subsanables' | 'rechazados' | 'instalados' | 'correccion-instalacion';
 type BackofficeGroupMode = 'SIN_AGRUPAR' | 'ESTADO' | 'ASESOR' | 'PLAN' | 'PROVEEDOR' | 'TIPIFICACION';
@@ -439,6 +440,7 @@ export class BackofficeWorkspacePageComponent implements OnInit, OnDestroy {
   protected readonly ofertaForm = this.fb.group({
     idProveedor: [0],
     idPlan: [0],
+    opcionPrecio: [''],
     idPromocionInterna: [0]
   });
 
@@ -1365,6 +1367,7 @@ export class BackofficeWorkspacePageComponent implements OnInit, OnDestroy {
           firstValueFrom(
             this.leadService.actualizarOfertaComercial(detail.id, {
               idPlan: raw.idPlan,
+              ...(raw.idPlan ? opcionPrecioRequest(raw.opcionPrecio) : {}),
               idPromocionInterna: raw.idPromocionInterna || null,
               adicionales: adicionales.length ? adicionales : null
             })
@@ -1598,6 +1601,7 @@ export class BackofficeWorkspacePageComponent implements OnInit, OnDestroy {
     this.ofertaForm.patchValue({
       idProveedor: idProveedor || 0,
       idPlan: 0,
+      opcionPrecio: '',
       idPromocionInterna: 0
     });
     this.adicionalesSeleccionados.set([]);
@@ -3558,6 +3562,7 @@ export class BackofficeWorkspacePageComponent implements OnInit, OnDestroy {
     this.ofertaForm.patchValue({
       idProveedor: idProveedor ?? 0,
       idPlan,
+      opcionPrecio: opcionPrecioInicial(idPlan, detail.idPlanPrecioPromocional),
       idPromocionInterna: detail.idPromocionInterna ?? 0
     });
     this.adicionalesSeleccionados.set((detail.adicionales ?? [])

@@ -130,4 +130,6 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
             ORDER BY pr.nombre ASC, p.nombre ASC
             """)
     List<Plan> listarTodosPorProveedor(@Param("idProveedor") Long idProveedor);
+
+    List<Plan> findByCampanaId(Long idPlanCampana);
 }

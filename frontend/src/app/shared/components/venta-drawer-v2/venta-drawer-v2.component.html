@@ -341,7 +341,7 @@
                     }
                     <label class="venta-v2__plan-picker" (wheel)="onPlanWheel($event)">
                       <span>Plan</span>
-                      <p-select formControlName="idPlan" [options]="planOptions" optionLabel="nombre" optionValue="id" appendTo="body" [loading]="planOfertaLoading" [disabled]="offerLocked || readOnly || (showPlanFilters && !planOfertaZoneAvailable)" (onChange)="planChange.emit()">
+                      <p-select formControlName="idPlan" [options]="planOptions" optionLabel="nombre" optionValue="id" appendTo="body" [loading]="planOfertaLoading" [disabled]="offerLocked || readOnly || (showPlanFilters && !planOfertaZoneAvailable)" (onChange)="onPlanSelected()">
                         <ng-template #item let-plan>
                           @if (!plan.id) {
                             <span>Sin plan</span>
@@ -354,6 +354,9 @@
                     </label>
                     <label><span>Promoción</span><p-select formControlName="idPromocionInterna" [options]="promocionOptions" optionLabel="reglaComercial" optionValue="id" appendTo="body" /></label>
                   </form>
+                  @if (selectedPlan(); as plan) {
+                    <app-plan-precio-opcion class="venta-v2__plan-price-option" name="venta-v2-precio" [plan]="plan" [value]="opcionPrecioValue()" [disabled]="offerLocked || readOnly" [showRequired]="planPriceRequired()" (valueChange)="setOpcionPrecio($event)" />
+                  }
                   @if (showPlanFilters) {
                     <section class="venta-v2__plan-filters" aria-label="Filtros del catálogo de planes">
                       <div class="venta-v2__plan-filters-head">
@@ -403,7 +406,7 @@
                   <article><i class="pi pi-phone"></i><span>Telefonía</span><strong>{{ phoneName() }}</strong><small>{{ phoneDetail() }}</small></article>
                 </div>
                 <div class="venta-v2__plan-grid">
-                  <section><div class="venta-v2__mini-title"><i class="pi pi-sparkles"></i><span>Promoción aplicada</span></div><strong>{{ display(selectedPromotion()?.reglaComercial || detail?.nombrePromocionInterna, 'Sin promoción') }}</strong></section>
+                  <section><div class="venta-v2__mini-title"><i class="pi pi-sparkles"></i><span>Promoción aplicada</span></div><strong>{{ display(selectedPromotion()?.reglaComercial || detail?.nombrePromocionInterna, 'Sin promoción') }}</strong>@if (!planEditing() && precioVendido()) { <small class="venta-v2__sold-price">Precio vendido: {{ precioVendido() }}</small> }</section>
                   <section>
                     <div class="venta-v2__mini-title"><i class="pi pi-plus-circle"></i><span>Adicionales</span></div>
                     @if (includedAdditionals().length) {

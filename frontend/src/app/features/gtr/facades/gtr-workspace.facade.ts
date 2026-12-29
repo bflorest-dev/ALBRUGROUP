@@ -80,6 +80,7 @@ import {
   extractTipificationAdvisorNames,
   GtrTipificationAdvisorPreviewState
 } from '../models/gtr-tipification-preview';
+import { opcionPrecioInicial, opcionPrecioRequest } from '../../../shared/utils/plan-precio-opcion';
 
 type VisualLeadGtr = LeadGtrResponse & { isNew?: boolean };
 
@@ -639,6 +640,7 @@ export class GtrWorkspaceFacade {
   readonly ofertaForm = this.fb.group({
     idProveedor: [0],
     idPlan: [0],
+    opcionPrecio: [''],
     idPromocionInterna: [0]
   });
 
@@ -2610,6 +2612,7 @@ export class GtrWorkspaceFacade {
     this.ofertaForm.patchValue({
       idProveedor: idProveedor || 0,
       idPlan: 0,
+      opcionPrecio: '',
       idPromocionInterna: 0
     });
     this.selectedOfertaAdditionals.set([]);
@@ -4895,6 +4898,7 @@ export class GtrWorkspaceFacade {
     this.ofertaForm.patchValue({
       idProveedor: idProveedor ?? 0,
       idPlan,
+      opcionPrecio: opcionPrecioInicial(idPlan, detail.idPlanPrecioPromocional),
       idPromocionInterna: detail.idPromocionInterna ?? 0
     });
   }
@@ -5066,6 +5070,7 @@ export class GtrWorkspaceFacade {
 
     return {
       idPlan: raw.idPlan || null,
+      ...(raw.idPlan ? opcionPrecioRequest(raw.opcionPrecio) : {}),
       idPromocionInterna: raw.idPromocionInterna || null,
       adicionales: adicionales.length ? adicionales : null
     };

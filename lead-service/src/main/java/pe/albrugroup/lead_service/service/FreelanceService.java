@@ -85,7 +85,7 @@ public class FreelanceService {
                 .filter(p -> Boolean.TRUE.equals(p.getActivo()))
                 .filter(p -> vigente(p, hoy))
                 .map(p -> new FreelanceOpcionesResponse.PlanOpcion(
-                        p.getId(), p.getNombre(), p.getPrecio(), p.getPrecioPromocional(),
+                        p.getId(), PlanEtiqueta.de(p), p.getPrecio(), p.getPrecioPromocional(),
                         p.getMesesPromocionPrecio(), p.getProveedor().getId(), p.getProveedor().getNombre(),
                         p.getInternet() == null ? null : p.getInternet().getVelocidad(),
                         p.getInternet() == null || p.getInternet().getUnidad() == null
@@ -95,7 +95,10 @@ public class FreelanceService {
                         p.getTelevision() == null ? null : p.getTelevision().getCantidadCanales(),
                         p.getTelefono() == null ? null : p.getTelefono().getDescripcion(),
                         p.getTelefono() == null ? null : p.getTelefono().getMinutos(),
-                        mapearAdicionales(p), p.getVigenciaDesde(), p.getVigenciaHasta()))
+                        mapearAdicionales(p), p.getVigenciaDesde(), p.getVigenciaHasta(),
+                        p.preciosPromocionalesActivos().stream()
+                                .map(o -> new PlanPrecioPromocionalResponse(o.getId(), o.getPrecio(), o.getMeses()))
+                                .toList()))
                 .toList();
         return new FreelanceOpcionesResponse(idEquipo, proveedores, planes);
     }
@@ -316,7 +319,7 @@ public class FreelanceService {
                 distrito == null || distrito.getDepartamento() == null ? null : distrito.getDepartamento().getNombre(),
                 distrito == null ? null : distrito.getNombre(),
                 idProveedor, proveedor, plan == null ? null : plan.getId(),
-                plan == null ? lead.getNombrePlanSnapshot() : plan.getNombre(),
+                plan == null ? lead.getNombrePlanSnapshot() : PlanEtiqueta.de(plan),
                 lead.getEtapa(), intentos, retornada, puede);
         return new Fila(idProveedor, proveedor, clasificacion, subida, instalada, retornada, detalle);
     }

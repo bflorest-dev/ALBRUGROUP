@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, Input, computed, inject, signal } from '@angular/core';
 import { FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { TooltipModule } from 'primeng/tooltip';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
@@ -23,7 +24,8 @@ import { PlanSelectComponent, PlanSelectOption } from './plan-select.component';
     DrawerModule,
     InputTextModule,
     MessageModule,
-    PlanSelectComponent
+    PlanSelectComponent,
+    TooltipModule
   ],
   templateUrl: './plan-form-dialog.component.html',
   styleUrl: './plan-form-dialog.component.scss',
@@ -36,15 +38,24 @@ export class PlanFormDialogComponent {
   private drawerVisible = false;
   private userChangedForm = false;
   protected showDiscardConfirmation = false;
-  protected readonly campaignQuery = signal('');
-  protected readonly campaignSuggestions = computed(() => {
-    const query = this.campaignQuery().trim().toUpperCase();
-    const names = this.facade.planCampaignSuggestions();
-    return query ? names.filter((name) => name.toUpperCase().includes(query)) : names;
-  });
+  /**
+   * p-autoComplete enciende su spinner en cada búsqueda y solo lo apaga cuando el input
+   * `suggestions` recibe un arreglo nuevo: por eso cada búsqueda asigna una lista nueva
+   * (un computed devolvía la misma referencia y el campo quedaba "cargando" sin abrir el panel).
+   */
+  protected readonly campaignSuggestions = signal<string[]>([]);
   protected readonly newCampaignName = computed(() =>
     this.facade.planCampaignInput().trim().replace(/\s+/g, ' ').toUpperCase()
   );
+  /** Ayuda de Campaña, oculta en el tooltip del ícono: cómo se usa y cómo se verá el plan. */
+  protected readonly campaignHelp = computed(() => {
+    const lines = this.facade.planCampaignIsNew()
+      ? [`Se creará la campaña ${this.newCampaignName()} al guardar el plan.`]
+      : ['Elige una campaña del proveedor o escribe un nombre nuevo para crearla al guardar.', 'Vacío = Regular.'];
+    const preview = this.facade.planLabelPreview();
+    if (preview) lines.push(`Se verá como: ${preview}`);
+    return lines.join(' ');
+  });
 
   @Input()
   set visible(value: boolean) {
@@ -158,7 +169,7 @@ export class PlanFormDialogComponent {
   }
 
   protected hasUnsavedChanges(): boolean {
-    return this.userChangedForm || this.form.dirty;
+    return this.userChangedForm || this.form.dirty || this.facade.planDraftRestored();
   }
 
   protected markChanged(): void {
@@ -236,6 +247,12 @@ export class PlanFormDialogComponent {
   protected setPriceMode(promotional: boolean): void {
     this.markChanged();
     this.facade.togglePlanPricePromotional(this.mode, promotional);
+  }
+
+  protected searchCampaigns(rawQuery: string | null | undefined): void {
+    const query = (rawQuery ?? '').trim().toUpperCase();
+    const names = this.facade.planCampaignSuggestions();
+    this.campaignSuggestions.set(query ? names.filter((name) => name.toUpperCase().includes(query)) : [...names]);
   }
 
   protected campaignChanged(value: string | null): void {

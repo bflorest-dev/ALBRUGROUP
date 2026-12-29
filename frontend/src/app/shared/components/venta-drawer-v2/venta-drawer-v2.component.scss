@@ -76,6 +76,8 @@
 .venta-v2__plan-head span, .venta-v2__history-head span { color: var(--venta-accent); font-size: .71rem; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
 .venta-v2__plan-head h3, .venta-v2__history-head h3 { margin: .25rem 0 .1rem; font-size: 1.4rem; }
 .venta-v2__plan-head small { color: var(--venta-muted); font-size: .76rem; }
+.venta-v2__plan-price-option { border-bottom: 1px solid var(--venta-line); padding: .9rem 0; }
+.venta-v2__sold-price { color: var(--venta-muted, #64748b); display: block; font-size: .72rem; margin-top: .3rem; }
 .venta-v2__plan-editor { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; padding: 1rem 0; border-bottom: 1px solid var(--venta-line); }
 .venta-v2__plan-picker { min-width: 0; }
 .venta-v2__plan-hint { display: block; margin-top: .35rem; color: var(--venta-muted); font-size: .68rem; line-height: 1.3; }

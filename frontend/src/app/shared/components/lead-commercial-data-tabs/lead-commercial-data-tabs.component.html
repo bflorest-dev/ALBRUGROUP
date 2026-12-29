@@ -610,7 +610,7 @@
             appendTo="body"
             [loading]="planOfertaLoading"
             [disabled]="offerLocked || readonly || !selectedProviderId"
-            (onChange)="planChange.emit()"
+            (onChange)="onPlanSelected()"
           >
             <ng-template #item let-plan>
               @if (!plan.id) {
@@ -641,7 +641,7 @@
                     @if (plan.precioPromocional) {
                       <span class="plan-price--promo">S/ {{ plan.precioPromocional }}</span>
                       @if (plan.mesesPromocionPrecio) {
-                        <span class="plan-price--months">{{ plan.mesesPromocionPrecio }} meses</span>
+                        <span class="plan-price--months">{{ plan.mesesPromocionPrecio }} meses@if ((plan.preciosPromocionales?.length ?? 0) > 1) { · +{{ plan.preciosPromocionales!.length - 1 }} }</span>
                       }
                       @if (plan.precio) {
                         <span class="plan-price--regular">S/ {{ plan.precio }}</span>
@@ -654,6 +654,9 @@
               }
             </ng-template>
           </p-select>
+          @if (selectedPlanForPrice(); as plan) {
+            <app-plan-precio-opcion class="plan-selection__price" name="lead-tabs-precio" [plan]="plan" [value]="opcionPrecioValue()" [disabled]="offerLocked || readonly" [showRequired]="true" (valueChange)="setOpcionPrecio($event)" />
+          }
           @if (showPlanFilters && !planOfertaLoading && !planOfertaError && (planOfertaZoneAvailable || planOfertaZoneFallback) && planOptions.length <= 1) {
             <div class="plan-selection__empty" role="status">
               <i class="pi pi-search" aria-hidden="true"></i>
