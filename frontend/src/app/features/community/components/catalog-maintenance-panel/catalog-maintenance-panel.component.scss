@@ -928,3 +928,32 @@ label,
     justify-content: flex-start;
   }
 }
+
+/* Rework 69: campaña + N PLAY en la celda de plan; varias opciones de precio promocional. */
+.plan-cell strong.is-regular {
+  color: var(--role-muted, #64748b);
+  font-weight: 700;
+}
+
+.plan-cell__meta {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.play-tag {
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  color: #334155;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  padding: 0.2rem 0.35rem;
+}
+
+.promo-list {
+  display: grid;
+  gap: 0.2rem;
+}

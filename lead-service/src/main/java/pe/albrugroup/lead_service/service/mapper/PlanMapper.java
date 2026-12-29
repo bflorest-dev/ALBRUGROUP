@@ -40,6 +40,11 @@ public interface PlanMapper {
     @Mapping(target = "zona", ignore = true)
     @Mapping(target = "adicionales", ignore = true)
     @Mapping(target = "activo", ignore = true)
+    @Mapping(target = "nombre", ignore = true)
+    @Mapping(target = "campana", ignore = true)
+    @Mapping(target = "preciosPromocionales", ignore = true)
+    @Mapping(target = "precioPromocional", ignore = true)
+    @Mapping(target = "mesesPromocionPrecio", ignore = true)
     Plan toEntity(PlanRequest request);
 
     @Mapping(target = "proveedor", ignore = true)
@@ -49,6 +54,11 @@ public interface PlanMapper {
     @Mapping(target = "zona", ignore = true)
     @Mapping(target = "adicionales", ignore = true)
     @Mapping(target = "activo", ignore = true)
+    @Mapping(target = "nombre", ignore = true)
+    @Mapping(target = "campana", ignore = true)
+    @Mapping(target = "preciosPromocionales", ignore = true)
+    @Mapping(target = "precioPromocional", ignore = true)
+    @Mapping(target = "mesesPromocionPrecio", ignore = true)
     void updatePlan(PlanUpdateRequest request, @MappingTarget Plan entity);
 
     @Mapping(target = "idProveedor", source = "proveedor.id")

@@ -145,7 +145,8 @@ public class FreelanceService {
                 .orElseThrow(() -> new IllegalStateException("Origen REFERIDO no encontrado")));
         lead.setCampana(null);
         lead.setCreatedAt(ahora);
-        aplicarExpediente(lead, request.getDatosPreventa(), request.getDireccion(), plan);
+        aplicarExpediente(lead, request.getDatosPreventa(), request.getDireccion(), plan,
+                request.getIdPlanPrecioPromocional(), request.getSinPrecioPromocional());
         lead.setEtapa(Etapa.PREVENTA);
         lead.setEstado(EstadoSeguimiento.NUEVO);
         lead.setLastEntryAt(ahora);
@@ -206,7 +207,8 @@ public class FreelanceService {
         Plan plan = validarPlan(request.getIdPlan(), idEquipo);
         MatrizCierre cierre = resolverCierre(plan.getProveedor().getId());
         validarExpediente(request.getDatosPreventa(), request.getDireccion(), plan);
-        aplicarExpediente(lead, request.getDatosPreventa(), request.getDireccion(), plan);
+        aplicarExpediente(lead, request.getDatosPreventa(), request.getDireccion(), plan,
+                request.getIdPlanPrecioPromocional(), request.getSinPrecioPromocional());
         leadService.validarPreventaCompletaParaSubsanacion(lead);
         leadRepository.saveAndFlush(lead);
 
@@ -329,6 +331,8 @@ public class FreelanceService {
         }
         eventoRepository.save(Evento.builder()
                 .idLead(lead.getId()).idPlanOfrecido(lead.getPlan().getId())
+                .idPlanPrecioPromocionalOfrecido(lead.getPlanPrecioPromocional() == null
+                        ? null : lead.getPlanPrecioPromocional().getId())
                 .idActor(currentUser.empleadoID()).nombreActor(currentUser.nombreCompleto()).rolActor("FREELANCE")
                 .accion(Accion.TIPIFICACION).etapa(Etapa.PREVENTA)
                 .tipificacion(cierre.tipificacion().getCodigo())
@@ -359,7 +363,7 @@ public class FreelanceService {
 
     private void aplicarExpediente(Lead lead, pe.albrugroup.lead_service.entity.request.LeadDatosPreventaRequest datosRequest,
                                    pe.albrugroup.lead_service.entity.request.LeadDireccionRequest direccionRequest,
-                                   Plan plan) {
+                                   Plan plan, Long idPlanPrecioPromocional, Boolean sinPrecioPromocional) {
         DatosPreventa datos = lead.getDatosPreventa() == null ? new DatosPreventa() : lead.getDatosPreventa();
         Direccion direccion = lead.getDireccion() == null ? new Direccion() : lead.getDireccion();
         String proveedor = plan.getProveedor().getNombre() == null
@@ -382,14 +386,12 @@ public class FreelanceService {
         lead.setEsZonaPintada(esWin && Boolean.TRUE.equals(direccionRequest.getEsZonaPintada()));
         lead.setDatosPreventa(datos);
         lead.setDireccion(direccion);
-        lead.setPlan(plan);
+        LeadPlanAsignacion.aplicar(lead, plan, idPlanPrecioPromocional, sinPrecioPromocional);
         lead.setProveedor(plan.getProveedor());
         lead.setZona(zonaService.resolverZonaGeografica(plan.getProveedor(), direccion));
         lead.setNumeroDocumentoTitularServicioSnapshot(datos.getNumeroDocumentoTitularServicio());
         lead.setDireccionSnapshot(direccion.getDireccion());
-        lead.setNombrePlanSnapshot(plan.getNombre());
         lead.setNombreProveedorSnapshot(plan.getProveedor().getNombre());
-        lead.setPrecioPlanSnapshot(plan.getPrecio());
         lead.setPrecioAdicionalesSnapshot(BigDecimal.ZERO);
         lead.setPrecioFinal(plan.getPrecio() == null ? BigDecimal.ZERO : plan.getPrecio());
         lead.setPromocionInterna(null);

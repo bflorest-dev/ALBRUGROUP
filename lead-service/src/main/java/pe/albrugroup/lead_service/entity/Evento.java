@@ -32,6 +32,7 @@ public class Evento {
     private Long idAsesorAsignado;
     private String nombreAsesorAsignado;
     private Long idPlanOfrecido;
+    private Long idPlanPrecioPromocionalOfrecido;
     private Long idTipificacionResultado;
     private Long idSubtipificacionResultado;
     @Enumerated(EnumType.STRING)

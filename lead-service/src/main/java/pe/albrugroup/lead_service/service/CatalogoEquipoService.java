@@ -96,7 +96,10 @@ public class CatalogoEquipoService {
             Boolean tienePrecioPromocional,
             Boolean tieneVelocidadPromocional,
             Boolean tienePromocionInterna,
-            ComposicionServiciosPlan composicion
+            ComposicionServiciosPlan composicion,
+            Long idPlanCampana,
+            boolean soloRegular,
+            Integer cantidadServicios
     ) {
         Set<Long> visibles = equipoProveedorService.proveedorIdsVisibles();
         if (visibles != null && !visibles.contains(idProveedor)) {
@@ -109,7 +112,10 @@ public class CatalogoEquipoService {
                 tienePrecioPromocional,
                 tieneVelocidadPromocional,
                 tienePromocionInterna,
-                composicion
+                composicion,
+                idPlanCampana,
+                soloRegular,
+                cantidadServicios
         );
     }
 }

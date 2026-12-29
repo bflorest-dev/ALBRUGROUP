@@ -7,6 +7,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import pe.albrugroup.lead_service.entity.Internet;
 import pe.albrugroup.lead_service.entity.Plan;
+import pe.albrugroup.lead_service.entity.PlanPrecioPromocional;
 import pe.albrugroup.lead_service.entity.PromocionComercial;
 import pe.albrugroup.lead_service.entity.Proveedor;
 import pe.albrugroup.lead_service.entity.Telefono;
@@ -136,6 +137,12 @@ class PlanRepositoryOfertaTest {
                 .activo(true)
                 .build());
 
+        // Las opciones de precio promocional viven en plan_precio_promocional (rework 69).
+        entityManager.persist(PlanPrecioPromocional.builder()
+                .plan(planInternetTv).precio(new BigDecimal("69.90")).meses(3).activo(true).build());
+        entityManager.persist(PlanPrecioPromocional.builder()
+                .plan(planInternetTvOtraZona).precio(new BigDecimal("64.90")).meses(3).activo(true).build());
+
         promocionComercialRepository.save(PromocionComercial.builder()
                 .reglaComercial("PROMO PLAN")
                 .proveedor(proveedor)
@@ -162,6 +169,9 @@ class PlanRepositoryOfertaTest {
                 null,
                 true,
                 "INTERNET_TV",
+                null,
+                false,
+                null,
                 LocalDate.now()
         );
 
@@ -175,6 +185,9 @@ class PlanRepositoryOfertaTest {
                 null,
                 true,
                 "INTERNET_TV_TELEFONIA",
+                null,
+                false,
+                null,
                 LocalDate.now()
         );
 
@@ -188,6 +201,9 @@ class PlanRepositoryOfertaTest {
                 null,
                 true,
                 "INTERNET_TV",
+                null,
+                false,
+                null,
                 LocalDate.now()
         );
 

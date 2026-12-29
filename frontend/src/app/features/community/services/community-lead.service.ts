@@ -219,9 +219,33 @@ export type PlanAdicionalResponse = {
   cantidadMaximaAdicional?: number;
 };
 
+export type PlanPrecioPromocionalResponse = {
+  id: number;
+  precio: number;
+  meses: number;
+};
+
+export type PlanCampanaResponse = {
+  id: number;
+  idProveedor: number;
+  nombreProveedor?: string;
+  nombre: string;
+  activo: boolean;
+  planesActivos: number;
+};
+
 export type PlanResponse = LeadEntity & {
+  /** null = Regular. */
+  idPlanCampana?: number | null;
+  nombreCampana?: string | null;
+  /** 1/2/3 PLAY. */
+  cantidadServicios?: number;
   precio?: number;
+  /** Opciones de precio promocional activas, en orden. */
+  preciosPromocionales?: PlanPrecioPromocionalResponse[];
+  /** @deprecated primera opción de preciosPromocionales. */
   precioPromocional?: number;
+  /** @deprecated primera opción de preciosPromocionales. */
   mesesPromocionPrecio?: number;
   vigenciaDesde?: string;
   vigenciaHasta?: string;
@@ -529,6 +553,21 @@ export class CommunityLeadService {
     return this.http.get<ServiciosProveedorResponse>(`${this.leadUrl}/planes/servicios`, {
       params: new HttpParams().set('idProveedor', idProveedor)
     });
+  }
+
+  listarPlanCampanas(idProveedor?: number, incluirInactivas = false): Observable<PlanCampanaResponse[]> {
+    let params = new HttpParams().set('incluirInactivas', incluirInactivas);
+    if (idProveedor) {
+      params = params.set('idProveedor', idProveedor);
+    }
+    return this.http.get<PlanCampanaResponse[]>(`${this.leadUrl}/plan-campanas`, { params });
+  }
+
+  actualizarPlanCampana(
+    idPlanCampana: number,
+    request: { idProveedor: number; nombre: string; activo?: boolean }
+  ): Observable<PlanCampanaResponse> {
+    return this.http.put<PlanCampanaResponse>(`${this.leadUrl}/plan-campanas/${idPlanCampana}`, request);
   }
 
   actualizarPlan(idPlan: number, request: unknown): Observable<PlanResponse> {

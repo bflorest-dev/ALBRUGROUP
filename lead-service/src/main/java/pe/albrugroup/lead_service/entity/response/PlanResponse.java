@@ -20,9 +20,21 @@ import java.util.List;
 public class PlanResponse {
 
     private Long id;
+    /** Etiqueta calculada: "<CAMPAÑA> · <N> PLAY" o "<N> PLAY" si es Regular. */
     private String nombre;
+    private Long idPlanCampana;
+    /** null = Regular. */
+    private String nombreCampana;
+    /** 1/2/3 PLAY. */
+    private Integer cantidadServicios;
     private BigDecimal precio;
+    /** Opciones de precio promocional activas, en orden. */
+    private List<PlanPrecioPromocionalResponse> preciosPromocionales;
+    /** @deprecated primera opción de preciosPromocionales (compatibilidad hasta migrar los drawers). */
+    @Deprecated
     private BigDecimal precioPromocional;
+    /** @deprecated primera opción de preciosPromocionales (compatibilidad hasta migrar los drawers). */
+    @Deprecated
     private Integer mesesPromocionPrecio;
     private LocalDate vigenciaDesde;
     private LocalDate vigenciaHasta;

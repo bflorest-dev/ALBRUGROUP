@@ -57,7 +57,10 @@ public class PlanController {
             @RequestParam(required = false) Boolean tienePrecioPromocional,
             @RequestParam(required = false) Boolean tieneVelocidadPromocional,
             @RequestParam(required = false) Boolean tienePromocionInterna,
-            @RequestParam(required = false) ComposicionServiciosPlan tipoServicio
+            @RequestParam(required = false) ComposicionServiciosPlan tipoServicio,
+            @RequestParam(required = false) Long idPlanCampana,
+            @RequestParam(defaultValue = "false") boolean soloRegular,
+            @RequestParam(required = false) Integer cantidadServicios
     ) {
         return ResponseEntity.ok(catalogoEquipoService.listarPlanesOfertaVisibles(
                 idProveedor,
@@ -66,7 +69,10 @@ public class PlanController {
                 tienePrecioPromocional,
                 tieneVelocidadPromocional,
                 tienePromocionInterna,
-                tipoServicio
+                tipoServicio,
+                idPlanCampana,
+                soloRegular,
+                cantidadServicios
         ));
     }
 

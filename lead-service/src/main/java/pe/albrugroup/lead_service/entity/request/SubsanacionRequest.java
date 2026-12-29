@@ -42,6 +42,10 @@ public class SubsanacionRequest {
     @NotNull
     @Positive
     private Long idPlan;
+    /** Opción de precio promocional elegida (debe ser del plan). */
+    private Long idPlanPrecioPromocional;
+    /** true = se eligió "Precio regular" explícitamente. */
+    private Boolean sinPrecioPromocional;
 
     @NotNull
     private Long idOrigen;

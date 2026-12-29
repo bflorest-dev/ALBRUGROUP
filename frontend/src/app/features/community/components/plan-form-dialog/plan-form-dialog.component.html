@@ -43,12 +43,6 @@
 
     <form class="plan-form" [formGroup]="form" (input)="markChanged()" (ngSubmit)="submit()" [attr.aria-label]="title">
       <div class="plan-form__body">
-      @if (mode === 'edit' && facade.activePlanOriginalName() && facade.activePlanOriginalName() !== form.get('nombre')?.value) {
-        <div class="plan-form__migration-note">
-          <span>Nombre anterior</span>
-          <strong>{{ facade.activePlanOriginalName() }}</strong>
-        </div>
-      }
 
     <fieldset class="plan-form__section plan-form__section--setup">
       <legend class="visually-hidden">Configuración del plan</legend>
@@ -90,6 +84,38 @@
           (selectionChange)="changePlanType($event)"
         />
       </div>
+
+      <div class="plan-campaign">
+        <label class="plan-campaign__field" [for]="'plan-campaign-' + mode">
+          <span>Campaña</span>
+          <p-autoComplete
+            [inputId]="'plan-campaign-' + mode"
+            [ngModel]="facade.planCampaignInput()"
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="campaignChanged($event)"
+            [suggestions]="campaignSuggestions()"
+            (completeMethod)="campaignQuery.set($event.query)"
+            [dropdown]="true"
+            [forceSelection]="false"
+            [showEmptyMessage]="false"
+            [disabled]="!facade.selectedPlanProviderId()"
+            [placeholder]="facade.selectedPlanProviderId() ? 'Regular (sin campaña)' : 'Selecciona proveedor primero'"
+            appendTo="body"
+            styleClass="plan-campaign__input"
+            (keydown.escape)="$event.stopPropagation()"
+          />
+        </label>
+        <p class="plan-campaign__hint" aria-live="polite">
+          @if (facade.planCampaignIsNew()) {
+            Se creará la campaña <strong>{{ newCampaignName() }}</strong> al guardar.
+          } @else {
+            Elige una campaña del proveedor o escribe una nueva. Vacío = Regular.
+          }
+          @if (facade.planLabelPreview()) {
+            <span class="plan-campaign__preview">Se verá como <strong class="mono">{{ facade.planLabelPreview() }}</strong></span>
+          }
+        </p>
+      </div>
     </fieldset>
 
     <fieldset class="plan-form__section">
@@ -128,27 +154,68 @@
         </div>
 
         @if (facade.planPricePromotional()) {
-          <div class="plan-promo-fields" [id]="'plan-price-promo-fields-' + mode">
-            <label>
-              <span>Precio promocional</span>
-              <div class="input-prefix">
-                <span>S/</span>
-                <input pInputText type="number" min="0.01" step="0.01" formControlName="precioPromocional" placeholder="59.90" required />
+          <div class="plan-promo-options" [id]="'plan-price-promo-fields-' + mode">
+            <div class="plan-promo-options__head">
+              <span>Opciones de precio promocional</span>
+              <small>El asesor elige una al registrar la venta.</small>
+            </div>
+            @for (option of facade.planPromoOptions(); track option.key; let i = $index) {
+              <div class="plan-promo-option">
+                <span class="plan-promo-option__index mono" aria-hidden="true">{{ i + 1 }}</span>
+                <label>
+                  <span>Precio</span>
+                  <div class="input-prefix">
+                    <span>S/</span>
+                    <input
+                      pInputText
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      placeholder="59.90"
+                      [value]="option.precioInicial"
+                      [attr.aria-label]="'Precio de la opción ' + (i + 1)"
+                      (input)="updatePromoOption(option.key, 'precio', $any($event.target).value)"
+                    />
+                  </div>
+                </label>
+                <label>
+                  <span>Meses</span>
+                  <input
+                    pInputText
+                    type="number"
+                    min="1"
+                    inputmode="numeric"
+                    placeholder="3"
+                    [value]="option.mesesInicial"
+                    [attr.aria-label]="'Meses de la opción ' + (i + 1)"
+                    (keydown)="preventNonInteger($event)"
+                    (input)="updatePromoOption(option.key, 'meses', $any($event.target).value)"
+                  />
+                </label>
+                <button
+                  pButton
+                  type="button"
+                  icon="pi pi-trash"
+                  severity="secondary"
+                  [text]="true"
+                  size="small"
+                  [attr.aria-label]="'Quitar opción ' + (i + 1)"
+                  [disabled]="facade.planPromoOptions().length === 1"
+                  (click)="removePromoOption(option.key)"
+                ></button>
               </div>
-            </label>
-            <label>
-              <span>Meses promocionales</span>
-              <input
-                pInputText
-                type="number"
-                min="1"
-                inputmode="numeric"
-                formControlName="mesesPromocionPrecio"
-                placeholder="3"
-                (keydown)="preventNonInteger($event)"
-                required
-              />
-            </label>
+            }
+            <button
+              pButton
+              type="button"
+              icon="pi pi-plus"
+              label="Agregar opción"
+              severity="secondary"
+              [outlined]="true"
+              size="small"
+              class="plan-promo-options__add"
+              (click)="addPromoOption()"
+            ></button>
           </div>
         }
 

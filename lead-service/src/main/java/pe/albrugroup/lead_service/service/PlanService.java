@@ -11,12 +11,14 @@ import pe.albrugroup.lead_service.entity.*;
 import pe.albrugroup.lead_service.entity.enums.ComposicionServiciosPlan;
 import pe.albrugroup.lead_service.entity.request.AdicionalRequest;
 import pe.albrugroup.lead_service.entity.request.PlanAdicionalRequest;
+import pe.albrugroup.lead_service.entity.request.PlanPrecioPromocionalRequest;
 import pe.albrugroup.lead_service.entity.request.PlanRequest;
 import pe.albrugroup.lead_service.entity.request.PlanUpdateRequest;
 import pe.albrugroup.lead_service.entity.request.TelevisionRequest;
 import pe.albrugroup.lead_service.entity.request.TelefonoRequest;
 import pe.albrugroup.lead_service.entity.response.AdicionalResponse;
 import pe.albrugroup.lead_service.entity.response.PlanAdicionalResponse;
+import pe.albrugroup.lead_service.entity.response.PlanPrecioPromocionalResponse;
 import pe.albrugroup.lead_service.entity.response.PlanResponse;
 import pe.albrugroup.lead_service.entity.response.ServiciosProveedorResponse;
 import pe.albrugroup.lead_service.exception.BadRequestException;
@@ -43,6 +45,7 @@ public class PlanService {
     private final TelevisionRepository televisionRepository;
     private final TelefonoRepository telefonoRepository;
     private final ZonaRepository zonaRepository;
+    private final PlanCampanaService planCampanaService;
 
     @CacheEvict(value = CacheNames.ADICIONALES, allEntries = true)
     public AdicionalResponse registrarAdicional(AdicionalRequest request) {
@@ -77,7 +80,12 @@ public class PlanService {
         plan.setInternet(resolverInternet(request, proveedor));
         plan.setTelevision(resolverTelevision(request, proveedor));
         plan.setTelefono(resolverTelefono(request, proveedor));
+        plan.setCampana(planCampanaService.resolverParaPlan(
+                proveedor, request.getIdPlanCampana(), request.getNombreCampanaNueva()));
+        sincronizarPreciosPromocionales(plan, opcionesSolicitadas(
+                request.getPreciosPromocionales(), request.getPrecioPromocional(), request.getMesesPromocionPrecio()));
         validarPromocionesPlan(plan);
+        plan.setNombre(PlanEtiqueta.de(plan));
 
         Plan planGuardado = planRepository.save(plan);
         Set<PlanAdicional> adicionales = construirPlanAdicionales(
@@ -120,7 +128,7 @@ public class PlanService {
     @Transactional(readOnly = true)
     @Cacheable(
             value = CacheNames.PLANES_OFERTA,
-            key = "#idProveedor + ':' + #idZona + ':' + #ignorarZona + ':' + #tienePrecioPromocional + ':' + #tieneVelocidadPromocional + ':' + #tienePromocionInterna + ':' + #composicion"
+            key = "#idProveedor + ':' + #idZona + ':' + #ignorarZona + ':' + #tienePrecioPromocional + ':' + #tieneVelocidadPromocional + ':' + #tienePromocionInterna + ':' + #composicion + ':' + #idPlanCampana + ':' + #soloRegular + ':' + #cantidadServicios"
     )
     public List<PlanResponse> listarPlanesOferta(
             Long idProveedor,
@@ -129,7 +137,10 @@ public class PlanService {
             Boolean tienePrecioPromocional,
             Boolean tieneVelocidadPromocional,
             Boolean tienePromocionInterna,
-            ComposicionServiciosPlan composicion
+            ComposicionServiciosPlan composicion,
+            Long idPlanCampana,
+            boolean soloRegular,
+            Integer cantidadServicios
     ) {
         buscarProveedorActivo(idProveedor);
         if (!ignorarZona && idZona == null) {
@@ -149,6 +160,9 @@ public class PlanService {
                         tieneVelocidadPromocional,
                         tienePromocionInterna,
                         composicionFiltro,
+                        idPlanCampana,
+                        soloRegular,
+                        cantidadServicios,
                         OperationalDateTime.today()
                 ).stream()
                 .map(this::toPlanResponse)
@@ -175,7 +189,12 @@ public class PlanService {
         plan.setTelevision(resolverTelevision(request, proveedor, plan.getTelevision()));
         plan.setTelefono(resolverTelefono(request, proveedor));
         plan.setZona(resolverZona(request.getIdZona(), proveedor));
+        plan.setCampana(planCampanaService.resolverParaPlan(
+                proveedor, request.getIdPlanCampana(), request.getNombreCampanaNueva()));
+        sincronizarPreciosPromocionales(plan, opcionesSolicitadas(
+                request.getPreciosPromocionales(), request.getPrecioPromocional(), request.getMesesPromocionPrecio()));
         validarPromocionesPlan(plan);
+        plan.setNombre(PlanEtiqueta.de(plan));
         normalizarVigencias(plan, OperationalDateTime.today());
         Set<PlanAdicional> adicionales = construirPlanAdicionales(
                 plan,
@@ -238,7 +257,9 @@ public class PlanService {
     }
 
     private void validarPromocionesPlan(Plan plan) {
-        validarPromocionPrecio(plan.getPrecio(), plan.getPrecioPromocional(), plan.getMesesPromocionPrecio());
+        for (PlanPrecioPromocional opcion : plan.preciosPromocionalesActivos()) {
+            validarPromocionPrecio(plan.getPrecio(), opcion.getPrecio(), opcion.getMeses());
+        }
         Integer velocidadBase = plan.getInternet() == null ? null : plan.getInternet().getVelocidad();
         validarPromocionVelocidad(velocidadBase, plan.getVelocidadPromocional(), plan.getMesesPromocionVelocidad());
     }
@@ -474,36 +495,115 @@ public class PlanService {
         return adicionales;
     }
 
+    /**
+     * Opciones pedidas por el cliente. Si no manda la lista (frontend anterior), se toma el par
+     * precioPromocional/mesesPromocionPrecio como única opción.
+     */
+    private List<PlanPrecioPromocionalRequest> opcionesSolicitadas(
+            List<PlanPrecioPromocionalRequest> opciones,
+            BigDecimal precioPromocional,
+            Integer mesesPromocionPrecio
+    ) {
+        if (opciones != null) {
+            return opciones;
+        }
+        if (precioPromocional == null && mesesPromocionPrecio == null) {
+            return List.of();
+        }
+        if (precioPromocional == null || mesesPromocionPrecio == null) {
+            throw new BadRequestException(
+                    "La promocion de precio requiere precioPromocional y mesesPromocionPrecio",
+                    null,
+                    Map.of()
+            );
+        }
+        return List.of(new PlanPrecioPromocionalRequest(null, precioPromocional, mesesPromocionPrecio));
+    }
+
+    /**
+     * Deja activas exactamente las opciones pedidas. Las que salen se desactivan (no se borran:
+     * los leads las referencian). Una opción existente con valores cambiados se reemplaza por una nueva,
+     * para que la FK del lead siga apuntando a lo que realmente se vendió.
+     */
+    private void sincronizarPreciosPromocionales(Plan plan, List<PlanPrecioPromocionalRequest> solicitadas) {
+        List<PlanPrecioPromocional> activas = new ArrayList<>(plan.preciosPromocionalesActivos());
+        Set<String> vistas = new HashSet<>();
+        List<PlanPrecioPromocional> resultado = new ArrayList<>();
+
+        for (PlanPrecioPromocionalRequest pedida : solicitadas) {
+            BigDecimal precio = pedida.getPrecio().setScale(2, java.math.RoundingMode.HALF_UP);
+            String clave = precio.toPlainString() + "|" + pedida.getMeses();
+            if (!vistas.add(clave)) {
+                throw new ConflictException(
+                        "No se puede repetir la misma opcion de precio promocional en el plan",
+                        null,
+                        Map.of("precio", precio, "meses", pedida.getMeses())
+                );
+            }
+            PlanPrecioPromocional existente = activas.stream()
+                    .filter(o -> o.getPrecio().compareTo(precio) == 0 && o.getMeses().equals(pedida.getMeses()))
+                    .findFirst()
+                    .orElse(null);
+            if (existente == null) {
+                existente = PlanPrecioPromocional.builder()
+                        .plan(plan)
+                        .precio(precio)
+                        .meses(pedida.getMeses())
+                        .activo(Boolean.TRUE)
+                        .build();
+                plan.getPreciosPromocionales().add(existente);
+            } else {
+                activas.remove(existente);
+            }
+            existente.setOrden(resultado.size());
+            resultado.add(existente);
+        }
+        activas.forEach(o -> o.setActivo(Boolean.FALSE));
+
+        // Espejo de compatibilidad (columnas viejas) con la primera opción. Se elimina en la Fase 5 del rework 69.
+        PlanPrecioPromocional primera = resultado.isEmpty() ? null : resultado.get(0);
+        plan.setPrecioPromocional(primera == null ? null : primera.getPrecio());
+        plan.setMesesPromocionPrecio(primera == null ? null : primera.getMeses());
+    }
+
     private PlanResponse toPlanResponse(Plan plan) {
         var internet = plan.getInternet();
         var television = plan.getTelevision();
         var telefono = plan.getTelefono();
-        return new PlanResponse(
-                plan.getId(),
-                plan.getNombre(),
-                plan.getPrecio(),
-                plan.getPrecioPromocional(),
-                plan.getMesesPromocionPrecio(),
-                plan.getVigenciaDesde(),
-                plan.getVigenciaHasta(),
-                plan.getProveedor().getId(),
-                plan.getProveedor().getNombre(),
-                internet == null ? null : internet.getVelocidad(),
-                internet == null ? null : internet.getUnidad(),
-                internet == null ? null : internet.getTecnologia(),
-                plan.getVelocidadPromocional(),
-                plan.getMesesPromocionVelocidad(),
-                television == null ? null : television.getNombre(),
-                television == null ? null : television.getCantidadCanales(),
-                telefono == null ? null : telefono.getMinutos(),
-                telefono == null ? null : telefono.getDescripcion(),
-                plan.getZona() == null ? null : plan.getZona().getId(),
-                plan.getZona() == null ? null : plan.getZona().getNombre(),
-                plan.getAdicionales().stream()
+        List<PlanPrecioPromocionalResponse> opciones = plan.preciosPromocionalesActivos().stream()
+                .map(o -> new PlanPrecioPromocionalResponse(o.getId(), o.getPrecio(), o.getMeses()))
+                .toList();
+        PlanPrecioPromocionalResponse primera = opciones.isEmpty() ? null : opciones.get(0);
+        return PlanResponse.builder()
+                .id(plan.getId())
+                .nombre(PlanEtiqueta.de(plan))
+                .idPlanCampana(plan.getCampana() == null ? null : plan.getCampana().getId())
+                .nombreCampana(plan.getCampana() == null ? null : plan.getCampana().getNombre())
+                .cantidadServicios(plan.cantidadServicios())
+                .precio(plan.getPrecio())
+                .preciosPromocionales(opciones)
+                .precioPromocional(primera == null ? null : primera.getPrecio())
+                .mesesPromocionPrecio(primera == null ? null : primera.getMeses())
+                .vigenciaDesde(plan.getVigenciaDesde())
+                .vigenciaHasta(plan.getVigenciaHasta())
+                .idProveedor(plan.getProveedor().getId())
+                .nombreProveedor(plan.getProveedor().getNombre())
+                .internetVelocidad(internet == null ? null : internet.getVelocidad())
+                .internetUnidad(internet == null ? null : internet.getUnidad())
+                .internetTecnologia(internet == null ? null : internet.getTecnologia())
+                .velocidadPromocional(plan.getVelocidadPromocional())
+                .mesesPromocionVelocidad(plan.getMesesPromocionVelocidad())
+                .televisionNombre(television == null ? null : television.getNombre())
+                .televisionCanales(television == null ? null : television.getCantidadCanales())
+                .telefonoMinutos(telefono == null ? null : telefono.getMinutos())
+                .telefonoDescripcion(telefono == null ? null : telefono.getDescripcion())
+                .idZona(plan.getZona() == null ? null : plan.getZona().getId())
+                .nombreZona(plan.getZona() == null ? null : plan.getZona().getNombre())
+                .adicionales(plan.getAdicionales().stream()
                         .map(mapper::toResponse)
                         .sorted(Comparator.comparing(PlanAdicionalResponse::getNombreAdicional, String.CASE_INSENSITIVE_ORDER))
-                        .toList(),
-                plan.getActivo()
-        );
+                        .toList())
+                .activo(plan.getActivo())
+                .build();
     }
 }

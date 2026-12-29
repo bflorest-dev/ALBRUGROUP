@@ -19,6 +19,8 @@ import {
   CuentaPublicitariaResponse,
   NivelGeografico,
   PaquetePlataformaResponse,
+  PlanCampanaResponse,
+  PlanPrecioPromocionalResponse,
   PlanResponse,
   PlataformaDigitalResponse,
   PromocionComercialResponse,
@@ -86,6 +88,20 @@ type PlanAdditionalDraft = {
   cantidadMaximaAdicional: number;
 };
 type PromotionPlanOption = PlanResponse & { promotionOptionLabel: string };
+/** Opción de precio promocional en el diálogo de plan. `id` = opción existente (se conserva si no cambia). */
+export type PlanPromoOptionDraft = {
+  key: number;
+  id: number | null;
+  /** Texto tal como se escribe (se interpreta al validar/guardar, así no salta el cursor). */
+  precio: string;
+  meses: string;
+  /** Valor con que se pinta el input; no cambia al escribir, así Angular no reescribe el campo. */
+  precioInicial: string;
+  mesesInicial: string;
+};
+/** Filtro de campaña del catálogo: 0 = todas, -1 = Regular (sin campaña), >0 = id de campaña. */
+export const PLAN_CAMPAIGN_ALL = 0;
+export const PLAN_CAMPAIGN_REGULAR = -1;
 type PromotionScope = 'proveedor' | 'zona' | 'planes';
 type PromotionScopeOption = {
   label: string;
@@ -192,21 +208,57 @@ export class CommunityWorkspaceFacade {
   ];
   readonly planCatalogCompositionOptions: PlanCatalogOption<PlanCatalogComposition>[] = [
     { label: 'Todos los combos', value: 'ALL' },
-    { label: 'Solo Internet', value: 'SOLO_INTERNET' },
-    { label: 'Internet + TV', value: 'INTERNET_TV' },
-    { label: 'Internet + Telefonia', value: 'INTERNET_TELEFONIA' },
-    { label: 'Triple pack', value: 'TRIPLE_PACK' },
-    { label: 'Solo TV', value: 'SOLO_TV' },
-    { label: 'Solo Telefonia', value: 'SOLO_TELEFONIA' },
-    { label: 'TV + Telefonia', value: 'TV_TELEFONIA' }
+    { label: '1 PLAY · Solo Internet', value: 'SOLO_INTERNET' },
+    { label: '2 PLAY · Internet + TV', value: 'INTERNET_TV' },
+    { label: '2 PLAY · Internet + Telefonía', value: 'INTERNET_TELEFONIA' },
+    { label: '3 PLAY · Triple pack', value: 'TRIPLE_PACK' },
+    { label: '1 PLAY · Solo TV', value: 'SOLO_TV' },
+    { label: '1 PLAY · Solo Telefonía', value: 'SOLO_TELEFONIA' },
+    { label: '2 PLAY · TV + Telefonía', value: 'TV_TELEFONIA' }
   ];
+  readonly selectedPlanCatalogCampaign = signal<number>(PLAN_CAMPAIGN_ALL);
+  /** Campañas del proveedor filtrado (o de todos), con conteo de planes del catálogo. */
+  readonly planCatalogCampaignOptions = computed(() => {
+    const idProveedor = this.selectedPlanCatalogProviderId();
+    const planes = idProveedor ? this.planes().filter((plan) => plan.idProveedor === idProveedor) : this.planes();
+    const counts = new Map<number, number>();
+    let regular = 0;
+    for (const plan of planes) {
+      if (plan.idPlanCampana) {
+        counts.set(plan.idPlanCampana, (counts.get(plan.idPlanCampana) ?? 0) + 1);
+      } else {
+        regular++;
+      }
+    }
+    const showProvider = !idProveedor && !this.lockedProviderId();
+    const campanas = this.planCampanas()
+      .filter((campana) => !idProveedor || campana.idProveedor === idProveedor)
+      // Solo campañas con planes en el catálogo: las que vienen de planes inactivos no filtran nada.
+      .filter((campana) => counts.has(campana.id))
+      .map((campana) => ({
+        label: `${campana.nombre}${showProvider ? ` · ${campana.nombreProveedor ?? ''}` : ''} (${counts.get(campana.id) ?? 0})`,
+        value: campana.id
+      }));
+    return [
+      { label: `Todas las campañas (${planes.length})`, value: PLAN_CAMPAIGN_ALL },
+      { label: `Regular (${regular})`, value: PLAN_CAMPAIGN_REGULAR },
+      ...campanas
+    ];
+  });
   readonly filteredPlanes = computed(() => {
     const idProveedor = this.selectedPlanCatalogProviderId();
     const composition = this.selectedPlanCatalogComposition();
     const sort = this.selectedPlanCatalogSort();
-    const filtered = (idProveedor ? this.planes().filter((plan) => plan.idProveedor === idProveedor) : this.planes()).filter((plan) =>
-      this.matchesPlanCatalogComposition(plan, composition)
-    );
+    const campaign = this.selectedPlanCatalogCampaign();
+    const filtered = (idProveedor ? this.planes().filter((plan) => plan.idProveedor === idProveedor) : this.planes())
+      .filter((plan) => this.matchesPlanCatalogComposition(plan, composition))
+      .filter((plan) =>
+        campaign === PLAN_CAMPAIGN_ALL
+          ? true
+          : campaign === PLAN_CAMPAIGN_REGULAR
+            ? !plan.idPlanCampana
+            : plan.idPlanCampana === campaign
+      );
     return [...filtered].sort((left, right) => this.comparePlanCatalogItems(left, right, sort));
   });
   /** Planes y adicionales comparten la pestaña; se muestra una lista a la vez. */
@@ -290,6 +342,37 @@ export class CommunityWorkspaceFacade {
   readonly selectedPlanType = signal<PlanType | null>(null);
   readonly selectedPlanServices = signal<PlanService[]>([]);
   readonly planPricePromotional = signal(false);
+  /** Opciones de precio promocional del plan en edición (rework 69: un plan puede tener varias). */
+  readonly planPromoOptions = signal<PlanPromoOptionDraft[]>([]);
+  /** Texto del campo Campaña del diálogo de plan: existente, nueva o vacío (= Regular). */
+  readonly planCampaignInput = signal('');
+  readonly planCampanas = signal<PlanCampanaResponse[]>([]);
+  private planPromoKeySeq = 0;
+  /** Campañas activas del proveedor del plan en edición, para sugerir en el campo Campaña. */
+  readonly planCampaignSuggestions = computed(() => {
+    const idProveedor = this.selectedPlanProviderId();
+    return this.planCampanas()
+      .filter((campana) => campana.activo && campana.idProveedor === idProveedor)
+      .map((campana) => campana.nombre);
+  });
+  /** La campaña escrita no existe para el proveedor: se creará al guardar. */
+  readonly planCampaignIsNew = computed(() => {
+    const nombre = this.normalizePlanCampaignName(this.planCampaignInput());
+    if (!nombre || nombre === 'REGULAR') return false;
+    const idProveedor = this.selectedPlanProviderId();
+    return !this.planCampanas().some(
+      (campana) => campana.idProveedor === idProveedor && this.normalizePlanCampaignName(campana.nombre) === nombre
+    );
+  });
+  /** Cómo se verá el plan en las listas: "<CAMPAÑA> · <N> PLAY" o "<N> PLAY" si es Regular. */
+  readonly planLabelPreview = computed(() => {
+    const type = this.selectedPlanType();
+    const play = type === 'ONE_PLAY' ? '1 PLAY' : type === 'TWO_PLAY' ? '2 PLAY' : type === 'THREE_PLAY' ? '3 PLAY' : '';
+    const campana = this.normalizePlanCampaignName(this.planCampaignInput());
+    const regular = !campana || campana === 'REGULAR';
+    if (!play) return regular ? '' : campana;
+    return regular ? play : `${campana} · ${play}`;
+  });
   readonly planSpeedPromotional = signal(false);
   readonly planTypeOptions: PlanTypeOption[] = [
     { label: '1 PLAY', value: 'ONE_PLAY' },
@@ -418,10 +501,7 @@ export class CommunityWorkspaceFacade {
 
   readonly createPlanForm = this.fb.group({
     idProveedor: [0, [Validators.required, Validators.min(1)]],
-    nombre: ['', [Validators.required]],
     precio: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    precioPromocional: [null as number | null, [Validators.min(0.01)]],
-    mesesPromocionPrecio: [{ value: null as number | null, disabled: true }, [Validators.required, Validators.min(1)]],
     vigenciaDesde: [''],
     vigenciaHasta: [''],
     internetVelocidad: [null as number | null],
@@ -437,10 +517,7 @@ export class CommunityWorkspaceFacade {
   });
 
   readonly editPlanForm = this.fb.group({
-    nombre: ['', [Validators.required]],
     precio: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    precioPromocional: [null as number | null, [Validators.min(0.01)]],
-    mesesPromocionPrecio: [{ value: null as number | null, disabled: true }, [Validators.required, Validators.min(1)]],
     vigenciaDesde: [''],
     vigenciaHasta: [''],
     internetVelocidad: [null as number | null],
@@ -516,16 +593,8 @@ export class CommunityWorkspaceFacade {
 
   private bindPlanPromotionalMonthControls(): void {
     this.bindPromotionalMonthControl(
-      this.createPlanForm.controls.precioPromocional,
-      this.createPlanForm.controls.mesesPromocionPrecio
-    );
-    this.bindPromotionalMonthControl(
       this.createPlanForm.controls.velocidadPromocional,
       this.createPlanForm.controls.mesesPromocionVelocidad
-    );
-    this.bindPromotionalMonthControl(
-      this.editPlanForm.controls.precioPromocional,
-      this.editPlanForm.controls.mesesPromocionPrecio
     );
     this.bindPromotionalMonthControl(
       this.editPlanForm.controls.velocidadPromocional,
@@ -561,18 +630,8 @@ export class CommunityWorkspaceFacade {
 
   private refreshPlanPromotionalMonthControls(): void {
     this.updatePromotionalMonthControl(
-      this.createPlanForm.controls.mesesPromocionPrecio,
-      this.createPlanForm.controls.precioPromocional.value,
-      false
-    );
-    this.updatePromotionalMonthControl(
       this.createPlanForm.controls.mesesPromocionVelocidad,
       this.createPlanForm.controls.velocidadPromocional.value,
-      false
-    );
-    this.updatePromotionalMonthControl(
-      this.editPlanForm.controls.mesesPromocionPrecio,
-      this.editPlanForm.controls.precioPromocional.value,
       false
     );
     this.updatePromotionalMonthControl(
@@ -645,18 +704,10 @@ export class CommunityWorkspaceFacade {
 
   private syncPlanPromotionValidators(mode: PlanDialogMode): void {
     const form = this.getPlanForm(mode);
-    const priceValidators = this.planPricePromotional() ? [Validators.required, Validators.min(0.01)] : [Validators.min(0.01)];
     const speedValidators = this.planSpeedPromotional() ? [Validators.required, Validators.min(1)] : [Validators.min(1)];
-    this.setPlanControlValidators(form, 'precioPromocional', priceValidators);
     this.setPlanControlValidators(form, 'velocidadPromocional', speedValidators);
 
-    const priceValue = this.toOptionalPositiveNumber(form.get('precioPromocional')?.value);
     const speedValue = this.toOptionalPositiveInteger(form.get('velocidadPromocional')?.value);
-    this.setPlanControlValidators(
-      form,
-      'mesesPromocionPrecio',
-      this.planPricePromotional() && priceValue !== null ? [Validators.required, Validators.min(1)] : []
-    );
     this.setPlanControlValidators(
       form,
       'mesesPromocionVelocidad',
@@ -708,7 +759,42 @@ export class CommunityWorkspaceFacade {
       return false;
     }
 
+    const promoError = this.validatePlanPromoOptions(this.toOptionalPositiveNumber(form.get('precio')?.value));
+    if (promoError) {
+      this.errorMessage.set(promoError);
+      return false;
+    }
+
     return true;
+  }
+
+  /** Cada opción: precio > 0 y menor al cargo fijo, meses enteros >= 1, sin repetir precio + meses. */
+  private validatePlanPromoOptions(precioRegular: number | null): string | null {
+    if (!this.planPricePromotional()) {
+      return null;
+    }
+    const options = this.planPromoOptions();
+    if (!options.length) {
+      return 'Agrega al menos una opción de precio promocional o cambia a precio fijo.';
+    }
+    const seen = new Set<string>();
+    for (const [index, option] of options.entries()) {
+      const label = options.length > 1 ? `La opción ${index + 1}` : 'El precio promocional';
+      const precio = this.toOptionalPositiveNumber(option.precio);
+      const meses = this.toOptionalPositiveInteger(option.meses);
+      if (precio === null || meses === null) {
+        return `${label} necesita precio y meses.`;
+      }
+      if (precioRegular !== null && precio >= precioRegular) {
+        return `${label} debe ser menor al cargo fijo (S/ ${precioRegular.toFixed(2)}).`;
+      }
+      const key = `${precio.toFixed(2)}|${meses}`;
+      if (seen.has(key)) {
+        return 'Hay dos opciones de precio promocional iguales.';
+      }
+      seen.add(key);
+    }
+    return null;
   }
 
   private resolvePlanType(plan: PlanResponse): PlanType | null {
@@ -812,6 +898,7 @@ export class CommunityWorkspaceFacade {
         ...scopedLoads,
         this.loadList('adicionales', () => this.loadAdditionalsByProviders(proveedores)),
         this.loadList('planes', () => firstValueFrom(this.leadService.listarPlanes())),
+        this.loadList('campañas de plan', () => firstValueFrom(this.leadService.listarPlanCampanas())),
         this.loadList('promociones', () => firstValueFrom(this.leadService.listarPromociones({}))),
         this.loadList('zonas', () => firstValueFrom(this.leadService.listarZonas()))
       ]);
@@ -1185,6 +1272,7 @@ export class CommunityWorkspaceFacade {
 
   selectPlanCatalogProvider(idProveedor: number): void {
     this.selectedPlanCatalogProviderId.set(idProveedor);
+    this.selectedPlanCatalogCampaign.set(PLAN_CAMPAIGN_ALL);
   }
 
   selectPlanCatalogSort(sort: PlanCatalogSort): void {
@@ -1325,7 +1413,6 @@ export class CommunityWorkspaceFacade {
 
   changePlanType(mode: PlanDialogMode, value: PlanType | null): void {
     this.selectedPlanType.set(value);
-    this.getPlanForm(mode).get('nombre')?.setValue(this.planTypeLabel(value));
 
     if (!value) {
       this.selectedPlanServices.set([]);
@@ -1363,12 +1450,56 @@ export class CommunityWorkspaceFacade {
 
   togglePlanPricePromotional(mode: PlanDialogMode, enabled: boolean): void {
     this.planPricePromotional.set(enabled);
-    const form = this.getPlanForm(mode);
     if (!enabled) {
-      form.get('precioPromocional')?.reset(null, { emitEvent: false });
-      form.get('mesesPromocionPrecio')?.reset(null, { emitEvent: false });
+      this.planPromoOptions.set([]);
+    } else if (!this.planPromoOptions().length) {
+      this.addPlanPromoOption();
     }
     this.syncPlanPromotionValidators(mode);
+  }
+
+  setPlanCampaignInput(value: string): void {
+    this.planCampaignInput.set(value ?? '');
+  }
+
+  addPlanPromoOption(): void {
+    this.planPromoOptions.update((options) => [
+      ...options,
+      { key: this.nextPlanPromoKey(), id: null, precio: '', meses: '', precioInicial: '', mesesInicial: '' }
+    ]);
+  }
+
+  removePlanPromoOption(key: number): void {
+    this.planPromoOptions.update((options) => options.filter((option) => option.key !== key));
+  }
+
+  updatePlanPromoOption(key: number, field: 'precio' | 'meses', value: string): void {
+    this.planPromoOptions.update((options) =>
+      options.map((option) => (option.key === key ? { ...option, [field]: value ?? '' } : option))
+    );
+  }
+
+  private nextPlanPromoKey(): number {
+    this.planPromoKeySeq += 1;
+    return this.planPromoKeySeq;
+  }
+
+  /** Opciones de precio promocional de un plan; si el backend aún no las envía, usa el par legado. */
+  planPromoOptionsOf(plan: PlanResponse): { id: number | null; precio: number; meses: number }[] {
+    if (plan.preciosPromocionales?.length) {
+      return plan.preciosPromocionales.map((option: PlanPrecioPromocionalResponse) => ({
+        id: option.id,
+        precio: Number(option.precio),
+        meses: Number(option.meses)
+      }));
+    }
+    const precio = this.toOptionalPositiveNumber(plan.precioPromocional);
+    const meses = this.toOptionalPositiveInteger(plan.mesesPromocionPrecio);
+    return precio !== null && meses !== null ? [{ id: null, precio, meses }] : [];
+  }
+
+  private normalizePlanCampaignName(value: unknown): string {
+    return String(value ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
   }
 
   togglePlanSpeedPromotional(mode: PlanDialogMode, enabled: boolean): void {
@@ -1388,10 +1519,7 @@ export class CommunityWorkspaceFacade {
 
     this.createPlanForm.reset({
       idProveedor: 0,
-      nombre: '',
       precio: null,
-      precioPromocional: null,
-      mesesPromocionPrecio: null,
       vigenciaDesde: '',
       vigenciaHasta: '',
       internetVelocidad: null,
@@ -1412,6 +1540,8 @@ export class CommunityWorkspaceFacade {
     this.selectedPlanType.set(null);
     this.selectedPlanServices.set([]);
     this.planPricePromotional.set(false);
+    this.planPromoOptions.set([]);
+    this.planCampaignInput.set('');
     this.planSpeedPromotional.set(false);
     this.syncPlanFormBehavior('create');
     // Rol acotado con un único proveedor: el plan nace siempre en ese proveedor.
@@ -1431,6 +1561,8 @@ export class CommunityWorkspaceFacade {
     this.selectedPlanType.set(null);
     this.selectedPlanServices.set([]);
     this.planPricePromotional.set(false);
+    this.planPromoOptions.set([]);
+    this.planCampaignInput.set('');
     this.planSpeedPromotional.set(false);
   }
 
@@ -1445,10 +1577,7 @@ export class CommunityWorkspaceFacade {
     this.selectedPlanProviderId.set(plan.idProveedor ?? 0);
     const planType = this.resolvePlanType(plan);
     this.editPlanForm.reset({
-      nombre: this.planTypeLabel(planType),
       precio: this.toOptionalPositiveNumber(plan.precio),
-      precioPromocional: this.toOptionalPositiveNumber(plan.precioPromocional),
-      mesesPromocionPrecio: this.toOptionalPositiveInteger(plan.mesesPromocionPrecio),
       vigenciaDesde: this.toDateInputValue(plan.vigenciaDesde),
       vigenciaHasta: this.toDateInputValue(plan.vigenciaHasta),
       internetVelocidad: this.getPlanInternetSpeed(plan),
@@ -1474,7 +1603,17 @@ export class CommunityWorkspaceFacade {
     );
     this.selectedPlanType.set(planType);
     this.selectedPlanServices.set(this.resolvePlanServices(plan, planType));
-    this.planPricePromotional.set(this.toOptionalPositiveNumber(plan.precioPromocional) !== null);
+    const promoOptions = this.planPromoOptionsOf(plan);
+    this.planPromoOptions.set(promoOptions.map((option) => ({
+      key: this.nextPlanPromoKey(),
+      id: option.id ?? null,
+      precio: option.precio.toFixed(2),
+      meses: String(option.meses),
+      precioInicial: option.precio.toFixed(2),
+      mesesInicial: String(option.meses)
+    })));
+    this.planPricePromotional.set(promoOptions.length > 0);
+    this.planCampaignInput.set(plan.nombreCampana ?? '');
     this.planSpeedPromotional.set(this.toOptionalPositiveInteger(plan.velocidadPromocional) !== null);
     this.syncPlanFormBehavior('edit');
     this.editPlanDialogOpen.set(true);
@@ -1491,11 +1630,14 @@ export class CommunityWorkspaceFacade {
     this.selectedPlanType.set(null);
     this.selectedPlanServices.set([]);
     this.planPricePromotional.set(false);
+    this.planPromoOptions.set([]);
+    this.planCampaignInput.set('');
     this.planSpeedPromotional.set(false);
   }
 
   onCreatePlanProviderChanged(): void {
     this.selectedPlanProviderId.set(this.createPlanForm.controls.idProveedor.value);
+    this.planCampaignInput.set('');
     this.createPlanForm.controls.idZona.setValue(0);
     this.selectedPlanAdditionals.set([]);
     this.syncPlanTechnology('create');
@@ -2019,12 +2161,14 @@ export class CommunityWorkspaceFacade {
   }
 
   private async refreshPlansData(): Promise<void> {
-    const [adicionales, planes] = await Promise.all([
+    const [adicionales, planes, campanas] = await Promise.all([
       this.loadAdditionalsByProviders(this.proveedores()),
-      firstValueFrom(this.leadService.listarPlanes())
+      firstValueFrom(this.leadService.listarPlanes()),
+      firstValueFrom(this.leadService.listarPlanCampanas())
     ]);
     this.adicionales.set(adicionales);
     this.planes.set(planes);
+    this.planCampanas.set(campanas);
   }
 
   private async loadAdditionalsByProviders(proveedores: ProveedorResponse[]): Promise<AdicionalResponse[]> {
@@ -2060,6 +2204,7 @@ export class CommunityWorkspaceFacade {
       if (label === 'campanas') this.campanas.set(value as CampanaResponse[]);
       if (label === 'adicionales') this.adicionales.set(value as AdicionalResponse[]);
       if (label === 'planes') this.planes.set(value as PlanResponse[]);
+      if (label === 'campañas de plan') this.planCampanas.set(value as PlanCampanaResponse[]);
       if (label === 'promociones') this.promociones.set(value as PromocionComercialResponse[]);
       if (label === 'zonas') this.zonas.set(value as ZonaResponse[]);
     } catch {
@@ -2236,10 +2381,9 @@ export class CommunityWorkspaceFacade {
 
     return this.cleanObject({
       idProveedor: raw.idProveedor,
-      nombre: raw.nombre,
+      ...this.buildPlanCampaignPayload(raw.idProveedor),
       precio: this.toOptionalPositiveNumber(raw.precio),
-      precioPromocional: this.planPricePromotional() ? this.toOptionalPositiveNumber(raw.precioPromocional) : null,
-      mesesPromocionPrecio: this.planPricePromotional() ? this.toOptionalPositiveInteger(raw.mesesPromocionPrecio) : null,
+      preciosPromocionales: this.buildPlanPromoOptionsPayload(),
       vigenciaDesde: raw.vigenciaDesde || null,
       vigenciaHasta: raw.vigenciaHasta || null,
       internet: this.selectedPlanServices().includes('internet') && this.toOptionalPositiveInteger(raw.internetVelocidad)
@@ -2279,10 +2423,9 @@ export class CommunityWorkspaceFacade {
     const raw = this.editPlanForm.getRawValue();
 
     return this.cleanObject({
-      nombre: raw.nombre,
+      ...this.buildPlanCampaignPayload(this.selectedPlanProviderId()),
       precio: this.toOptionalPositiveNumber(raw.precio),
-      precioPromocional: this.planPricePromotional() ? this.toOptionalPositiveNumber(raw.precioPromocional) : null,
-      mesesPromocionPrecio: this.planPricePromotional() ? this.toOptionalPositiveInteger(raw.mesesPromocionPrecio) : null,
+      preciosPromocionales: this.buildPlanPromoOptionsPayload(),
       vigenciaDesde: raw.vigenciaDesde || null,
       vigenciaHasta: raw.vigenciaHasta || null,
       internet: this.selectedPlanServices().includes('internet') && this.toOptionalPositiveInteger(raw.internetVelocidad)
@@ -2368,6 +2511,31 @@ export class CommunityWorkspaceFacade {
         criterio: rule.criterio
       }))
     };
+  }
+
+  /** Campaña existente por id; texto nuevo crea la campaña; vacío o "Regular" = sin campaña. */
+  private buildPlanCampaignPayload(idProveedor: number | null | undefined): Record<string, unknown> {
+    const nombre = this.normalizePlanCampaignName(this.planCampaignInput());
+    if (!nombre || nombre === 'REGULAR') {
+      return { idPlanCampana: null, nombreCampanaNueva: null };
+    }
+    const existente = this.planCampanas().find(
+      (campana) => campana.idProveedor === idProveedor && this.normalizePlanCampaignName(campana.nombre) === nombre
+    );
+    return existente
+      ? { idPlanCampana: existente.id, nombreCampanaNueva: null }
+      : { idPlanCampana: null, nombreCampanaNueva: nombre };
+  }
+
+  private buildPlanPromoOptionsPayload(): { id: number | null; precio: number; meses: number }[] {
+    if (!this.planPricePromotional()) {
+      return [];
+    }
+    return this.planPromoOptions().map((option) => ({
+      id: option.id,
+      precio: this.toOptionalPositiveNumber(option.precio) ?? 0,
+      meses: this.toOptionalPositiveInteger(option.meses) ?? 0
+    }));
   }
 
   private cleanObject<T extends Record<string, unknown>>(value: T): T {

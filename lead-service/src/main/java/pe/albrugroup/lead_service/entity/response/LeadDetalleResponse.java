@@ -138,4 +138,8 @@ public class LeadDetalleResponse {
     private String comentarioPreventa;
     private String comentarioValidaciones;
     private String comentarioSeguimiento;
+    // Opción de precio promocional vendida (rework 69). null = precio regular.
+    private Long idPlanPrecioPromocional;
+    private BigDecimal precioPromocionalSnapshot;
+    private Integer mesesPromocionPrecioSnapshot;
 }

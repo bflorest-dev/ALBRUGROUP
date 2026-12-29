@@ -41,6 +41,7 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
             left join fetch p.television television
             left join fetch p.telefono telefono
             left join fetch p.zona zona
+            left join fetch p.campana campana
             left join fetch p.adicionales planAdicional
             left join fetch planAdicional.adicional adicional
             where p.activo = true
@@ -50,8 +51,18 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
               and (p.vigenciaHasta is null or p.vigenciaHasta >= :fechaActual)
               and (
                     :tienePrecioPromocional is null
-                    or (:tienePrecioPromocional = true and p.precioPromocional is not null)
-                    or (:tienePrecioPromocional = false and p.precioPromocional is null)
+                    or (:tienePrecioPromocional = true and exists (
+                        select 1 from PlanPrecioPromocional opcion where opcion.plan = p and opcion.activo = true))
+                    or (:tienePrecioPromocional = false and not exists (
+                        select 1 from PlanPrecioPromocional opcion where opcion.plan = p and opcion.activo = true))
+              )
+              and (:soloRegular = false or p.campana is null)
+              and (:idPlanCampana is null or campana.id = :idPlanCampana)
+              and (
+                    :cantidadServicios is null
+                    or (case when internet.id is null then 0 else 1 end
+                        + case when television.id is null then 0 else 1 end
+                        + case when telefono.id is null then 0 else 1 end) = :cantidadServicios
               )
               and (
                     :tieneVelocidadPromocional is null
@@ -95,7 +106,7 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
                         )
                     )
               )
-            order by p.nombre asc
+            order by p.nombre asc, p.precio asc
             """)
     List<Plan> buscarParaOferta(
             @Param("idProveedor") Long idProveedor,
@@ -105,6 +116,9 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
             @Param("tieneVelocidadPromocional") Boolean tieneVelocidadPromocional,
             @Param("tienePromocionInterna") Boolean tienePromocionInterna,
             @Param("composicion") String composicion,
+            @Param("idPlanCampana") Long idPlanCampana,
+            @Param("soloRegular") boolean soloRegular,
+            @Param("cantidadServicios") Integer cantidadServicios,
             @Param("fechaActual") LocalDate fechaActual
     );
 

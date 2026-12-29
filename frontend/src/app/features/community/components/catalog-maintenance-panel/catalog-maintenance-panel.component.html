@@ -420,6 +420,19 @@
                     ariaLabel="Tipo de plan"
                     (ngModelChange)="facade.selectPlanCatalogComposition($any($event))"
                   />
+                  <p-select
+                    [options]="facade.planCatalogCampaignOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    [ngModel]="facade.selectedPlanCatalogCampaign()"
+                    [ngModelOptions]="{ standalone: true }"
+                    [filter]="true"
+                    filterBy="label"
+                    appendTo="body"
+                    size="small"
+                    ariaLabel="Campaña"
+                    (ngModelChange)="facade.selectedPlanCatalogCampaign.set($any($event))"
+                  />
                 }
               </div>
 
@@ -462,9 +475,14 @@
                     <tr>
                       <td>
                         <div class="plan-cell">
-                          <strong>{{ plan.nombre }}</strong>
-                          <span class="combo-chip" [attr.data-combo]="facade.planCatalogCompositionSeverity(plan)">
-                            {{ facade.planCatalogCompositionLabel(plan) }}
+                          <strong [class.is-regular]="!plan.nombreCampana">{{ plan.nombreCampana || 'Regular' }}</strong>
+                          <span class="plan-cell__meta">
+                            @if (plan.cantidadServicios) {
+                              <span class="play-tag mono">{{ plan.cantidadServicios }} PLAY</span>
+                            }
+                            <span class="combo-chip" [attr.data-combo]="facade.planCatalogCompositionSeverity(plan)">
+                              {{ facade.planCatalogCompositionLabel(plan) }}
+                            </span>
                           </span>
                         </div>
                       </td>
@@ -474,11 +492,13 @@
                       <td>{{ display(plan.nombreZona) }}</td>
                       <td class="num mono">{{ money(plan.precio) }}</td>
                       <td>
-                        @if (plan.precioPromocional) {
-                          <span class="promo-value">
-                            <span class="mono">{{ money(plan.precioPromocional) }}</span>
-                            @if (plan.mesesPromocionPrecio) {
-                              <span class="promo-term">{{ monthsLabel(plan.mesesPromocionPrecio) }}</span>
+                        @if (plan.preciosPromocionales?.length) {
+                          <span class="promo-list">
+                            @for (opcion of plan.preciosPromocionales; track opcion.id) {
+                              <span class="promo-value">
+                                <span class="mono">{{ money(opcion.precio) }}</span>
+                                <span class="promo-term">{{ monthsLabel(opcion.meses) }}</span>
+                              </span>
                             }
                           </span>
                         } @else {

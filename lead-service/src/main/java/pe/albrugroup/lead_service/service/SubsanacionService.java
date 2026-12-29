@@ -405,14 +405,13 @@ public class SubsanacionService {
                 .orElseThrow(() -> new BadRequestException("Origen no encontrado")));
         lead.setDatosPreventa(datos);
         lead.setDireccion(direccion);
-        lead.setPlan(contexto.plan());
+        LeadPlanAsignacion.aplicar(lead, contexto.plan(),
+                request.getIdPlanPrecioPromocional(), request.getSinPrecioPromocional());
         lead.setProveedor(contexto.plan().getProveedor());
         lead.setZona(zonaService.resolverZonaGeografica(contexto.plan().getProveedor(), direccion));
         lead.setNumeroDocumentoTitularServicioSnapshot(datos.getNumeroDocumentoTitularServicio());
         lead.setDireccionSnapshot(direccion.getDireccion());
-        lead.setNombrePlanSnapshot(contexto.plan().getNombre());
         lead.setNombreProveedorSnapshot(contexto.plan().getProveedor().getNombre());
-        lead.setPrecioPlanSnapshot(contexto.plan().getPrecio());
         lead.setPromocionInterna(null);
         lead.setNombrePromocionInternaSnapshot(null);
         lead.setPlataformaDigitalOfrecida(null);

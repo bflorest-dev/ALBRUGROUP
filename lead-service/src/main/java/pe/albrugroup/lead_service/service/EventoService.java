@@ -86,9 +86,8 @@ public class EventoService {
 
     @Transactional
     EventoResponse registrarEvento(RegistrarEventoRequest request, Instant createdAt) {
-        if (!leadRepository.existsById(request.getIdLead())) {
-            throw new NotFoundException(Lead.class, request.getIdLead());
-        }
+        Lead lead = leadRepository.findById(request.getIdLead())
+                .orElseThrow(() -> new NotFoundException(Lead.class, request.getIdLead()));
         validarFechaInstalacionNoFutura(request.getFechaInstalacion());
         validarOrigenIngreso(request);
 
@@ -102,6 +101,7 @@ public class EventoService {
                 .idAsesorAsignado(request.getIdAsesorAsignado())
                 .nombreAsesorAsignado(request.getNombreAsesorAsignado())
                 .idPlanOfrecido(request.getIdPlanOfrecido())
+                .idPlanPrecioPromocionalOfrecido(resolverOpcionOfrecida(request, lead))
                 .idTipificacionResultado(request.getIdTipificacionResultado())
                 .idSubtipificacionResultado(request.getIdSubtipificacionResultado())
                 .accion(request.getAccion())
@@ -119,6 +119,19 @@ public class EventoService {
                 .build();
 
         return eventoMapper.toResponse(eventoRepository.save(evento));
+    }
+
+    /** Opción de precio promocional ofrecida: la del request o, si no llega, la vigente del lead para ese plan. */
+    private Long resolverOpcionOfrecida(RegistrarEventoRequest request, Lead lead) {
+        if (request.getIdPlanPrecioPromocionalOfrecido() != null) {
+            return request.getIdPlanPrecioPromocionalOfrecido();
+        }
+        if (request.getIdPlanOfrecido() == null || lead.getPlan() == null
+                || !request.getIdPlanOfrecido().equals(lead.getPlan().getId())
+                || lead.getPlanPrecioPromocional() == null) {
+            return null;
+        }
+        return lead.getPlanPrecioPromocional().getId();
     }
 
     /**

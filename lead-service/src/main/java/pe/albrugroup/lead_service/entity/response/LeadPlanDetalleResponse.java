@@ -32,4 +32,8 @@ public class LeadPlanDetalleResponse {
     private Integer mesesPromocionVelocidad;
     private String nombreZona;
     private List<PlanAdicionalResponse> adicionalesIncluidos;
+    private Long idPlanCampana;
+    private String nombreCampana;
+    private Integer cantidadServicios;
+    private List<PlanPrecioPromocionalResponse> preciosPromocionales;
 }

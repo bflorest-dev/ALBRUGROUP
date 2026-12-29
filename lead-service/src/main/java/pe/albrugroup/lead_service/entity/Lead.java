@@ -160,7 +160,15 @@ public class Lead {
 
     private String nombrePlanSnapshot;
     private String nombreProveedorSnapshot;
+    /** Cargo fijo (precio regular) del plan al momento de asignarlo. */
     private BigDecimal precioPlanSnapshot;
+
+    /** Opción de precio promocional elegida (null = precio regular). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_plan_precio_promocional")
+    private PlanPrecioPromocional planPrecioPromocional;
+    private BigDecimal precioPromocionalSnapshot;
+    private Integer mesesPromocionPrecioSnapshot;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_promocion_interna")

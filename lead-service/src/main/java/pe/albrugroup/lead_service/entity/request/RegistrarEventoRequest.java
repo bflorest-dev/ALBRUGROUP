@@ -20,6 +20,8 @@ public class RegistrarEventoRequest {
     private Long idAsesorAsignado;
     private String nombreAsesorAsignado;
     private Long idPlanOfrecido;
+    /** Si no llega, se toma la opción de precio promocional vigente del lead cuando su plan es idPlanOfrecido. */
+    private Long idPlanPrecioPromocionalOfrecido;
     private Long idTipificacionResultado;
     private Long idSubtipificacionResultado;
     private String tipificacion;

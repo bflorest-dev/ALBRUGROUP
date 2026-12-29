@@ -94,6 +94,7 @@ import pe.albrugroup.lead_service.entity.response.MoverContactoResultado;
 import pe.albrugroup.lead_service.entity.response.OportunidadHermanaResponse;
 import pe.albrugroup.lead_service.entity.response.PageResponse;
 import pe.albrugroup.lead_service.entity.response.PlanAdicionalResponse;
+import pe.albrugroup.lead_service.entity.response.PlanPrecioPromocionalResponse;
 import pe.albrugroup.lead_service.entity.response.PlanResponse;
 import pe.albrugroup.lead_service.entity.response.ProveedorResponse;
 import pe.albrugroup.lead_service.entity.response.GtrRankingAsesorResponse;
@@ -2322,7 +2323,7 @@ public class LeadService {
         if (lead.getNombrePlanSnapshot() != null && !lead.getNombrePlanSnapshot().isBlank()) {
             return lead.getNombrePlanSnapshot();
         }
-        return lead.getPlan() == null ? null : lead.getPlan().getNombre();
+        return lead.getPlan() == null ? null : PlanEtiqueta.de(lead.getPlan());
     }
 
     private List<LeadAdicionalDetalleResponse> adicionalesPreventa(Lead lead) {
@@ -2765,10 +2766,8 @@ public class LeadService {
         PromocionComercial promocionInterna = request.getIdPromocionInterna() == null ? null
                 : obtenerPromocionInternaActiva(request.getIdPromocionInterna(), plan, lead);
 
-        lead.setPlan(plan);
-        lead.setNombrePlanSnapshot(plan == null ? null : plan.getNombre());
+        LeadPlanAsignacion.aplicar(lead, plan, request.getIdPlanPrecioPromocional(), request.getSinPrecioPromocional());
         lead.setNombreProveedorSnapshot(plan == null || plan.getProveedor() == null ? null : plan.getProveedor().getNombre());
-        lead.setPrecioPlanSnapshot(plan == null ? null : plan.getPrecio());
         if (plan != null && plan.getProveedor() != null) {
             lead.setProveedor(plan.getProveedor());
             lead.setZona(zonaService.resolverZonaGeografica(plan.getProveedor(), lead.getDireccion()));
@@ -6595,7 +6594,10 @@ public class LeadService {
                 lead.getEstadoExpediente(),
                 comentarioPreventaVisibleParaRol(lead),
                 comentarioValidacionesVisibleParaRol(lead),
-                comentarioSeguimientoVisibleParaRol(lead)
+                comentarioSeguimientoVisibleParaRol(lead),
+                lead.getPlanPrecioPromocional() == null ? null : lead.getPlanPrecioPromocional().getId(),
+                lead.getPrecioPromocionalSnapshot(),
+                lead.getMesesPromocionPrecioSnapshot()
         );
     }
 
@@ -6829,7 +6831,7 @@ public class LeadService {
 
         return new LeadPlanDetalleResponse(
                 plan.getId(),
-                plan.getNombre(),
+                PlanEtiqueta.de(plan),
                 plan.getPrecio(),
                 plan.getPrecioPromocional(),
                 plan.getMesesPromocionPrecio(),
@@ -6842,7 +6844,13 @@ public class LeadService {
                 plan.getVelocidadPromocional(),
                 plan.getMesesPromocionVelocidad(),
                 plan.getZona() == null ? null : plan.getZona().getNombre(),
-                adicionalesIncluidos
+                adicionalesIncluidos,
+                plan.getCampana() == null ? null : plan.getCampana().getId(),
+                plan.getCampana() == null ? null : plan.getCampana().getNombre(),
+                plan.cantidadServicios(),
+                plan.preciosPromocionalesActivos().stream()
+                        .map(o -> new PlanPrecioPromocionalResponse(o.getId(), o.getPrecio(), o.getMeses()))
+                        .toList()
         );
     }
 

@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
-import { FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, Input, computed, inject, signal } from '@angular/core';
+import { FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { InputTextModule } from 'primeng/inputtext';
@@ -14,7 +15,16 @@ import { PlanSelectComponent, PlanSelectOption } from './plan-select.component';
 
 @Component({
   selector: 'app-plan-form-dialog',
-  imports: [ReactiveFormsModule, ButtonModule, DrawerModule, InputTextModule, MessageModule, PlanSelectComponent],
+  imports: [
+    ReactiveFormsModule,
+    FormsModule,
+    AutoCompleteModule,
+    ButtonModule,
+    DrawerModule,
+    InputTextModule,
+    MessageModule,
+    PlanSelectComponent
+  ],
   templateUrl: './plan-form-dialog.component.html',
   styleUrl: './plan-form-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -26,6 +36,15 @@ export class PlanFormDialogComponent {
   private drawerVisible = false;
   private userChangedForm = false;
   protected showDiscardConfirmation = false;
+  protected readonly campaignQuery = signal('');
+  protected readonly campaignSuggestions = computed(() => {
+    const query = this.campaignQuery().trim().toUpperCase();
+    const names = this.facade.planCampaignSuggestions();
+    return query ? names.filter((name) => name.toUpperCase().includes(query)) : names;
+  });
+  protected readonly newCampaignName = computed(() =>
+    this.facade.planCampaignInput().trim().replace(/\s+/g, ' ').toUpperCase()
+  );
 
   @Input()
   set visible(value: boolean) {
@@ -217,6 +236,26 @@ export class PlanFormDialogComponent {
   protected setPriceMode(promotional: boolean): void {
     this.markChanged();
     this.facade.togglePlanPricePromotional(this.mode, promotional);
+  }
+
+  protected campaignChanged(value: string | null): void {
+    this.markChanged();
+    this.facade.setPlanCampaignInput(value ?? '');
+  }
+
+  protected addPromoOption(): void {
+    this.markChanged();
+    this.facade.addPlanPromoOption();
+  }
+
+  protected removePromoOption(key: number): void {
+    this.markChanged();
+    this.facade.removePlanPromoOption(key);
+  }
+
+  protected updatePromoOption(key: number, field: 'precio' | 'meses', value: string): void {
+    this.markChanged();
+    this.facade.updatePlanPromoOption(key, field, value);
   }
 
   protected setSpeedMode(promotional: boolean): void {
