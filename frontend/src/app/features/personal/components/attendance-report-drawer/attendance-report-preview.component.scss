@@ -1,5 +1,8 @@
 :host {
-  display: block;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   container-type: inline-size;
   border: 1px solid var(--drawer-line);
   border-radius: 10px;
@@ -10,6 +13,13 @@
   --p-datatable-row-background: var(--drawer-panel);
   --p-datatable-row-color: var(--drawer-ink);
   --p-datatable-body-cell-border-color: var(--drawer-line);
+}
+
+:host > p-table {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
 }
 
 .column-headings th {

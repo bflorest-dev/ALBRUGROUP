@@ -5,6 +5,7 @@ import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
@@ -32,13 +33,17 @@ public class ReporteAsistenciaExcelService {
 
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final double MINUTOS_POR_DIA = 24 * 60;
+    private static final String FORMATO_BALANCE = "[h]\" h \"m\" min\";\"−\"[h]\" h \"m\" min\";0\" h\"";
+    private static final int COLUMNA_BALANCE_MARCACIONAL = 11;
+    private static final int COLUMNA_BALANCE_OPERACIONAL = 12;
 
     private static final String[] RESUMEN_HEADERS = {
             "Nombre", "DNI", "Categoría", "Rol",
             "Presentes", "Faltas", "Tardanzas",
             "Horas objetivo (min)", "Horas programadas (min)",
             "Horas marcacionales (min)", "Horas operativas (min)",
-            "Balance marcacional (min)", "Balance operacional (min)",
+            "Balance marcacional", "Balance operacional",
             "Días laborables", "Días con registro", "Días sin registro"
     };
 
@@ -72,6 +77,9 @@ public class ReporteAsistenciaExcelService {
 
         return outputStream -> {
             try (SXSSFWorkbook wb = new SXSSFWorkbook(100)) {
+                // Excel solo muestra duraciones negativas con el sistema 1904.
+                // Las fechas del detalle se exportan como texto dd/MM/yyyy.
+                wb.getXSSFWorkbook().getCTWorkbook().getWorkbookPr().setDate1904(true);
                 CellStyle headerStyle = crearHeaderStyle(wb);
 
                 escribirHojaResumen(wb, headerStyle, resumen.getEmpleados(), metricasPorEmpleado, infoMap);
@@ -89,6 +97,11 @@ public class ReporteAsistenciaExcelService {
                                      Map<Long, EmpleadoExportInfo> infoMap) {
         Sheet sheet = wb.createSheet("Resumen");
         sheet.createFreezePane(1, 1);
+        sheet.setAutoFilter(new CellRangeAddress(0, empleados.size(), 0, RESUMEN_HEADERS.length - 1));
+        CellStyle balanceStyle = wb.createCellStyle();
+        balanceStyle.setDataFormat(wb.createDataFormat().getFormat(FORMATO_BALANCE));
+        sheet.setDefaultColumnStyle(COLUMNA_BALANCE_MARCACIONAL, balanceStyle);
+        sheet.setDefaultColumnStyle(COLUMNA_BALANCE_OPERACIONAL, balanceStyle);
         int rowIdx = 0;
 
         Row header = sheet.createRow(rowIdx++);
@@ -96,7 +109,7 @@ public class ReporteAsistenciaExcelService {
             var cell = header.createCell(i);
             cell.setCellValue(RESUMEN_HEADERS[i]);
             cell.setCellStyle(headerStyle);
-            int ancho = i == 0 ? 45 : Math.max(13, RESUMEN_HEADERS[i].length() + 3);
+            int ancho = i == 0 ? 45 : Math.max(13, RESUMEN_HEADERS[i].length() + 5);
             sheet.setColumnWidth(i, ancho * 256);
         }
 
@@ -116,12 +129,18 @@ public class ReporteAsistenciaExcelService {
             row.createCell(col++).setCellValue(metricas.programadas());
             row.createCell(col++).setCellValue(metricas.marcacionales());
             row.createCell(col++).setCellValue(metricas.operativas());
-            row.createCell(col++).setCellValue(metricas.balanceMarcacional());
-            row.createCell(col++).setCellValue(metricas.balanceOperacional());
+            escribirBalance(row, col++, metricas.balanceMarcacional(), balanceStyle);
+            escribirBalance(row, col++, metricas.balanceOperacional(), balanceStyle);
             row.createCell(col++).setCellValue(safeInt(emp.getDiasLaborables()));
             row.createCell(col++).setCellValue(safeInt(emp.getDiasConRegistro()));
             row.createCell(col).setCellValue(safeInt(emp.getDiasSinRegistro()));
         }
+    }
+
+    private void escribirBalance(Row row, int columna, int minutos, CellStyle style) {
+        var cell = row.createCell(columna);
+        cell.setCellValue(minutos / MINUTOS_POR_DIA);
+        cell.setCellStyle(style);
     }
 
     private void escribirHojaDetalle(SXSSFWorkbook wb, CellStyle headerStyle,

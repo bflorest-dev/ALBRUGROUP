@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import type { Chart, ChartData, ChartOptions, TooltipModel } from 'chart.js';
 import { ChartModule } from 'primeng/chart';
 import { PersonalMetricasFacade } from '../../facades/personal-metricas.facade';
+import type { MetricaLead } from '../../services/personal-metricas.service';
 
 const MONTH_NAMES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -195,19 +196,46 @@ export class PersonalMetricasPanelComponent {
 
   private createTooltipLeadList(documentRef: Document, row: ReturnType<PersonalMetricasFacade['rows']>[number]): HTMLDivElement {
     const list = this.createTooltipElement(documentRef, 'div', 'metricas-tooltip-leads') as HTMLDivElement;
+    const preventasSection = this.createTooltipLeadSection(
+      documentRef,
+      'Detalle de preventas',
+      row.leads,
+      'Sin preventas en este punto'
+    );
+    const ventasSection = this.createTooltipLeadSection(
+      documentRef,
+      'Detalle de ventas',
+      row.leads.filter(lead => lead.instalada),
+      'Sin ventas en este punto'
+    );
 
-    if (!row.leads.length) {
+    list.append(preventasSection, ventasSection);
+    return list;
+  }
+
+  private createTooltipLeadSection(
+    documentRef: Document,
+    title: string,
+    leads: MetricaLead[],
+    emptyLabel: string
+  ): HTMLDivElement {
+    const section = this.createTooltipElement(documentRef, 'section', 'metricas-tooltip-section') as HTMLDivElement;
+    const heading = this.createTooltipElement(documentRef, 'div', 'metricas-tooltip-section-title');
+    heading.textContent = title;
+    section.appendChild(heading);
+
+    if (!leads.length) {
       const empty = this.createTooltipElement(
         documentRef,
         'div',
         'metricas-tooltip-lead metricas-tooltip-lead--empty'
       );
-      empty.textContent = 'Sin leads en este punto';
-      list.appendChild(empty);
-      return list;
+      empty.textContent = emptyLabel;
+      section.appendChild(empty);
+      return section;
     }
 
-    row.leads.forEach(lead => {
+    leads.forEach(lead => {
       const detail = this.createTooltipElement(documentRef, 'div', 'metricas-tooltip-lead');
       detail.textContent = [
         lead.numeroDocumento || 'Sin documento',
@@ -216,13 +244,13 @@ export class PersonalMetricasPanelComponent {
         this.formatMoney(lead.cargoFijo),
         lead.zona || 'Zona sin registrar'
       ].join(' · ');
-      list.appendChild(detail);
+      section.appendChild(detail);
     });
 
-    return list;
+    return section;
   }
 
-  private createTooltipElement(documentRef: Document, tagName: 'div' | 'span', className: string): HTMLElement {
+  private createTooltipElement(documentRef: Document, tagName: 'div' | 'span' | 'section', className: string): HTMLElement {
     const element = documentRef.createElement(tagName);
     if (className) element.className = className;
     if (this.componentScopeAttribute) element.setAttribute(this.componentScopeAttribute, '');

@@ -148,6 +148,14 @@ header p {
   scrollbar-width: thin;
 }
 
+/* En la vista previa solo se desplazan las filas. El periodo y el pie del drawer
+   permanecen visibles mientras se revisa el reporte. */
+.report-drawer--preview .drawer-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 /* Select step — controls are sticky, tree scrolls */
 .select-step {
   display: flex;
@@ -516,6 +524,14 @@ header p {
 .preview-step {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.preview-step app-attendance-report-preview {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .preview-meta {

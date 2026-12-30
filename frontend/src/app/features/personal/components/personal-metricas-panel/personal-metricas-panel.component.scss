@@ -111,7 +111,10 @@
 .metricas-tooltip-indicator { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 2px; }
 .metricas-tooltip-indicator--preventa { background: #7f7dff; }
 .metricas-tooltip-indicator--instalada { background: #31bd76; }
-.metricas-tooltip-leads { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .15); }
+.metricas-tooltip-leads { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .15); }
+.metricas-tooltip-section + .metricas-tooltip-section { padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .15); }
+.metricas-tooltip-section-title { margin-bottom: 5px; color: rgba(255, 255, 255, .68); font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.metricas-tooltip-section .metricas-tooltip-lead + .metricas-tooltip-lead { margin-top: 4px; }
 .metricas-tooltip-lead { color: rgba(255, 255, 255, .9); font-size: 10px; line-height: 1.35; overflow-wrap: anywhere; }
 .metricas-tooltip-lead--empty,
 .metricas-tooltip-lead--more { color: rgba(255, 255, 255, .62); }

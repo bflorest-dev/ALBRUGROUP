@@ -1,4 +1,10 @@
-<p-table [value]="rows()" dataKey="id" [tableStyle]="{ 'table-layout': 'fixed' }">
+<p-table
+  [value]="rows()"
+  dataKey="id"
+  [scrollable]="true"
+  scrollHeight="flex"
+  [tableStyle]="{ 'table-layout': 'fixed' }"
+>
   <ng-template #header>
     <tr class="column-headings" role="row">
       <th scope="col" class="employee-heading">Empleado</th>
