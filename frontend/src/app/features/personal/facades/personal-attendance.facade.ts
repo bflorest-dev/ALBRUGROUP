@@ -4,8 +4,7 @@ import { firstValueFrom, timeout } from 'rxjs';
 import { AttendanceService } from '../../../core/services/attendance.service';
 import { OperationalGateService } from '../../../core/services/operational-gate.service';
 import { RrhhAsistenciaService } from '../../rrhh/asistencia/services/rrhh-asistencia.service';
-import { CumplimientoDetalleDiaResponse } from '../../../shared/models/schedule/cumplimiento-response';
-import { resumirFaltasTardanzas } from '../../../shared/utils/asistencia-faltas-tardanzas';
+import { CumplimientoDetalleDiaResponse, MetricasAsistencia } from '../../../shared/models/schedule/cumplimiento-response';
 import { ReporteDiaResponse } from '../../../shared/models/schedule/reporte-dia-response';
 import {
   CrearMarcacionAdministrativaRequest,
@@ -16,33 +15,13 @@ import { TokenService } from '../../../core/services/token.service';
 
 const REQUEST_TIMEOUT_MS = 20_000;
 
-export interface PersonalAttendanceMetrics {
-  presentes: number;
-  faltas: number;
-  tardanzas: number;
-  /** Desglose de días libres (no laborables) por tipo, para el tooltip de Presentes. */
-  feriados: number;
-  descansosMedicos: number;
-  permisos: number;
-  vacaciones: number;
-  descansoBase: number;
-  /** Desglose de faltas, para el tooltip de Faltas. */
-  faltasCompletas: number;
-  faltasSinSalida: number;
-  /** Desglose de tardanzas, para el tooltip de Tardanzas. */
-  minutosRetraso: number;
-  minutosTardanza: number;
-  objetivo: number;
-  programadas: number;
-  /** Concepto 3: (salida - entrada) - almuerzo. Enfoque laxo. */
-  marcacionales: number;
-  /** Concepto 4: tiempo productivo en pantalla. Enfoque estricto. */
-  operativas: number;
-  /** Balance del empleado por marcaciones: marcacionales - programadas (dias transcurridos). */
-  balanceMarcacional: number;
-  /** Balance del empleado por tiempo productivo: operativas - programadas (dias transcurridos). */
-  balanceOperacional: number;
-}
+const EMPTY_METRICS: MetricasAsistencia = {
+  presentes: 0, faltas: 0, tardanzas: 0,
+  feriados: 0, descansosMedicos: 0, permisos: 0, vacaciones: 0, descansoBase: 0,
+  faltasCompletas: 0, faltasSinSalida: 0, minutosRetraso: 0, minutosTardanza: 0,
+  objetivo: 0, programadas: 0, marcacionales: 0, operativas: 0,
+  balanceMarcacional: 0, balanceOperacional: 0
+};
 
 @Injectable()
 export class PersonalAttendanceFacade {
@@ -73,72 +52,8 @@ export class PersonalAttendanceFacade {
     return date ? this.dayReports()[date] ?? null : null;
   });
 
-  readonly metrics = computed<PersonalAttendanceMetrics>(() => {
-    const today = this.todayValue();
-    let presentes = 0;
-    let feriados = 0;
-    let descansosMedicos = 0;
-    let permisos = 0;
-    let vacaciones = 0;
-    let descansoBase = 0;
-    let objetivo = 0;
-    let programadas = 0;
-    let marcacionales = 0;
-    let operativas = 0;
-    let balanceMarcacional = 0;
-    let balanceOperacional = 0;
-
-    for (const day of this.days()) {
-      // Schedule-service entrega AMBOS enfoques por dia; aqui sumamos los dos, sin decidir contrato.
-      const marcacionalDia = Math.max(day.minutosTrabajadosMarcacion ?? 0, 0); // concepto 3
-      const operativaDia = Math.max(day.minutosTrabajados ?? 0, 0); // concepto 4
-      const programadoDia = Math.max(day.minutosProgramadoDia ?? 0, 0);
-
-      marcacionales += marcacionalDia;
-      operativas += operativaDia;
-
-      // Objetivo (concepto 1): el backend ya entrega por dia 0 para los liberados (descanso principal,
-      // feriado, vacaciones, medico) y las horas de modalidad para laborables Y permisos/descansos
-      // secundarios (cuyas horas siguen debiendose). Por eso se suma SIEMPRE, no gateado por laborable:
-      // si no, un permiso (laborable=false) bajaria el objetivo, que es justo lo que NO debe pasar.
-      objetivo += Math.max(day.minutosObjetivoDia ?? 0, 0);
-
-      if (!day.laborable) {
-        // Desglose de dias libres por tipo (tooltip de Presentes).
-        switch (day.tipoDiaNoLaborable) {
-          case 'FERIADO': feriados += 1; break;
-          case 'DESCANSO_MEDICO': descansosMedicos += 1; break;
-          case 'PERMISO': permisos += 1; break;
-          case 'VACACIONES': vacaciones += 1; break;
-          default: descansoBase += 1; break; // descanso base / excepcion generica / tipo historico
-        }
-        continue;
-      }
-
-      programadas += programadoDia;
-
-      // Entro pero no marco salida (cierre forzado) = falta "sin salida", no presente.
-      if (!day.salidaForzada && day.horaEntradaAsistencia) presentes += 1;
-
-      // Balance del empleado = cumplido vs PROGRAMADO (su responsabilidad), solo dias ya transcurridos.
-      if (day.fecha <= today) {
-        balanceMarcacional += Math.min(marcacionalDia - programadoDia, 0);
-        balanceOperacional += Math.min(operativaDia - programadoDia, 0);
-      }
-    }
-
-    // Faltas y tardanzas: fuente compartida con Comisión Mensual.
-    const { faltas, tardanzas, faltasCompletas, faltasSinSalida, minutosRetraso, minutosTardanza } =
-      resumirFaltasTardanzas(this.days(), today);
-
-    return {
-      presentes, faltas, tardanzas,
-      feriados, descansosMedicos, permisos, vacaciones, descansoBase,
-      faltasCompletas, faltasSinSalida, minutosRetraso, minutosTardanza,
-      objetivo, programadas,
-      marcacionales, operativas, balanceMarcacional, balanceOperacional
-    };
-  });
+  private readonly loadedMetrics = signal(EMPTY_METRICS);
+  readonly metrics = this.loadedMetrics.asReadonly();
 
   async initialize(employeeId: number): Promise<void> {
     if (employeeId === this.employeeId && this.days().length) return;
@@ -316,6 +231,7 @@ export class PersonalAttendanceFacade {
 
     if (!this.canDisplayOperationalData()) {
       this.days.set([]);
+      this.loadedMetrics.set(EMPTY_METRICS);
       this.error.set(this.blockedMessage());
       return;
     }
@@ -339,7 +255,9 @@ export class PersonalAttendanceFacade {
           .pipe(timeout(REQUEST_TIMEOUT_MS))
       );
       if (sequence === this.loadSequence && employeeId === this.employeeId) {
-        this.days.set(response.empleados.find((item) => item.idEmpleado === employeeId)?.dias ?? []);
+        const employee = response.empleados.find((item) => item.idEmpleado === employeeId);
+        this.days.set(employee?.dias ?? []);
+        this.loadedMetrics.set(employee?.metricas ?? EMPTY_METRICS);
       }
     } catch (error) {
       if (sequence === this.loadSequence && employeeId === this.employeeId) {
@@ -355,6 +273,7 @@ export class PersonalAttendanceFacade {
   private resetViewState(): void {
     this.loadSequence += 1;
     this.days.set([]);
+    this.loadedMetrics.set(EMPTY_METRICS);
     this.isLoading.set(false);
     this.error.set('');
     this.expandedDay.set(null);
@@ -378,8 +297,4 @@ export class PersonalAttendanceFacade {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   }
 
-  private todayValue(): string {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  }
 }

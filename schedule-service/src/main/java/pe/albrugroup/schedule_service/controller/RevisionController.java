@@ -18,6 +18,7 @@ import pe.albrugroup.schedule_service.entity.request.asistencia.ExportReporteAsi
 import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDetalleResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoResumenResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.EstadoMonitorResponse;
+import pe.albrugroup.schedule_service.entity.response.asistencia.MetricasAsistenciaResponse;
 import pe.albrugroup.schedule_service.service.ReporteAsistenciaExcelService;
 import pe.albrugroup.schedule_service.usecase.IAsistencia;
 
@@ -42,6 +43,16 @@ public class RevisionController {
     @PreAuthorize("hasAuthority('READ_ASISTENCIAS_CUMPLIMIENTO')")
     public ResponseEntity<CumplimientoDetalleResponse> getCumplimientoDetalle(@Valid @RequestBody ConsultaCumplimientoRequest request) {
         return ResponseEntity.ok(asistenciaService.getCumplimientoDetalle(request));
+    }
+
+    public record MetricasEmpleado(Long idEmpleado, MetricasAsistenciaResponse metricas) {}
+
+    @PostMapping("/cumplimiento/metricas")
+    @PreAuthorize("hasAuthority('READ_ASISTENCIAS_CUMPLIMIENTO')")
+    public List<MetricasEmpleado> getMetricas(@Valid @RequestBody ConsultaCumplimientoRequest request) {
+        return asistenciaService.getCumplimientoDetalle(request).getEmpleados().stream()
+                .map(empleado -> new MetricasEmpleado(empleado.getIdEmpleado(), empleado.getMetricas()))
+                .toList();
     }
 
     @PostMapping("/cumplimiento/export-excel")

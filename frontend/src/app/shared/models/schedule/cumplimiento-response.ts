@@ -76,8 +76,33 @@ export interface TramoAsistenciaResponse {
   creadoPor: number | null;
 }
 
-export interface CumplimientoDetalleEmpleadoResponse {
+export interface MetricasAsistencia {
+  presentes: number;
+  faltas: number;
+  tardanzas: number;
+  feriados: number;
+  descansosMedicos: number;
+  permisos: number;
+  vacaciones: number;
+  descansoBase: number;
+  faltasCompletas: number;
+  faltasSinSalida: number;
+  minutosRetraso: number;
+  minutosTardanza: number;
+  objetivo: number;
+  programadas: number;
+  marcacionales: number;
+  operativas: number;
+  balanceMarcacional: number;
+  balanceOperacional: number;
+}
+
+export interface MetricasAsistenciaEmpleado {
   idEmpleado: number;
+  metricas: MetricasAsistencia;
+}
+
+export interface CumplimientoDetalleEmpleadoResponse extends MetricasAsistenciaEmpleado {
   dias: CumplimientoDetalleDiaResponse[];
 }
 

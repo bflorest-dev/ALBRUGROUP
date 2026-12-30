@@ -5,7 +5,7 @@ import { API_CONSTANTS } from '../../../core/constants/api.constants';
 import { ConsultaCumplimientoRequest } from '../../../shared/models/schedule/consulta-cumplimiento-request';
 import {
   CumplimientoDetalleResponse,
-  CumplimientoResumenResponse
+  MetricasAsistenciaEmpleado
 } from '../../../shared/models/schedule/cumplimiento-response';
 
 export interface EmpleadoExportInfo {
@@ -27,8 +27,8 @@ export class ReporteAsistenciaService {
   private readonly http = inject(HttpClient);
   private readonly revisionUrl = `${API_CONSTANTS.gatewayBaseUrl}/schedule/revision/asistencia`;
 
-  getCumplimientoResumen(request: ConsultaCumplimientoRequest): Observable<CumplimientoResumenResponse> {
-    return this.http.post<CumplimientoResumenResponse>(`${this.revisionUrl}/cumplimiento/resumen`, request);
+  getMetricas(request: ConsultaCumplimientoRequest): Observable<MetricasAsistenciaEmpleado[]> {
+    return this.http.post<MetricasAsistenciaEmpleado[]>(`${this.revisionUrl}/cumplimiento/metricas`, request);
   }
 
   getCumplimientoDetalle(request: ConsultaCumplimientoRequest): Observable<CumplimientoDetalleResponse> {

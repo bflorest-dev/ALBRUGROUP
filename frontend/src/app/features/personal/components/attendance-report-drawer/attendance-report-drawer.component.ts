@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
 import { PersonalDirectoryRow } from '../../facades/personal-workspace.facade';
 import {
   EmpleadoExportInfo,
@@ -7,7 +8,8 @@ import {
   ReporteAsistenciaService
 } from '../../services/reporte-asistencia.service';
 import { ConsultaCumplimientoRequest } from '../../../../shared/models/schedule/consulta-cumplimiento-request';
-import { CumplimientoResumenEmpleadoResponse } from '../../../../shared/models/schedule/cumplimiento-response';
+import { MetricasAsistenciaEmpleado } from '../../../../shared/models/schedule/cumplimiento-response';
+import { AttendanceReportPreviewComponent } from './attendance-report-preview.component';
 
 type DrawerStep = 'select' | 'period' | 'preview';
 
@@ -29,7 +31,7 @@ const EXCLUDED_NAMES = new Set(['GTR01 GTR01']);
 
 @Component({
   selector: 'app-attendance-report-drawer',
-  imports: [FormsModule],
+  imports: [FormsModule, AttendanceReportPreviewComponent],
   templateUrl: './attendance-report-drawer.component.html',
   styleUrl: './attendance-report-drawer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -57,7 +59,7 @@ export class AttendanceReportDrawerComponent {
   protected readonly exporting = signal(false);
   protected readonly errorMessage = signal('');
 
-  protected readonly resumenData = signal<CumplimientoResumenEmpleadoResponse[]>([]);
+  protected readonly resumenData = signal<MetricasAsistenciaEmpleado[]>([]);
 
   private readonly eligibleRows = computed(() => {
     return this.employees().filter((row) => {
@@ -138,10 +140,14 @@ export class AttendanceReportDrawerComponent {
     return this.employees().filter((r) => ids.has(r.employee.idEmpleado));
   });
 
-  protected readonly resumenByEmployee = computed(() => {
-    const map = new Map<number, CumplimientoResumenEmpleadoResponse>();
-    for (const r of this.resumenData()) map.set(r.idEmpleado, r);
-    return map;
+  protected readonly previewRows = computed(() => {
+    const metricsByEmployee = new Map(this.resumenData().map((item) => [item.idEmpleado, item.metricas]));
+    return this.selectedRows().map(({ employee }) => ({
+      id: employee.idEmpleado,
+      nombre: `${employee.apellidos}, ${employee.nombres}`,
+      documento: employee.numeroDocumento ?? '',
+      metricas: metricsByEmployee.get(employee.idEmpleado)
+    }));
   });
 
   protected requestClose(): void {
@@ -237,10 +243,7 @@ export class AttendanceReportDrawerComponent {
         desde: this.desde(),
         hasta: this.hasta()
       };
-      const res = await new Promise<import('../../../../shared/models/schedule/cumplimiento-response').CumplimientoResumenResponse>((resolve, reject) => {
-        this.reportService.getCumplimientoResumen(request).subscribe({ next: resolve, error: reject });
-      });
-      this.resumenData.set(res.empleados);
+      this.resumenData.set(await firstValueFrom(this.reportService.getMetricas(request)));
       this.step.set('preview');
     } catch {
       this.errorMessage.set('Error al generar el reporte. Intenta nuevamente.');
@@ -317,17 +320,9 @@ export class AttendanceReportDrawerComponent {
   }
 
   private formatDate(d: Date): string {
-    return d.toISOString().slice(0, 10);
-  }
-
-  protected formatMinutes(value: number | undefined | null): string {
-    if (value == null) return '-';
-    const negative = value < 0;
-    const abs = Math.abs(value);
-    const h = Math.floor(abs / 60);
-    const m = abs % 60;
-    const formatted = h > 0 ? `${h}h ${m}m` : `${m}m`;
-    return negative ? `−${formatted}` : formatted;
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${month}-${day}`;
   }
 
   private categoryLabel(cat: string): string {

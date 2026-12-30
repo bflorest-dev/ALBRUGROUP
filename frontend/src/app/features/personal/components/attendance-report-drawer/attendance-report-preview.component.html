@@ -1,0 +1,29 @@
+<p-table [value]="rows()" dataKey="id" [tableStyle]="{ 'table-layout': 'fixed' }">
+  <ng-template #header>
+    <tr class="column-headings" role="row">
+      <th scope="col" class="employee-heading">Empleado</th>
+      @for (column of columns; track column.key) {
+        <th scope="col" [class.count]="column.kind === 'count'" [class.balance]="column.kind === 'balance'">
+          {{ column.label }}
+        </th>
+      }
+    </tr>
+  </ng-template>
+  <ng-template #body let-row>
+    <tr class="employee-row" role="row">
+      <th scope="row" role="rowheader" class="employee">
+        {{ row.nombre }}
+        <small>{{ row.documento }}</small>
+      </th>
+      @for (column of columns; track column.key) {
+        @let value = row.metricas?.[column.key];
+        <td role="cell" class="metric" [class.balance]="column.kind === 'balance'">
+          <span class="metric-label" aria-hidden="true">{{ column.label }}</span>
+          <strong [class.negative]="column.kind === 'balance' && value < 0">
+            {{ column.kind === 'count' ? (value ?? '—') : formatDuration(value) }}
+          </strong>
+        </td>
+      }
+    </tr>
+  </ng-template>
+</p-table>

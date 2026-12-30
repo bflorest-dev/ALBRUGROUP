@@ -16,9 +16,8 @@ export interface FaltasTardanzas {
 }
 
 /**
- * Fuente única para faltas y tardanzas a partir del detalle diario de cumplimiento
- * (POST /schedule/revision/asistencia/cumplimiento/detalle). La usan el drawer de Personal y
- * Comisión Mensual: si cambia una regla aquí, cambia en ambos.
+ * Desglose de faltas y tardanzas a partir del detalle diario de cumplimiento para Comisión Mensual.
+ * Mantiene el criterio de MetricasAsistenciaResponse en schedule-service.
  * Los días no laborables (descanso, feriado, permiso, vacaciones, descanso médico) no cuentan.
  * El día de hoy sin entrada todavía no es falta.
  */

@@ -17,4 +17,5 @@ public class CumplimientoDetalleEmpleadoResponse {
 
     private Long idEmpleado;
     private List<CumplimientoDetalleDiaResponse> dias;
+    private MetricasAsistenciaResponse metricas;
 }

@@ -60,10 +60,18 @@ describe('PersonalAttendanceFacade', () => {
     return TestBed.inject(PersonalAttendanceFacade);
   }
 
-  it('carga el mes y deriva métricas sin convertir el balance en positivo', async () => {
+  it('carga el mes y usa las métricas y los dos balances devueltos por el backend', async () => {
+    const metricas = {
+      presentes: 1, faltas: 1, tardanzas: 1,
+      feriados: 0, descansosMedicos: 0, permisos: 0, vacaciones: 0, descansoBase: 1,
+      faltasCompletas: 1, faltasSinSalida: 0, minutosRetraso: 10, minutosTardanza: 6,
+      objetivo: 1080, programadas: 1080,
+      marcacionales: 480, operativas: 450,
+      balanceMarcacional: -600, balanceOperacional: -630
+    };
     const reviewService = {
       getCumplimientoDetalle: vi.fn(() => of({
-        empleados: [{ idEmpleado: 42, dias: [
+        empleados: [{ idEmpleado: 42, metricas, dias: [
           day({ fecha: '2026-09-01' }),
           day({ fecha: '2026-09-02', horaEntradaAsistencia: null, horaSalidaAsistencia: null, tardanza: false, minutosBalance: 0, minutosTrabajados: 0, minutosTrabajadosMarcacion: 0 }),
           day({ fecha: '2026-09-03', laborable: false, horaEntradaAsistencia: null, horaSalidaAsistencia: null, minutosBalance: 0, minutosObjetivoDia: 0, minutosTrabajados: 0, minutosTrabajadosMarcacion: 0 })
@@ -75,15 +83,7 @@ describe('PersonalAttendanceFacade', () => {
     await facade.initialize(42);
 
     expect(facade.days()).toHaveLength(3);
-    // Schedule-service entrega ambos enfoques; el facade suma los dos y sus dos balances, sin decidir contrato.
-    expect(facade.metrics()).toEqual({
-      presentes: 1, faltas: 1, tardanzas: 1,
-      feriados: 0, descansosMedicos: 0, permisos: 0, vacaciones: 0, descansoBase: 1,
-      faltasCompletas: 1, faltasSinSalida: 0, minutosRetraso: 10, minutosTardanza: 6,
-      objetivo: 1080, programadas: 1080,
-      marcacionales: 480, operativas: 450,
-      balanceMarcacional: -600, balanceOperacional: -630
-    });
+    expect(facade.metrics()).toEqual(metricas);
   });
 
   it('recarga el mes al volver a abrir la pestaña del mismo empleado', async () => {

@@ -1,0 +1,85 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  border: 1px solid var(--drawer-line);
+  border-radius: 10px;
+  background: var(--drawer-panel);
+  --p-datatable-header-cell-background: var(--drawer-bg);
+  --p-datatable-header-cell-color: var(--drawer-muted);
+  --p-datatable-header-cell-border-color: var(--drawer-line);
+  --p-datatable-row-background: var(--drawer-panel);
+  --p-datatable-row-color: var(--drawer-ink);
+  --p-datatable-body-cell-border-color: var(--drawer-line);
+}
+
+.column-headings th {
+  padding: 10px 5px;
+  font-size: .75rem;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.column-headings .employee-heading {
+  width: 20%;
+  padding-inline: 12px;
+  text-align: start;
+}
+
+.column-headings .count { width: 7%; }
+
+.column-headings .balance {
+  width: 11%;
+  color: var(--drawer-ink);
+}
+
+.employee, .metric {
+  padding: 10px 5px;
+  border-bottom: 1px solid var(--drawer-line);
+  font-size: .8125rem;
+}
+
+.employee {
+  padding-inline: 12px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.employee small {
+  display: block;
+  color: var(--drawer-muted);
+  font-weight: 400;
+}
+
+.metric { text-align: center; }
+.metric strong { font-weight: 500; font-variant-numeric: tabular-nums; }
+.metric.balance strong { font-weight: 700; }
+.metric strong.negative { color: var(--drawer-danger); }
+.metric-label { display: none; }
+.employee-row:last-child :is(.employee, .metric) { border-bottom: 0; }
+
+@container (width < 930px) {
+  .column-headings {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .employee-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 6px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--drawer-line);
+  }
+
+  .employee-row:last-child { border-bottom: 0; }
+  .employee { grid-column: 1 / -1; }
+  .employee, .metric { border: 0; text-align: start; padding: 6px 0; }
+  .metric-label { display: block; color: var(--drawer-muted); font-size: .75rem; }
+}
+
+@container (width < 360px) {
+  .employee-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

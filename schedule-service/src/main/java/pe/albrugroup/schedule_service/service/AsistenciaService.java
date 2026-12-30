@@ -31,6 +31,7 @@ import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDet
 import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDetalleEmpleadoResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDetalleResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoResumenEmpleadoResponse;
+import pe.albrugroup.schedule_service.entity.response.asistencia.MetricasAsistenciaResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoResumenResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.DetalleAsistenciaResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.EstadoMonitorResponse;
@@ -334,6 +335,7 @@ public class AsistenciaService implements IAsistencia {
     @Transactional(readOnly = true)
     public CumplimientoDetalleResponse getCumplimientoDetalle(ConsultaCumplimientoRequest request) {
         ConsultaRangoNormalizada consulta = normalizarConsultaCumplimiento(request);
+        LocalDate hoy = OperationalDateTime.today();
         Map<Long, Map<LocalDate, Asistencia>> asistenciasPorEmpleado = cargarAsistenciasPorEmpleado(consulta.empleadoIds(), consulta.desde(), consulta.hasta());
 
         List<CumplimientoDetalleEmpleadoResponse> empleados = consulta.empleadoIds().stream()
@@ -341,7 +343,8 @@ public class AsistenciaService implements IAsistencia {
                         idEmpleado,
                         consulta.desde(),
                         consulta.hasta(),
-                        asistenciasPorEmpleado.getOrDefault(idEmpleado, Map.of())
+                        asistenciasPorEmpleado.getOrDefault(idEmpleado, Map.of()),
+                        hoy
                 ))
                 .toList();
 
@@ -364,7 +367,8 @@ public class AsistenciaService implements IAsistencia {
         LocalDate desde = periodo.atDay(1);
         LocalDate hasta = periodo.atEndOfMonth();
         Map<Long, Map<LocalDate, Asistencia>> asistencias = cargarAsistenciasPorEmpleado(List.of(idEmpleado), desde, hasta);
-        return construirDetalleCumplimientoEmpleado(idEmpleado, desde, hasta, asistencias.getOrDefault(idEmpleado, Map.of()));
+        return construirDetalleCumplimientoEmpleado(idEmpleado, desde, hasta,
+                asistencias.getOrDefault(idEmpleado, Map.of()), OperationalDateTime.today());
     }
 
     @Override
@@ -969,7 +973,8 @@ public class AsistenciaService implements IAsistencia {
             Long idEmpleado,
             LocalDate desde,
             LocalDate hasta,
-            Map<LocalDate, Asistencia> asistenciasPorFecha
+            Map<LocalDate, Asistencia> asistenciasPorFecha,
+            LocalDate hoy
     ) {
         Map<Long, List<AsistenciaTramo>> tramosPorAsistencia = cargarTramosPorAsistencia(asistenciasPorFecha.values());
         List<CumplimientoDetalleDiaResponse> dias = new ArrayList<>();
@@ -981,6 +986,7 @@ public class AsistenciaService implements IAsistencia {
         return CumplimientoDetalleEmpleadoResponse.builder()
                 .idEmpleado(idEmpleado)
                 .dias(dias)
+                .metricas(MetricasAsistenciaResponse.desdeDias(dias, hoy))
                 .build();
     }
 

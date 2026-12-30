@@ -1,6 +1,6 @@
 @if (visible()) {
   <button class="report-scrim" type="button" aria-label="Cerrar reporte" (click)="requestClose()"></button>
-  <aside class="report-drawer" role="dialog" aria-modal="true" aria-label="Reporte de asistencias" [attr.data-theme]="theme()">
+  <aside class="report-drawer" [class.report-drawer--preview]="step() === 'preview'" role="dialog" aria-modal="true" aria-label="Reporte de asistencias" [attr.data-theme]="theme()">
     <header>
       <div>
         <h2>Reporte de asistencias</h2>
@@ -8,7 +8,6 @@
           @switch (step()) {
             @case ('select') { Selecciona los empleados a incluir en el reporte. }
             @case ('period') { Define el periodo de tiempo a evaluar. }
-            @case ('preview') { Resumen del reporte generado. }
           }
         </p>
       </div>
@@ -157,41 +156,7 @@
               <span><strong>Empleados:</strong> {{ selectedCount() }}</span>
             </div>
 
-            <div class="preview-table-wrap">
-              <table class="preview-table">
-                <thead>
-                  <tr>
-                    <th class="th-left">Empleado</th>
-                    <th class="th-center">DNI</th>
-                    <th class="th-center">Tardanzas</th>
-                    <th class="th-center">Faltas</th>
-                    <th class="th-center"><span>Días</span><span>laborables</span></th>
-                    <th class="th-center"><span>Con</span><span>registro</span></th>
-                    <th class="th-center"><span>Sin</span><span>registro</span></th>
-                    <th class="th-center"><span>Horas</span><span>objetivo</span></th>
-                    <th class="th-center"><span>Horas</span><span>trabajadas</span></th>
-                    <th class="th-center">Balance</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of selectedRows(); track row.employee.idEmpleado) {
-                    @let resumen = resumenByEmployee().get(row.employee.idEmpleado);
-                    <tr>
-                      <td class="emp-name">{{ row.employee.apellidos }}, {{ row.employee.nombres }}</td>
-                      <td class="td-center">{{ row.employee.numeroDocumento }}</td>
-                      <td class="td-center td-highlight">{{ resumen?.cantidadTardanzas ?? '-' }}</td>
-                      <td class="td-center td-highlight">{{ resumen?.cantidadFaltas ?? '-' }}</td>
-                      <td class="td-center">{{ resumen?.diasLaborables ?? '-' }}</td>
-                      <td class="td-center">{{ resumen?.diasConRegistro ?? '-' }}</td>
-                      <td class="td-center">{{ resumen?.diasSinRegistro ?? '-' }}</td>
-                      <td class="td-center">{{ formatMinutes(resumen?.minutosObjetivo) }}</td>
-                      <td class="td-center">{{ formatMinutes(resumen?.minutosTrabajados) }}</td>
-                      <td class="td-center" [class.negative]="(resumen?.minutosBalance ?? 0) < 0">{{ formatMinutes(resumen?.minutosBalance) }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+            <app-attendance-report-preview [rows]="previewRows()" />
 
             @if (errorMessage()) {
               <div class="error-banner">

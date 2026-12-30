@@ -16,6 +16,7 @@ import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDet
 import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDetalleResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoResumenEmpleadoResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoResumenResponse;
+import pe.albrugroup.schedule_service.entity.response.asistencia.MetricasAsistenciaResponse;
 import pe.albrugroup.schedule_service.usecase.IAsistencia;
 
 import java.time.LocalTime;
@@ -34,9 +35,11 @@ public class ReporteAsistenciaExcelService {
 
     private static final String[] RESUMEN_HEADERS = {
             "Nombre", "DNI", "Categoría", "Rol",
-            "Tardanzas", "Faltas",
-            "Días laborables", "Días con registro", "Días sin registro",
-            "Min. objetivo", "Min. trabajados", "Min. balance"
+            "Presentes", "Faltas", "Tardanzas",
+            "Horas objetivo (min)", "Horas programadas (min)",
+            "Horas marcacionales (min)", "Horas operativas (min)",
+            "Balance marcacional (min)", "Balance operacional (min)",
+            "Días laborables", "Días con registro", "Días sin registro"
     };
 
     private static final String[] DETALLE_HEADERS = {
@@ -60,6 +63,9 @@ public class ReporteAsistenciaExcelService {
 
         CumplimientoResumenResponse resumen = asistenciaService.getCumplimientoResumen(consulta);
         CumplimientoDetalleResponse detalle = asistenciaService.getCumplimientoDetalle(consulta);
+        Map<Long, MetricasAsistenciaResponse> metricasPorEmpleado = detalle.getEmpleados().stream()
+                .collect(Collectors.toMap(CumplimientoDetalleEmpleadoResponse::getIdEmpleado,
+                        CumplimientoDetalleEmpleadoResponse::getMetricas));
 
         Map<Long, EmpleadoExportInfo> infoMap = request.getEmpleados().stream()
                 .collect(Collectors.toMap(EmpleadoExportInfo::getId, Function.identity()));
@@ -68,7 +74,7 @@ public class ReporteAsistenciaExcelService {
             try (SXSSFWorkbook wb = new SXSSFWorkbook(100)) {
                 CellStyle headerStyle = crearHeaderStyle(wb);
 
-                escribirHojaResumen(wb, headerStyle, resumen.getEmpleados(), infoMap);
+                escribirHojaResumen(wb, headerStyle, resumen.getEmpleados(), metricasPorEmpleado, infoMap);
                 escribirHojaDetalle(wb, headerStyle, detalle.getEmpleados(), infoMap);
 
                 wb.write(outputStream);
@@ -79,8 +85,10 @@ public class ReporteAsistenciaExcelService {
 
     private void escribirHojaResumen(SXSSFWorkbook wb, CellStyle headerStyle,
                                      List<CumplimientoResumenEmpleadoResponse> empleados,
+                                     Map<Long, MetricasAsistenciaResponse> metricasPorEmpleado,
                                      Map<Long, EmpleadoExportInfo> infoMap) {
         Sheet sheet = wb.createSheet("Resumen");
+        sheet.createFreezePane(1, 1);
         int rowIdx = 0;
 
         Row header = sheet.createRow(rowIdx++);
@@ -88,24 +96,31 @@ public class ReporteAsistenciaExcelService {
             var cell = header.createCell(i);
             cell.setCellValue(RESUMEN_HEADERS[i]);
             cell.setCellStyle(headerStyle);
+            int ancho = i == 0 ? 45 : Math.max(13, RESUMEN_HEADERS[i].length() + 3);
+            sheet.setColumnWidth(i, ancho * 256);
         }
 
         for (CumplimientoResumenEmpleadoResponse emp : empleados) {
             EmpleadoExportInfo info = infoMap.get(emp.getIdEmpleado());
+            MetricasAsistenciaResponse metricas = metricasPorEmpleado.get(emp.getIdEmpleado());
             Row row = sheet.createRow(rowIdx++);
             int col = 0;
             row.createCell(col++).setCellValue(info != null ? info.getNombre() : String.valueOf(emp.getIdEmpleado()));
             row.createCell(col++).setCellValue(info != null ? safe(info.getDni()) : "");
             row.createCell(col++).setCellValue(info != null ? safe(info.getCategoria()) : "");
             row.createCell(col++).setCellValue(info != null ? safe(info.getRol()) : "");
-            row.createCell(col++).setCellValue(safeInt(emp.getCantidadTardanzas()));
-            row.createCell(col++).setCellValue(safeInt(emp.getCantidadFaltas()));
+            row.createCell(col++).setCellValue(metricas.presentes());
+            row.createCell(col++).setCellValue(metricas.faltas());
+            row.createCell(col++).setCellValue(metricas.tardanzas());
+            row.createCell(col++).setCellValue(metricas.objetivo());
+            row.createCell(col++).setCellValue(metricas.programadas());
+            row.createCell(col++).setCellValue(metricas.marcacionales());
+            row.createCell(col++).setCellValue(metricas.operativas());
+            row.createCell(col++).setCellValue(metricas.balanceMarcacional());
+            row.createCell(col++).setCellValue(metricas.balanceOperacional());
             row.createCell(col++).setCellValue(safeInt(emp.getDiasLaborables()));
             row.createCell(col++).setCellValue(safeInt(emp.getDiasConRegistro()));
-            row.createCell(col++).setCellValue(safeInt(emp.getDiasSinRegistro()));
-            row.createCell(col++).setCellValue(safeInt(emp.getMinutosObjetivo()));
-            row.createCell(col++).setCellValue(safeInt(emp.getMinutosTrabajados()));
-            row.createCell(col).setCellValue(safeInt(emp.getMinutosBalance()));
+            row.createCell(col).setCellValue(safeInt(emp.getDiasSinRegistro()));
         }
     }
 
