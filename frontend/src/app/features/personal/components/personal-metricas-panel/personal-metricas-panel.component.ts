@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, untracked } from '@angular/core';
 import type { Chart, ChartData, ChartOptions, TooltipModel } from 'chart.js';
 import { ChartModule } from 'primeng/chart';
 import { PersonalMetricasFacade } from '../../facades/personal-metricas.facade';
@@ -22,6 +22,12 @@ export class PersonalMetricasPanelComponent {
   protected readonly facade = inject(PersonalMetricasFacade);
   private readonly hostElement = inject(ElementRef<HTMLElement>);
   private readonly componentScopeAttribute = this.findComponentScopeAttribute();
+  private tooltipElement?: HTMLDivElement;
+  private tooltipRow?: ReturnType<PersonalMetricasFacade['rows']>[number];
+  private pinnedTooltipIndex: number | null = null;
+  private tooltipCanvas?: HTMLCanvasElement;
+  private hideTooltipTimer?: ReturnType<typeof setTimeout>;
+  private tooltipDocument?: Document;
 
   protected readonly chartData = computed<ChartData<'line'>>(() => {
     const rows = this.facade.rows();
@@ -64,6 +70,20 @@ export class PersonalMetricasPanelComponent {
     responsive: true,
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
+    onClick: (_event, active, chart) => {
+      const index = active[0]?.index;
+      if (index === undefined) return;
+      if (this.pinnedTooltipIndex === index) {
+        this.hideTooltip();
+        return;
+      }
+      this.pinnedTooltipIndex = index;
+      queueMicrotask(() => {
+        if (chart.tooltip && this.pinnedTooltipIndex === index) {
+          this.renderExternalTooltip({ chart, tooltip: chart.tooltip as unknown as TooltipModel<'line'> });
+        }
+      });
+    },
     animation: { duration: 220 },
     layout: { padding: { top: 6, right: 8, bottom: 0, left: 0 } },
     plugins: {
@@ -89,6 +109,14 @@ export class PersonalMetricasPanelComponent {
   };
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.hideTooltip();
+      this.tooltipDocument?.removeEventListener('scroll', this.onDocumentScroll, true);
+      this.tooltipDocument?.removeEventListener('pointerdown', this.onDocumentPointerDown, true);
+      this.tooltipDocument?.removeEventListener('keydown', this.onDocumentKeyDown, true);
+      this.tooltipDocument?.defaultView?.removeEventListener('resize', this.onWindowResize);
+      this.tooltipElement?.remove();
+    });
     effect(() => {
       const employeeId = this.employeeId();
       untracked(() => {
@@ -121,45 +149,111 @@ export class PersonalMetricasPanelComponent {
 
   private renderExternalTooltip(context: { chart: Chart; tooltip: TooltipModel<'line'> }): void {
     const { chart, tooltip } = context;
-    const parent = chart.canvas.parentElement;
-    if (!parent) return;
-
     const documentRef = chart.canvas.ownerDocument;
-    let tooltipElement = parent.querySelector<HTMLDivElement>('.metricas-chart-tooltip');
-    if (!tooltipElement) {
-      tooltipElement = this.createTooltipElement(documentRef, 'div', 'metricas-chart-tooltip') as HTMLDivElement;
-      tooltipElement.setAttribute('role', 'tooltip');
-      tooltipElement.setAttribute('aria-hidden', 'true');
-      parent.appendChild(tooltipElement);
-    }
-
     if (tooltip.opacity === 0) {
-      tooltipElement.style.opacity = '0';
-      tooltipElement.setAttribute('aria-hidden', 'true');
+      if (this.pinnedTooltipIndex === null) this.scheduleTooltipHide();
       return;
     }
 
-    const row = this.facade.rows()[tooltip.dataPoints[0]?.dataIndex ?? -1];
+    const index = tooltip.dataPoints[0]?.dataIndex ?? -1;
+    if (this.pinnedTooltipIndex !== null && this.pinnedTooltipIndex !== index) return;
+    const row = this.facade.rows()[index];
     if (!row) return;
-
-    tooltipElement.replaceChildren(
-      this.createTooltipSummary(documentRef, row),
-      this.createTooltipLeadList(documentRef, row)
-    );
-    tooltipElement.style.opacity = '1';
+    this.cancelTooltipHide();
+    const tooltipElement = this.getTooltipElement(documentRef);
+    this.tooltipCanvas = chart.canvas;
+    if (this.tooltipRow !== row) {
+      tooltipElement.replaceChildren(
+        this.createTooltipSummary(documentRef, row),
+        this.createTooltipLeadList(documentRef, row)
+      );
+      tooltipElement.scrollTop = 0;
+      this.tooltipRow = row;
+    }
+    tooltipElement.style.visibility = 'visible';
     tooltipElement.setAttribute('aria-hidden', 'false');
 
     const canvasRect = chart.canvas.getBoundingClientRect();
-    const parentRect = parent.getBoundingClientRect();
-    const caretX = tooltip.caretX + canvasRect.left - parentRect.left;
-    const caretY = tooltip.caretY + canvasRect.top - parentRect.top;
-    const parentWidth = parent.clientWidth;
-    const halfWidth = Math.min(210, Math.max(80, parentWidth / 2 - 12));
-    const left = Math.max(halfWidth, Math.min(caretX, parentWidth - halfWidth));
-    const placeAbove = caretY > tooltipElement.offsetHeight + 20;
+    const caretX = tooltip.caretX + canvasRect.left;
+    const caretY = tooltip.caretY + canvasRect.top;
+    const viewportWidth = documentRef.documentElement.clientWidth;
+    const viewportHeight = documentRef.documentElement.clientHeight;
+    const margin = 12;
+    const width = tooltipElement.offsetWidth;
+    const height = tooltipElement.offsetHeight;
+    const left = Math.max(margin, Math.min(caretX - width / 2, viewportWidth - width - margin));
+    const above = caretY - height - 14;
+    const below = caretY + 14;
+    const preferredTop = above >= margin ? above : below;
+    const top = Math.max(margin, Math.min(preferredTop, viewportHeight - height - margin));
     tooltipElement.style.left = `${left}px`;
-    tooltipElement.style.top = `${placeAbove ? caretY - tooltipElement.offsetHeight - 14 : caretY + 18}px`;
-    tooltipElement.dataset['placement'] = placeAbove ? 'above' : 'below';
+    tooltipElement.style.top = `${top}px`;
+  }
+
+  private getTooltipElement(documentRef: Document): HTMLDivElement {
+    if (this.tooltipElement) return this.tooltipElement;
+    const element = this.createTooltipElement(documentRef, 'div', 'metricas-chart-tooltip') as HTMLDivElement;
+    element.setAttribute('role', 'region');
+    element.setAttribute('aria-label', 'Detalle del día');
+    element.setAttribute('aria-hidden', 'true');
+    element.tabIndex = 0;
+    element.addEventListener('mouseenter', () => this.cancelTooltipHide());
+    element.addEventListener('mouseleave', () => this.scheduleTooltipHide());
+    element.addEventListener('focusin', () => this.cancelTooltipHide());
+    element.addEventListener('focusout', () => this.scheduleTooltipHide());
+    element.addEventListener('keydown', event => {
+      if (event.key === 'Escape') this.hideTooltip();
+    });
+    documentRef.body.appendChild(element);
+    this.tooltipElement = element;
+    this.tooltipDocument = documentRef;
+    documentRef.addEventListener('scroll', this.onDocumentScroll, true);
+    documentRef.addEventListener('pointerdown', this.onDocumentPointerDown, true);
+    documentRef.addEventListener('keydown', this.onDocumentKeyDown, true);
+    documentRef.defaultView?.addEventListener('resize', this.onWindowResize);
+    return element;
+  }
+
+  private readonly onDocumentScroll = (event: Event): void => {
+    if (event.target !== this.tooltipElement) this.hideTooltip();
+  };
+
+  private readonly onWindowResize = (): void => this.hideTooltip();
+
+  private readonly onDocumentPointerDown = (event: Event): void => {
+    const target = event.target as Node | null;
+    if (this.pinnedTooltipIndex !== null && target && target !== this.tooltipCanvas && !this.tooltipElement?.contains(target)) {
+      this.hideTooltip();
+    }
+  };
+
+  private readonly onDocumentKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') this.hideTooltip();
+  };
+
+  private cancelTooltipHide(): void {
+    if (this.hideTooltipTimer !== undefined) clearTimeout(this.hideTooltipTimer);
+    this.hideTooltipTimer = undefined;
+  }
+
+  private scheduleTooltipHide(): void {
+    if (this.pinnedTooltipIndex !== null) return;
+    this.cancelTooltipHide();
+    this.hideTooltipTimer = setTimeout(() => {
+      const element = this.tooltipElement;
+      if (element?.matches(':hover') || element?.contains(element.ownerDocument.activeElement)) return;
+      this.hideTooltip();
+    }, 250);
+  }
+
+  private hideTooltip(): void {
+    this.cancelTooltipHide();
+    this.pinnedTooltipIndex = null;
+    if (this.tooltipElement) {
+      this.tooltipElement.style.visibility = 'hidden';
+      this.tooltipElement.setAttribute('aria-hidden', 'true');
+    }
+    this.tooltipRow = undefined;
   }
 
   private createTooltipSummary(documentRef: Document, row: ReturnType<PersonalMetricasFacade['rows']>[number]): HTMLDivElement {
