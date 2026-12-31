@@ -1223,7 +1223,7 @@ export class EmployeeWorkspaceDrawerComponent {
   }
 
   protected canCorrimientoCompensable(): boolean {
-    return (this.session.session()?.roles ?? []).includes('ADMINISTRADOR');
+    return this.session.getActiveRole() === 'ADMINISTRADOR';
   }
 
   protected canCorrimientoJustificada(): boolean {
@@ -1370,8 +1370,16 @@ export class EmployeeWorkspaceDrawerComponent {
     this.scheduleFacade.adjustmentReportError.set('');
   }
 
-  protected onAdjustmentDateChange(value: string): void {
+  protected onAdjustmentDateChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const value = input.value;
     if (!value) return;
+    if (this.subview() === 'ajuste-corrimiento' && value < this.today()
+        && !this.scheduleFacade.canApplyRetroactiveCorrection()) {
+      input.value = this.adjustmentDate();
+      this.scheduleFacade.adjustmentError.set('Solo ADMINISTRADOR puede correr horarios de fechas pasadas.');
+      return;
+    }
     void this.scheduleFacade.loadDayAdjustment(this.row()?.employee.idEmpleado, value);
   }
 

@@ -438,7 +438,7 @@ public class AjusteJornadaService {
         AjusteJornadaRequest base = AjusteJornadaRequest.builder()
                 .inicio(request.getInicio()).fin(request.getFin()).motivo(request.getMotivo()).build();
         ValidatedAdjustment validated = validarYNormalizar(
-                idEmpleado, base, Boolean.TRUE.equals(request.getCorreccionRetroactiva()));
+                idEmpleado, base, Boolean.TRUE.equals(request.getCorreccionRetroactiva()), request.getRazon());
         cruceEmpleosValidator.validarTramo(idEmpleado, validated.fecha(), validated.inicio(), validated.fin());
 
         // Desplazamiento del base (para el limite del corrimiento por supervisor).
@@ -498,8 +498,7 @@ public class AjusteJornadaService {
         });
         ajusteRepository.saveAll(reemplazados);
         publicarCambio(idEmpleado, validated.fecha());
-        // Jornada extraordinaria retroactiva: el dia ya paso, asi que la fila de asistencia y el resumen
-        // mensual (incluso de un mes cerrado) deben materializar el tramo extra para que planilla lo lea.
+        // Las correcciones pasadas deben actualizar la referencia de asistencia y el resumen mensual.
         if (validated.fecha().isBefore(LocalDate.now(operationalClock))) {
             marcacionService.sincronizarAsistenciaConJornadaEfectiva(idEmpleado, validated.fecha());
         }
@@ -695,11 +694,11 @@ public class AjusteJornadaService {
     }
 
     private ValidatedAdjustment validarYNormalizar(Long idEmpleado, AjusteJornadaRequest request) {
-        return validarYNormalizar(idEmpleado, request, false);
+        return validarYNormalizar(idEmpleado, request, false, null);
     }
 
     private ValidatedAdjustment validarYNormalizar(
-            Long idEmpleado, AjusteJornadaRequest request, boolean retroactivoSolicitado) {
+            Long idEmpleado, AjusteJornadaRequest request, boolean retroactivoSolicitado, RazonAjuste razon) {
         LocalDateTime inicio = request.getInicio();
         LocalDateTime fin = request.getFin();
         if (!inicio.toLocalDate().equals(fin.toLocalDate())) {
@@ -723,21 +722,25 @@ public class AjusteJornadaService {
                 ? OrigenAjusteJornada.REEMPLAZO_BASE
                 : OrigenAjusteJornada.TRAMO_ADICIONAL;
 
-        // Fechas pasadas: solo se permiten para habilitar una jornada en un dia LIBERADO (descanso/feriado),
-        // es decir una JORNADA_EXTRAORDINARIA, con autorizacion retroactiva de ADMINISTRADOR. El resto de
-        // ajustes (corrimientos, tramos sobre dias laborables) siguen siendo solo hoy/futuro.
+        // Solo ADMINISTRADOR puede corregir un día pasado, y únicamente para habilitar un día libre
+        // o correr una jornada base mediante una razón de corrimiento explícita.
         if (fecha.isBefore(hoy)) {
+            boolean corrimiento = (razon == RazonAjuste.CORRIMIENTO_COMPENSABLE
+                    || razon == RazonAjuste.CORRIMIENTO_JUSTIFICADA)
+                    && origen == OrigenAjusteJornada.REEMPLAZO_BASE;
+            boolean jornadaLibre = origen == OrigenAjusteJornada.JORNADA_EXTRAORDINARIA
+                    && (razon == RazonAjuste.AMPLIACION_OPERATIVA || razon == RazonAjuste.COMPENSACION);
             boolean retroValido = retroactivoSolicitado
-                    && origen == OrigenAjusteJornada.JORNADA_EXTRAORDINARIA
+                    && (corrimiento || jornadaLibre)
                     && currentUser.roles().contains("ADMINISTRADOR");
             if (!retroValido) {
-                throw new BadRequestException("Solo se pueden registrar ajustes para hoy o una fecha futura");
+                throw new BadRequestException("Solo ADMINISTRADOR puede realizar este ajuste en una fecha pasada");
             }
         }
 
         String normalizacion = null;
         Asistencia asistencia = asistenciaRepository.findByIdEmpleadoAndFecha(idEmpleado, fecha).orElse(null);
-        if (asistencia != null && asistencia.getFechaHoraIngreso() != null
+        if (!fecha.isBefore(hoy) && asistencia != null && asistencia.getFechaHoraIngreso() != null
                 && asistencia.getFechaHoraSalida() == null) {
             LocalDateTime inicioActivo = LocalDateTime.of(fecha, asistencia.getEntradaProgramada());
             LocalDateTime finActivo = LocalDateTime.of(fecha, asistencia.getSalidaProgramada());

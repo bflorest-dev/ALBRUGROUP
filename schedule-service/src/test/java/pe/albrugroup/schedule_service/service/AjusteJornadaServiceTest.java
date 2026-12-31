@@ -95,6 +95,54 @@ class AjusteJornadaServiceTest {
     }
 
     @Test
+    void administradorPuedeCorrerHorarioPasadoConAutorizacionExplicita() {
+        LocalDate fecha = LocalDate.of(2026, 6, 14);
+        Horario horario = horarioSemanal(fecha.minusDays(7));
+        properties.setEffectiveFrom(fecha);
+        when(horarioRepository.findHorarioVigente(21L, fecha)).thenReturn(Optional.of(horario));
+        when(horarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(horario));
+        when(currentUser.roles()).thenReturn(List.of("ADMINISTRADOR"));
+        when(currentUser.tienePermiso("AJUSTAR_JORNADA_JUSTIFICADA")).thenReturn(true);
+        RegistrarAjusteRequest request = requestV2("2026-06-14T09:00:00", "2026-06-14T18:00:00",
+                RazonAjuste.CORRIMIENTO_JUSTIFICADA);
+        request.setCorreccionRetroactiva(true);
+
+        AjusteJornadaResponse response = service.registrarV2(21L, request);
+
+        assertThat(response.getOrigen()).isEqualTo(OrigenAjusteJornada.REEMPLAZO_BASE);
+        verify(marcacionService).sincronizarAsistenciaConJornadaEfectiva(21L, fecha);
+    }
+
+    @Test
+    void rrhhNoPuedeCorrerHorarioPasadoAunqueSoliciteCorreccion() {
+        LocalDate fecha = LocalDate.of(2026, 6, 14);
+        properties.setEffectiveFrom(fecha);
+        when(horarioRepository.findHorarioVigente(21L, fecha)).thenReturn(Optional.of(horarioSemanal(fecha)));
+        when(currentUser.roles()).thenReturn(List.of("RRHH"));
+        RegistrarAjusteRequest request = requestV2("2026-06-14T09:00:00", "2026-06-14T18:00:00",
+                RazonAjuste.CORRIMIENTO_JUSTIFICADA);
+        request.setCorreccionRetroactiva(true);
+
+        assertThatThrownBy(() -> service.registrarV2(21L, request))
+                .isInstanceOf(pe.albrugroup.schedule_service.exception.BadRequestException.class)
+                .hasMessageContaining("Solo ADMINISTRADOR");
+        verify(ajusteRepository, never()).save(any());
+    }
+
+    @Test
+    void administradorNecesitaAutorizacionExplicitaParaFechaPasada() {
+        LocalDate fecha = LocalDate.of(2026, 6, 14);
+        properties.setEffectiveFrom(fecha);
+        when(horarioRepository.findHorarioVigente(21L, fecha)).thenReturn(Optional.of(horarioSemanal(fecha)));
+
+        assertThatThrownBy(() -> service.registrarV2(21L,
+                requestV2("2026-06-14T09:00:00", "2026-06-14T18:00:00", RazonAjuste.CORRIMIENTO_JUSTIFICADA)))
+                .isInstanceOf(pe.albrugroup.schedule_service.exception.BadRequestException.class)
+                .hasMessageContaining("Solo ADMINISTRADOR");
+        verify(ajusteRepository, never()).save(any());
+    }
+
+    @Test
     void reemplazaCompletamenteElAjusteAnteriorSolapado() {
         Horario horario = horario(false, LocalTime.of(9, 0), LocalTime.of(15, 0));
         prepararHorario(horario);
@@ -468,7 +516,6 @@ class AjusteJornadaServiceTest {
 
         when(ajusteRepository.findForUpdateByIdEmpleadoAndFechaOperativaAndEstado(
                 21L, fecha, EstadoAjusteJornada.ACTIVO)).thenReturn(List.of(ajuste));
-        when(asistenciaRepository.findByIdEmpleadoAndFecha(21L, fecha)).thenReturn(Optional.of(asistencia));
         when(horarioRepository.findHorarioVigente(21L, fecha)).thenReturn(Optional.of(horario));
         when(excepcionRepository.findByHorarioIdAndFecha(7L, fecha)).thenReturn(Optional.of(excepcion));
         when(diaNoLaborableRepository.findFirstByAlcanceAndRefIdAndFecha(
@@ -491,7 +538,6 @@ class AjusteJornadaServiceTest {
         LocalDate fecha = LocalDate.of(2026, 6, 15);
         when(ajusteRepository.findForUpdateByIdEmpleadoAndFechaOperativaAndEstado(
                 21L, fecha, EstadoAjusteJornada.ACTIVO)).thenReturn(List.of());
-        when(asistenciaRepository.findByIdEmpleadoAndFecha(21L, fecha)).thenReturn(Optional.empty());
         when(horarioRepository.findHorarioVigente(21L, fecha)).thenReturn(Optional.empty());
         when(diaNoLaborableRepository.findFirstByAlcanceAndRefIdAndFecha(
                 AlcanceDiaNoLaborable.EMPLEADO, 21L, fecha)).thenReturn(Optional.empty());
@@ -521,7 +567,6 @@ class AjusteJornadaServiceTest {
         when(currentUser.roles()).thenReturn(List.of("ADMINISTRADOR"));
         when(ajusteRepository.findForUpdateByIdEmpleadoAndFechaOperativaAndEstado(
                 21L, fecha, EstadoAjusteJornada.ACTIVO)).thenReturn(List.of());
-        when(asistenciaRepository.findByIdEmpleadoAndFecha(21L, fecha)).thenReturn(Optional.empty());
         when(horarioRepository.findHorarioVigente(21L, fecha)).thenReturn(Optional.empty());
         when(diaNoLaborableRepository.findFirstByAlcanceAndRefIdAndFecha(
                 AlcanceDiaNoLaborable.EMPLEADO, 21L, fecha)).thenReturn(Optional.empty());
@@ -555,8 +600,6 @@ class AjusteJornadaServiceTest {
                 .build();
         when(ajusteRepository.findForUpdateByIdEmpleadoAndFechaOperativaAndEstado(
                 21L, fecha, EstadoAjusteJornada.ACTIVO)).thenReturn(List.of(ajuste));
-        when(asistenciaRepository.findByIdEmpleadoAndFecha(21L, fecha)).thenReturn(Optional.of(asistencia));
-
         service.restablecerDia(21L, fecha);
 
         assertThat(ajuste.getEstado()).isEqualTo(EstadoAjusteJornada.CANCELADO);

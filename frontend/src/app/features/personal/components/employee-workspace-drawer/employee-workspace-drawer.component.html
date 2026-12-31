@@ -489,7 +489,9 @@
             <div class="adjustment-context">
               <label class="form-field">
                 <span>Fecha del ajuste</span>
-                <input type="date" [value]="adjustmentDate()" [disabled]="isSavingAdjustment()" (change)="onAdjustmentDateChange($any($event.target).value)" />
+                <input type="date" [value]="adjustmentDate()" [disabled]="isSavingAdjustment()"
+                  [min]="adjustmentView === 'ajuste-corrimiento' && !scheduleFacade.canApplyRetroactiveCorrection() ? today() : null"
+                  (change)="onAdjustmentDateChange($event)" />
               </label>
               <span class="adjustment-context__hint">El cambio se aplicará únicamente a la fecha seleccionada.</span>
             </div>

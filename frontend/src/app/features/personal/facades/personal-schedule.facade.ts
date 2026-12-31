@@ -97,7 +97,7 @@ export class PersonalScheduleFacade {
 
   readonly canMutateOperationalData = this.gate.canMutateOperationalData;
   readonly blockedMessage = this.gate.blockedMessage;
-  readonly canApplyRetroactiveCorrection = computed(() => this.session.hasRole('ADMINISTRADOR'));
+  readonly canApplyRetroactiveCorrection = computed(() => this.session.getActiveRole() === 'ADMINISTRADOR');
   readonly canEditScheduleWithoutContract = computed(() => this.session.hasRole('ADMINISTRADOR'));
 
   readonly form = this.formBuilder.nonNullable.group({
@@ -591,7 +591,15 @@ export class PersonalScheduleFacade {
   }
 
   async submitCorrimiento(request: RegistrarAjusteV2Request): Promise<boolean> {
-    return this.submitSingleAdjustment(request, 'Horario corrido.');
+    const fecha = request.inicio.slice(0, 10);
+    if (fecha < this.today() && !this.canApplyRetroactiveCorrection()) {
+      this.adjustmentError.set('Solo ADMINISTRADOR puede correr horarios de fechas pasadas.');
+      return false;
+    }
+    return this.submitSingleAdjustment({
+      ...request,
+      correccionRetroactiva: fecha < this.today() || undefined
+    }, 'Horario corrido.');
   }
 
   async submitJornadaExtraordinaria(fecha: string, inicio: string, fin: string, motivo: string, razon: RazonAjuste): Promise<boolean> {
