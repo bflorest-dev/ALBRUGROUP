@@ -10,6 +10,12 @@ import pe.albrugroup.billing_service.entity.BonoAdicionalEmpleado;
 import pe.albrugroup.billing_service.entity.BonoEmpleadoPlanilla;
 import pe.albrugroup.billing_service.entity.BonoManualEmpleado;
 import pe.albrugroup.billing_service.entity.enums.TipoBono;
+import pe.albrugroup.billing_service.entity.LiquidacionHorasEmpleado;
+import pe.albrugroup.billing_service.entity.enums.BaseHoras;
+import pe.albrugroup.billing_service.entity.enums.ModoLiquidacionHoras;
+import pe.albrugroup.billing_service.entity.request.LiquidacionHorasRequest;
+import pe.albrugroup.billing_service.entity.response.LiquidacionHorasResponse;
+import pe.albrugroup.billing_service.repository.LiquidacionHorasEmpleadoRepository;
 import pe.albrugroup.billing_service.repository.BonoManualEmpleadoRepository;
 import pe.albrugroup.billing_service.service.bono.BonoCalculado;
 import pe.albrugroup.billing_service.service.bono.BonoCalculoService;
@@ -44,6 +50,7 @@ import pe.albrugroup.billing_service.repository.BonoAdicionalEmpleadoRepository;
 import pe.albrugroup.billing_service.repository.PlanillaGeneralRepository;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -68,6 +75,7 @@ public class PlanillaService {
     private final MatrizPlanillaService matrizPlanillaService;
     private final BonoCalculoService bonoCalculoService;
     private final BonoManualEmpleadoRepository bonoManualEmpleadoRepository;
+    private final LiquidacionHorasEmpleadoRepository liquidacionHorasRepository;
     private final Clock clock = Clock.systemUTC();
 
     @Value("${billing.timezone:America/Lima}")
@@ -140,6 +148,9 @@ public class PlanillaService {
                         BonoManualEmpleado::getIdEmpleado,
                         Collectors.reducing(BigDecimal.ZERO, BonoManualEmpleado::getMonto, BigDecimal::add)
                 ));
+        // Rework 70: eleccion de base de horas por empleado (sin fila = default de la categoria).
+        Map<Long, BaseHoras> basesElegidas = liquidacionHorasRepository.findByAnioAndMes(anio, mes).stream()
+                .collect(Collectors.toMap(LiquidacionHorasEmpleado::getIdEmpleado, LiquidacionHorasEmpleado::getBaseHoras, (a, b) -> b));
         // Catalogo de bonos + asignaciones activas, precargado una vez para toda la planilla.
         BonoCalculoService.ContextoCatalogo catalogoBonos = bonoCalculoService.cargarContexto(idsEmpleados);
 
@@ -171,7 +182,8 @@ public class PlanillaService {
                         bonosAdicionales.getOrDefault(empleado.idEmpleado(), BigDecimal.ZERO),
                         matriz,
                         catalogoBonos,
-                        liderazgoManual.get(empleado.idEmpleado())
+                        liderazgoManual.get(empleado.idEmpleado()),
+                        basesElegidas.get(empleado.idEmpleado())
                 ))
                 .toList();
 
@@ -252,7 +264,34 @@ public class PlanillaService {
                 .filter(item -> idsEmpleados.contains(item.getIdEmpleado()))
                 .map(this::toResponse)
                 .toList();
-        return new PlanillaAjustesResponse(planilla.getId(), planilla.getAnio(), planilla.getMes(), adelantos, bonos);
+        List<LiquidacionHorasResponse> liquidaciones = liquidacionHorasRepository.findByAnioAndMes(planilla.getAnio(), planilla.getMes()).stream()
+                .filter(item -> idsEmpleados.contains(item.getIdEmpleado()))
+                .map(this::toResponse)
+                .toList();
+        return new PlanillaAjustesResponse(planilla.getId(), planilla.getAnio(), planilla.getMes(), adelantos, bonos, liquidaciones);
+    }
+
+    /** Rework 70: elige (upsert) la base de horas del empleado en el mes. Solo en planillas en REVISION. */
+    @Transactional
+    public LiquidacionHorasResponse elegirBaseHoras(LiquidacionHorasRequest request) {
+        validarPlanillaEditableParaAjuste(request.anio(), request.mes(), request.idEmpleado(),
+                "No se puede cambiar la liquidacion de horas en una planilla aprobada o pagada");
+        LiquidacionHorasEmpleado eleccion = liquidacionHorasRepository
+                .findByIdEmpleadoAndAnioAndMes(request.idEmpleado(), request.anio(), request.mes())
+                .orElseGet(() -> LiquidacionHorasEmpleado.builder()
+                        .idEmpleado(request.idEmpleado())
+                        .anio(request.anio())
+                        .mes(request.mes())
+                        .build());
+        eleccion.setBaseHoras(request.baseHoras());
+        eleccion.setRegistradoPor("SYSTEM");
+        eleccion.setRegistradoAt(java.time.Instant.now(clock));
+        return toResponse(liquidacionHorasRepository.save(eleccion));
+    }
+
+    private LiquidacionHorasResponse toResponse(LiquidacionHorasEmpleado eleccion) {
+        return new LiquidacionHorasResponse(eleccion.getId(), eleccion.getIdEmpleado(), eleccion.getAnio(),
+                eleccion.getMes(), eleccion.getBaseHoras(), eleccion.getRegistradoPor(), eleccion.getRegistradoAt());
     }
 
     @Transactional(readOnly = true)
@@ -290,7 +329,19 @@ public class PlanillaService {
                 fila.getMinutosExtras(),
                 banco == null ? null : banco.banco(),
                 banco == null ? null : banco.cuentaBancaria(),
-                banco == null ? null : banco.cuentaInterbancaria()
+                banco == null ? null : banco.cuentaInterbancaria(),
+                fila.getMinutosObjetivoMes(),
+                fila.getMinutosCumplidosMes(),
+                fila.getMinutosCumplidosMarcacional(),
+                fila.getMinutosCumplidosOperativo(),
+                fila.getMinutosBalanceHoras(),
+                fila.getValorHora(),
+                fila.getPagoHorasAdicionales(),
+                fila.getDescuentoDeficitHoras(),
+                fila.getBaseHoras(),
+                fila.isBaseHorasManual(),
+                planilla.getMatrizCalculo().getModoHorasAdicionales(),
+                planilla.getMatrizCalculo().getModoDeficitHoras()
         );
     }
 
@@ -305,10 +356,18 @@ public class PlanillaService {
             BigDecimal bonoAdicional,
             MatrizCalculoPlanilla matriz,
             BonoCalculoService.ContextoCatalogo catalogoBonos,
-            BigDecimal liderazgoManual
+            BigDecimal liderazgoManual,
+            BaseHoras baseElegida
     ) {
+        // Rework 70: la base de horas es por empleado (todos sus tramos usan la misma). Sin eleccion
+        // guardada, se toma el default de la categoria del contrato mas reciente del mes.
+        String categoriaReferencia = empleado.contratos().stream()
+                .max(Comparator.comparing(RrhhPlanillaClient.ContratoPlanillaDto::fechaInicio))
+                .map(RrhhPlanillaClient.ContratoPlanillaDto::categoriaPersonal)
+                .orElse(null);
+        BaseHoras baseHoras = baseElegida != null ? baseElegida : BaseHoras.porDefecto(categoriaReferencia);
         List<TramoTemporal> tramos = empleado.contratos().stream()
-                .map(contrato -> crearTramoTemporal(periodo, contrato, incidencias, diasLibres, matriz))
+                .map(contrato -> crearTramoTemporal(periodo, contrato, incidencias, diasLibres, matriz, baseHoras))
                 .sorted(Comparator.comparing(TramoTemporal::fechaDesdeTramo))
                 .toList();
         if (tramos.isEmpty()) {
@@ -345,8 +404,14 @@ public class PlanillaService {
         BigDecimal bonoCapacitacion = bonoMontos.getOrDefault(TipoBono.CAPACITACION, cero);
         BigDecimal totalBonos = bonosCalculados.stream()
                 .map(BonoCalculado::monto).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal totalDescuento = PlanillaPolicyService.money(descuentoTardanzas.add(descuentoFaltas).add(adelanto));
-        BigDecimal totalBonificaciones = PlanillaPolicyService.money(totalBonos.add(bonoAdicional).add(pagoExtras));
+        // Rework 70: un unico balance mensual (suma con signo de los tramos) -> o bonificacion o descuento.
+        LiquidacionHoras liquidacion = liquidarHoras(tramos, matriz);
+        BigDecimal horasAdicionalesNeto = liquidacion.modoAdicional() == ModoLiquidacionHoras.APLICADO
+                ? liquidacion.pagoHorasAdicionales() : BigDecimal.ZERO;
+        BigDecimal deficitHorasNeto = liquidacion.modoDeficit() == ModoLiquidacionHoras.APLICADO
+                ? liquidacion.descuentoDeficitHoras() : BigDecimal.ZERO;
+        BigDecimal totalDescuento = PlanillaPolicyService.money(descuentoTardanzas.add(descuentoFaltas).add(adelanto).add(deficitHorasNeto));
+        BigDecimal totalBonificaciones = PlanillaPolicyService.money(totalBonos.add(bonoAdicional).add(pagoExtras).add(horasAdicionalesNeto));
         BigDecimal remuneracionNeta = PlanillaPolicyService.money(sueldoAfecto.subtract(totalDescuento).add(totalBonificaciones));
 
         PlanillaEmpleado fila = PlanillaEmpleado.builder()
@@ -381,6 +446,16 @@ public class PlanillaService {
                 .pagoExtras(pagoExtras)
                 .totalBonificaciones(totalBonificaciones)
                 .remuneracionNeta(remuneracionNeta)
+                .baseHoras(baseHoras)
+                .baseHorasManual(baseElegida != null)
+                .minutosObjetivoMes(tramos.stream().mapToInt(TramoTemporal::minutosObjetivoMes).sum())
+                .minutosCumplidosMes(tramos.stream().mapToInt(TramoTemporal::minutosCumplidosMes).sum())
+                .minutosCumplidosMarcacional(tramos.stream().mapToInt(TramoTemporal::minutosMarcacional).sum())
+                .minutosCumplidosOperativo(tramos.stream().mapToInt(TramoTemporal::minutosOperativo).sum())
+                .minutosBalanceHoras(liquidacion.minutosBalance())
+                .valorHora(dominante.valorHora())
+                .pagoHorasAdicionales(liquidacion.pagoHorasAdicionales())
+                .descuentoDeficitHoras(liquidacion.descuentoDeficitHoras())
                 .build();
 
         List<TramoPlanillaEmpleado> tramosPersistidos = tramos.stream()
@@ -405,7 +480,46 @@ public class PlanillaService {
         }
         fila.getDetalles().add(detalle(fila, null, Concepto.BONO_ADICIONAL, TipoMovimiento.INGRESO, "Bonos adicionales manuales", null, BigDecimal.ONE, null, bonoAdicional, "BILLING"));
         fila.getDetalles().add(detalle(fila, null, Concepto.HORAS_EXTRA, TipoMovimiento.INGRESO, "Pago por horas extra completas", null, BigDecimal.valueOf(Math.floorDiv(minutosExtra, 60)), null, pagoExtras, "SCHEDULE"));
+        // Rework 70: lineas propias, solo si el concepto esta encendido y hay monto.
+        BigDecimal horasBalance = BigDecimal.valueOf(Math.abs(liquidacion.minutosBalance()))
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+        if (liquidacion.pagoHorasAdicionales().signum() > 0) {
+            fila.getDetalles().add(detalle(fila, null, Concepto.HORAS_ADICIONALES, TipoMovimiento.INGRESO,
+                    descripcionHoras("Horas adicionales del mes", baseHoras, liquidacion.modoAdicional()),
+                    null, horasBalance, dominante.valorHora(), liquidacion.pagoHorasAdicionales(), "SCHEDULE"));
+        }
+        if (liquidacion.descuentoDeficitHoras().signum() > 0) {
+            fila.getDetalles().add(detalle(fila, null, Concepto.DESCUENTO_DEFICIT_HORAS, TipoMovimiento.DESCUENTO,
+                    descripcionHoras("Deficit de horas del mes", baseHoras, liquidacion.modoDeficit()),
+                    null, horasBalance, dominante.valorHora(), liquidacion.descuentoDeficitHoras(), "SCHEDULE"));
+        }
         return fila;
+    }
+
+    private String descripcionHoras(String titulo, BaseHoras base, ModoLiquidacionHoras modo) {
+        String baseTexto = base == BaseHoras.ESTRUCTURAL ? "horas estructurales" : "horas operacionales";
+        return titulo + " (" + baseTexto + (modo == ModoLiquidacionHoras.INFORMATIVO ? ", informativo" : "") + ")";
+    }
+
+    /**
+     * Rework 70. Suma con signo los montos de los tramos (cada uno con su valor hora) y deja UN solo
+     * concepto: superavit -> horas adicionales, deficit -> descuento. Un concepto DESACTIVADO da 0.
+     */
+    private LiquidacionHoras liquidarHoras(List<TramoTemporal> tramos, MatrizCalculoPlanilla matriz) {
+        ModoLiquidacionHoras modoAdicional = Objects.requireNonNullElse(matriz.getModoHorasAdicionales(), ModoLiquidacionHoras.DESACTIVADO);
+        ModoLiquidacionHoras modoDeficit = Objects.requireNonNullElse(matriz.getModoDeficitHoras(), ModoLiquidacionHoras.DESACTIVADO);
+        int minutosBalance = tramos.stream().mapToInt(TramoTemporal::minutosBalance).sum();
+        BigDecimal montoConSigno = tramos.stream().map(TramoTemporal::montoBalanceConSigno).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal cero = PlanillaPolicyService.money(BigDecimal.ZERO);
+        BigDecimal pago = montoConSigno.signum() > 0 && modoAdicional != ModoLiquidacionHoras.DESACTIVADO
+                ? PlanillaPolicyService.money(montoConSigno) : cero;
+        BigDecimal descuento = montoConSigno.signum() < 0 && modoDeficit != ModoLiquidacionHoras.DESACTIVADO
+                ? PlanillaPolicyService.money(montoConSigno.negate()) : cero;
+        return new LiquidacionHoras(minutosBalance, pago, descuento, modoAdicional, modoDeficit);
+    }
+
+    private record LiquidacionHoras(int minutosBalance, BigDecimal pagoHorasAdicionales, BigDecimal descuentoDeficitHoras,
+                                    ModoLiquidacionHoras modoAdicional, ModoLiquidacionHoras modoDeficit) {
     }
 
     private TramoTemporal crearTramoTemporal(
@@ -413,7 +527,8 @@ public class PlanillaService {
             RrhhPlanillaClient.ContratoPlanillaDto contrato,
             List<SchedulePlanillaClient.IncidenciaDiaDto> incidencias,
             List<LocalDate> diasLibres,
-            MatrizCalculoPlanilla matriz
+            MatrizCalculoPlanilla matriz,
+            BaseHoras baseHoras
     ) {
         LocalDate inicioMes = periodo.atDay(1);
         LocalDate finMes = periodo.atEndOfMonth();
@@ -450,6 +565,37 @@ public class PlanillaService {
         BigDecimal descuentoFaltas = PlanillaPolicyService.money(pagoDiaHabil.multiply(BigDecimal.valueOf(faltas)));
         BigDecimal sueldoAfecto = policy.sueldoAfecto(PlanillaPolicyService.money(contrato.sueldoBasico()), diasValidos, diasHabiles);
         BigDecimal pagoExtras = policy.pagoExtras(matriz, pagoDiaHabil, modalidad, minutosExtra);
+
+        // Rework 70: liquidacion de horas del tramo. Objetivo = suma del objetivo diario (como el
+        // expediente) SIN los dias que ya se descuentan como falta (no hay doble descuento). Se guarda asi,
+        // ya neto de faltas, para que el balance de cualquier base sea cumplidas - objetivo.
+        int minutosObjetivoMes = delTramo.stream()
+                .filter(i -> !i.falta())
+                .mapToInt(i -> nvl(i.minutosObjetivoDia()))
+                .sum();
+        int minutosMarcacional = delTramo.stream().mapToInt(i -> nvl(i.minutosMarcacionales())).sum();
+        int minutosOperativo = delTramo.stream().mapToInt(i -> nvl(i.minutosOperativos())).sum();
+        int minutosCumplidosMes = switch (baseHoras) {
+            case ESTRUCTURAL -> minutosMarcacional;
+            case OPERACIONAL -> minutosOperativo;
+            case NINGUNO -> 0;
+        };
+        int minutosBalance = baseHoras == BaseHoras.NINGUNO
+                ? 0
+                : minutosCumplidosMes - minutosObjetivoMes;
+        // Valor hora = [Valor diario] / horas del dia de la modalidad (mismo redondeo que pagoExtras).
+        BigDecimal valorHora = pagoDiaHabil.divide(BigDecimal.valueOf(horasDia), 2, RoundingMode.HALF_UP);
+        BigDecimal montoBalanceConSigno = valorHora.multiply(BigDecimal.valueOf(minutosBalance))
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+        boolean adicionalEncendido = matriz.getModoHorasAdicionales() != null
+                && matriz.getModoHorasAdicionales() != ModoLiquidacionHoras.DESACTIVADO;
+        boolean deficitEncendido = matriz.getModoDeficitHoras() != null
+                && matriz.getModoDeficitHoras() != ModoLiquidacionHoras.DESACTIVADO;
+        BigDecimal pagoHorasAdicionales = PlanillaPolicyService.money(
+                montoBalanceConSigno.signum() > 0 && adicionalEncendido ? montoBalanceConSigno : BigDecimal.ZERO);
+        BigDecimal descuentoDeficitHoras = PlanillaPolicyService.money(
+                montoBalanceConSigno.signum() < 0 && deficitEncendido ? montoBalanceConSigno.negate() : BigDecimal.ZERO);
+
         return new TramoTemporal(
                 contrato.idContrato(),
                 contrato.fechaInicio(),
@@ -471,7 +617,16 @@ public class PlanillaService {
                 minutosExtra,
                 pagoExtras,
                 minutosObjetivo,
-                minutosJornada
+                minutosJornada,
+                minutosObjetivoMes,
+                minutosCumplidosMes,
+                minutosMarcacional,
+                minutosOperativo,
+                minutosBalance,
+                valorHora,
+                montoBalanceConSigno,
+                pagoHorasAdicionales,
+                descuentoDeficitHoras
         );
     }
 
@@ -597,7 +752,17 @@ public class PlanillaService {
                 empleado.getTotalBonificaciones(),
                 empleado.getRemuneracionNeta(),
                 empleado.getTramos().stream().map(this::toResponse).toList(),
-                empleado.getDetalles().stream().map(this::toResponse).toList()
+                empleado.getDetalles().stream().map(this::toResponse).toList(),
+                empleado.getMinutosObjetivoMes(),
+                empleado.getMinutosCumplidosMes(),
+                empleado.getMinutosCumplidosMarcacional(),
+                empleado.getMinutosCumplidosOperativo(),
+                empleado.getMinutosBalanceHoras(),
+                empleado.getValorHora(),
+                empleado.getPagoHorasAdicionales(),
+                empleado.getDescuentoDeficitHoras(),
+                empleado.getBaseHoras(),
+                empleado.isBaseHorasManual()
         );
     }
 
@@ -620,7 +785,15 @@ public class PlanillaService {
                 tramo.getDescuentoTardanzas(),
                 tramo.getDescuentoFaltas(),
                 tramo.getMinutosExtras(),
-                tramo.getPagoExtras()
+                tramo.getPagoExtras(),
+                tramo.getMinutosObjetivoMes(),
+                tramo.getMinutosCumplidosMes(),
+                tramo.getMinutosCumplidosMarcacional(),
+                tramo.getMinutosCumplidosOperativo(),
+                tramo.getMinutosBalanceHoras(),
+                tramo.getValorHora(),
+                tramo.getPagoHorasAdicionales(),
+                tramo.getDescuentoDeficitHoras()
         );
     }
 
@@ -716,7 +889,16 @@ public class PlanillaService {
             Integer minutosExtra,
             BigDecimal pagoExtras,
             Integer minutosObjetivo,
-            Integer minutosJornada
+            Integer minutosJornada,
+            int minutosObjetivoMes,
+            int minutosCumplidosMes,
+            int minutosMarcacional,
+            int minutosOperativo,
+            int minutosBalance,
+            BigDecimal valorHora,
+            BigDecimal montoBalanceConSigno,
+            BigDecimal pagoHorasAdicionales,
+            BigDecimal descuentoDeficitHoras
     ) {
         TramoPlanillaEmpleado toEntity(PlanillaEmpleado fila) {
             return TramoPlanillaEmpleado.builder()
@@ -738,6 +920,14 @@ public class PlanillaService {
                     .descuentoFaltas(descuentoFaltas)
                     .minutosExtras(minutosExtra)
                     .pagoExtras(pagoExtras)
+                    .minutosObjetivoMes(minutosObjetivoMes)
+                    .minutosCumplidosMes(minutosCumplidosMes)
+                    .minutosCumplidosMarcacional(minutosMarcacional)
+                    .minutosCumplidosOperativo(minutosOperativo)
+                    .minutosBalanceHoras(minutosBalance)
+                    .valorHora(valorHora)
+                    .pagoHorasAdicionales(pagoHorasAdicionales)
+                    .descuentoDeficitHoras(descuentoDeficitHoras)
                     .build();
         }
     }

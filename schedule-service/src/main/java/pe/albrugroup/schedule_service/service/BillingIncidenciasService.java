@@ -11,6 +11,9 @@ import pe.albrugroup.schedule_service.entity.enums.AlcanceDiaNoLaborable;
 import pe.albrugroup.schedule_service.entity.enums.TipoExcepcionHorario;
 import pe.albrugroup.schedule_service.entity.response.asistencia.BillingEmpleadoIncidenciasResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.BillingIncidenciaDiaResponse;
+import pe.albrugroup.schedule_service.entity.request.asistencia.ConsultaCumplimientoRequest;
+import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDetalleDiaResponse;
+import pe.albrugroup.schedule_service.usecase.IAsistencia;
 import pe.albrugroup.schedule_service.repository.AsistenciaRepository;
 import pe.albrugroup.schedule_service.repository.AsistenciaTramoRepository;
 import pe.albrugroup.schedule_service.repository.DiaNoLaborableRepository;
@@ -35,6 +38,8 @@ public class BillingIncidenciasService {
     private final ExcepcionHorarioRepository excepcionHorarioRepository;
     private final HorarioRepository horarioRepository;
     private final JornadaEfectivaResolver jornadaResolver;
+    /** Detalle diario del expediente: fuente unica de objetivo / marcacionales / operativas (rework 70). */
+    private final IAsistencia asistenciaService;
 
     @Transactional(readOnly = true)
     public List<BillingEmpleadoIncidenciasResponse> obtenerIncidencias(Integer anio, Integer mes, List<Long> empleados) {
@@ -82,11 +87,14 @@ public class BillingIncidenciasService {
                         .map(jornada -> Boolean.TRUE.equals(jornada.getLaborableBase()))
                         .orElse(false);
                 if (laborable) {
-                    incidencias.add(new BillingIncidenciaDiaResponse(fecha, true, false, false, 0, 0, 0, 0));
+                    incidencias.add(new BillingIncidenciaDiaResponse(fecha, true, false, false, 0, 0, 0, 0,
+                            null, null, null, null));
                 }
             }
-            incidencias.sort(Comparator.comparing(BillingIncidenciaDiaResponse::fecha));
         }
+
+        agregarHorasDelExpediente(empleados, desde, hasta, porEmpleado);
+        porEmpleado.values().forEach(lista -> lista.sort(Comparator.comparing(BillingIncidenciaDiaResponse::fecha)));
 
         Map<Long, List<LocalDate>> diasLibresPorEmpleado = calcularDiasLibres(empleados, asistencias, desde, hasta);
 
@@ -169,10 +177,55 @@ public class BillingIncidenciasService {
                         .orElse(null));
     }
 
+    /**
+     * Rework 70: completa cada incidencia con las horas del dia tal como las ve el expediente (drawer de
+     * Personal), y agrega los dias con objetivo que no traian fila (p. ej. PERMISO: no es falta pero sus
+     * horas siguen debiendose, asi que su objetivo cuenta). No cambia falta/tardanza de ningun dia.
+     */
+    private void agregarHorasDelExpediente(List<Long> empleados, LocalDate desde, LocalDate hasta,
+                                           Map<Long, List<BillingIncidenciaDiaResponse>> porEmpleado) {
+        if (empleados.isEmpty()) {
+            return;
+        }
+        Map<Long, List<CumplimientoDetalleDiaResponse>> detalle = asistenciaService
+                .getCumplimientoDetalle(ConsultaCumplimientoRequest.builder()
+                        .empleadoIds(empleados).desde(desde).hasta(hasta).build())
+                .getEmpleados().stream()
+                .collect(Collectors.toMap(e -> e.getIdEmpleado(), e -> e.getDias(), (a, b) -> a));
+        for (Long idEmpleado : empleados) {
+            List<BillingIncidenciaDiaResponse> incidencias = porEmpleado.computeIfAbsent(idEmpleado, k -> new ArrayList<>());
+            Map<LocalDate, Integer> indicePorFecha = new HashMap<>();
+            for (int i = 0; i < incidencias.size(); i++) {
+                indicePorFecha.put(incidencias.get(i).fecha(), i);
+            }
+            for (CumplimientoDetalleDiaResponse dia : detalle.getOrDefault(idEmpleado, List.of())) {
+                int objetivo = nvl(dia.getMinutosObjetivoDia());
+                // Cierre forzado = falta: no aporta horas (su objetivo se excluye del deficit en billing).
+                boolean forzado = Boolean.TRUE.equals(dia.getSalidaForzada());
+                int marcacionales = forzado ? 0 : Math.max(nvl(dia.getMinutosTrabajadosMarcacion()), 0);
+                int operativos = forzado ? 0 : Math.max(nvl(dia.getMinutosTrabajados()), 0);
+                Integer indice = indicePorFecha.get(dia.getFecha());
+                if (indice != null) {
+                    incidencias.set(indice, incidencias.get(indice).conHoras(objetivo, marcacionales, operativos, dia.getLaborable()));
+                } else if (objetivo > 0 || marcacionales > 0 || operativos > 0) {
+                    incidencias.add(new BillingIncidenciaDiaResponse(dia.getFecha(), false, false, false, 0, 0, 0, 0,
+                            objetivo, marcacionales, operativos, dia.getLaborable()));
+                }
+            }
+        }
+    }
+
     private BillingIncidenciaDiaResponse toIncidencia(Asistencia asistencia, int tolerancia, List<AsistenciaTramo> tramosArchivados) {
+        // Rework 70 (decision del usuario): un dia con cierre forzado (salida sin marca real) es FALTA,
+        // igual que en el expediente. Antes contaba como trabajado completo.
+        boolean cierreForzado = Boolean.TRUE.equals(asistencia.getSalidaForzada());
         boolean falta = asistencia.getMinutosObjetivoDia() != null
                 && asistencia.getMinutosObjetivoDia() > 0
-                && asistencia.getFechaHoraIngreso() == null;
+                && (asistencia.getFechaHoraIngreso() == null || cierreForzado);
+        if (cierreForzado) {
+            return new BillingIncidenciaDiaResponse(asistencia.getFecha(), falta, false, false, 0,
+                    nvl(asistencia.getMinutosExtra()), 0, 0, null, null, null, null);
+        }
         // Minutos crudos de retraso (sin tolerancia). La tardanza DESCONTABLE aplica la tolerancia;
         // el ingreso tarde del bono es el hecho crudo (cualquier minuto > 0).
         // Umbral de tardanza: ingreso >= tolerancia (p.ej. >= 5 min). NO es > tolerancia: un ingreso
@@ -194,7 +247,8 @@ public class BillingIncidenciasService {
                 minutosTarde,
                 nvl(asistencia.getMinutosExtra()),
                 nvl(asistencia.getMinutosTrabajados()),
-                minutosJornada
+                minutosJornada,
+                null, null, null, null
         );
     }
 

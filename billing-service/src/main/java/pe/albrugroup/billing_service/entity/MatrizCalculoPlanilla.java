@@ -1,5 +1,9 @@
 package pe.albrugroup.billing_service.entity;
 
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import pe.albrugroup.billing_service.entity.enums.ModoLiquidacionHoras;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -44,6 +48,17 @@ public class MatrizCalculoPlanilla {
 
     private String comentario;
     private String creadoPor;
+
+    // Rework 70: interruptores de la liquidacion de horas (versionados con la matriz).
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ModoLiquidacionHoras modoHorasAdicionales = ModoLiquidacionHoras.DESACTIVADO;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ModoLiquidacionHoras modoDeficitHoras = ModoLiquidacionHoras.DESACTIVADO;
 
     @Column(updatable = false)
     @CreationTimestamp

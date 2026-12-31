@@ -54,6 +54,7 @@ class PlanillaPorEmpresaTest {
     @Mock private BonoCalculoService bonoCalculoService;
     @Mock private BonoManualEmpleadoRepository bonoManualEmpleadoRepository;
     @Mock private PagoEmpleadoRepository pagoRepository;
+    @Mock private pe.albrugroup.billing_service.repository.LiquidacionHorasEmpleadoRepository liquidacionHorasRepository;
 
     @InjectMocks private PlanillaService planillaService;
 

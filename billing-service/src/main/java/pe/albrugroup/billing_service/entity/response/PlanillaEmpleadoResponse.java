@@ -40,6 +40,17 @@ public record PlanillaEmpleadoResponse(
         BigDecimal totalBonificaciones,
         BigDecimal remuneracionNeta,
         List<TramoPlanillaEmpleadoResponse> tramos,
-        List<DetallePlanillaResponse> detalles
+        List<DetallePlanillaResponse> detalles,
+        // Rework 70: liquidacion de horas del mes.
+        Integer minutosObjetivoMes,
+        Integer minutosCumplidosMes,
+        Integer minutosCumplidosMarcacional,
+        Integer minutosCumplidosOperativo,
+        Integer minutosBalanceHoras,
+        BigDecimal valorHora,
+        BigDecimal pagoHorasAdicionales,
+        BigDecimal descuentoDeficitHoras,
+        pe.albrugroup.billing_service.entity.enums.BaseHoras baseHoras,
+        boolean baseHorasManual
 ) {
 }

@@ -88,6 +88,39 @@ public class TramoPlanillaEmpleado {
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal pagoExtras;
 
+    // Rework 70: liquidacion de horas del mes (snapshot del calculo).
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer minutosObjetivoMes = 0;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer minutosCumplidosMes = 0;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer minutosCumplidosMarcacional = 0;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer minutosCumplidosOperativo = 0;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer minutosBalanceHoras = 0;
+
+    @Builder.Default
+    @Column(nullable = false, precision = 14, scale = 2)
+    private BigDecimal valorHora = BigDecimal.ZERO;
+
+    @Builder.Default
+    @Column(nullable = false, precision = 14, scale = 2)
+    private BigDecimal pagoHorasAdicionales = BigDecimal.ZERO;
+
+    @Builder.Default
+    @Column(nullable = false, precision = 14, scale = 2)
+    private BigDecimal descuentoDeficitHoras = BigDecimal.ZERO;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_planilla_empleado", nullable = false)
     private PlanillaEmpleado planillaEmpleado;

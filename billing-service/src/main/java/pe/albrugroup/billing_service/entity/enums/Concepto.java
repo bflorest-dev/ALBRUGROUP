@@ -9,6 +9,9 @@ public enum Concepto {
     BONO_CAPACITACION,
     BONO_ADICIONAL,
     HORAS_EXTRA,
+    // Rework 70: liquidacion de horas del mes (superavit / deficit).
+    HORAS_ADICIONALES,
+    DESCUENTO_DEFICIT_HORAS,
     DESCUENTO_TARDANZAS,
     DESCUENTO_FALTAS,
     ADELANTO_SUELDO,

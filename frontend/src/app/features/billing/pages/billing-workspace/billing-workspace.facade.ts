@@ -1,7 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
+  BillingBaseHoras,
   BillingConcepto,
+  BillingModoLiquidacionHoras,
   BillingModalidad,
   BillingService,
   BillingTipoBono,
@@ -82,15 +84,53 @@ export class BillingWorkspaceFacade {
     return row.detalles
       .filter(d => d.tipoMovimiento === 'INGRESO' && d.concepto !== 'SUELDO_AFECTO' && Number(d.monto) > 0)
       .map(d => {
+        if (d.concepto === 'HORAS_ADICIONALES') {
+          // Rework 70: en modo INFORMATIVO se muestra pero no suma al neto.
+          return {
+            descripcion: `Horas adicionales (${this.hoursFromMinutes(Math.abs(row.minutosBalanceHoras))} × ${this.money(row.valorHora)})`,
+            monto: Number(d.monto),
+            comentario: this.comentarioHoras(row.baseHoras),
+            informativo: this.resumenData()?.modoHorasAdicionales === 'INFORMATIVO'
+          };
+        }
         if (d.concepto === 'BONO_ADICIONAL') {
           const comentario = adicionales.length > 1
             ? adicionales.map(b => `${this.money(b.monto)} — ${b.comentario}`).join(' · ')
             : (adicionales[0]?.comentario ?? '');
-          return { descripcion: 'Bono adicional', monto: Number(d.monto), comentario };
+          return { descripcion: 'Bono adicional', monto: Number(d.monto), comentario, informativo: false };
         }
-        return { descripcion: d.descripcion, monto: Number(d.monto), comentario: '' };
+        return { descripcion: d.descripcion, monto: Number(d.monto), comentario: '', informativo: false };
       });
   });
+  /** Rework 70: linea de deficit de horas del resumen (null si no hay). */
+  readonly deficitHorasResumen = computed(() => {
+    const row = this.resumenEmployee();
+    const resumen = this.resumenData();
+    if (!row || !resumen || Number(resumen.descuentoDeficitHoras ?? 0) <= 0) return null;
+    return {
+      descripcion: `Déficit de horas (${this.hoursFromMinutes(Math.abs(resumen.minutosBalanceHoras))} × ${this.money(resumen.valorHora)})`,
+      monto: Number(resumen.descuentoDeficitHoras),
+      comentario: this.comentarioHoras(resumen.baseHoras),
+      informativo: resumen.modoDeficitHoras === 'INFORMATIVO'
+    };
+  });
+  /** Rework 70: la liquidacion de horas esta encendida en la matriz de la planilla (algun concepto). */
+  readonly liquidacionHorasActiva = computed(() => {
+    const matriz = this.planilla()?.matrizCalculo;
+    return !!matriz && (matriz.modoHorasAdicionales !== 'DESACTIVADO' || matriz.modoDeficitHoras !== 'DESACTIVADO');
+  });
+  readonly isSavingBaseHoras = signal(false);
+  readonly basesHoras: ReadonlyArray<{ value: BillingBaseHoras; label: string }> = [
+    { value: 'OPERACIONAL', label: 'Operacional' },
+    { value: 'ESTRUCTURAL', label: 'Estructural' },
+    { value: 'NINGUNO', label: 'Ninguno' }
+  ];
+  readonly modosLiquidacion: ReadonlyArray<{ value: BillingModoLiquidacionHoras; label: string }> = [
+    { value: 'DESACTIVADO', label: 'Desactivado' },
+    { value: 'INFORMATIVO', label: 'Informativo (no suma)' },
+    { value: 'APLICADO', label: 'Aplicado' }
+  ];
+
   // LIDERAZGO y ADICIONAL son manuales (monto por periodo), no asignacion permanente: no se togglean aqui.
   readonly bonosAsignables = computed(() =>
     this.bonoAsignaciones().filter(b => b.tipoBono !== 'LIDERAZGO' && b.tipoBono !== 'ADICIONAL'));
@@ -316,7 +356,9 @@ export class BillingWorkspaceFacade {
           minutosDesde: item.minutosDesde,
           minutosHasta: item.minutosHasta,
           montoDescuento: Number(item.montoDescuento)
-        }))
+        })),
+        modoHorasAdicionales: matrix.modoHorasAdicionales ?? 'DESACTIVADO',
+        modoDeficitHoras: matrix.modoDeficitHoras ?? 'DESACTIVADO'
       });
     } catch (error) {
       this.errorMessage.set(this.getErrorMessage(error, 'No se pudo cargar la matriz de calculo.'));
@@ -349,6 +391,10 @@ export class BillingWorkspaceFacade {
       const tardanzas = form.tardanzas.map((item, i) => i === index ? { ...item, [field]: Number(value ?? 0) } : item);
       return { ...form, tardanzas };
     });
+  }
+
+  updateMatrixModoHoras(field: 'modoHorasAdicionales' | 'modoDeficitHoras', value: BillingModoLiquidacionHoras): void {
+    this.matrixForm.update(form => form ? { ...form, [field]: value } : form);
   }
 
   addTardanzaRule(): void {
@@ -536,6 +582,71 @@ export class BillingWorkspaceFacade {
     } catch {
       this.pagos.set([]);
     }
+  }
+
+  /** Rework 70: elige con que horas se liquida el mes del empleado y recalcula su boleta. */
+  async elegirBaseHoras(baseHoras: BillingBaseHoras): Promise<void> {
+    const employee = this.resumenEmployee();
+    if (!employee || employee.baseHoras === baseHoras && employee.baseHorasManual) return;
+    const { anio, mes } = this.parseMonth(this.selectedMonth());
+    this.isSavingBaseHoras.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    try {
+      await firstValueFrom(this.billingService.elegirBaseHoras({ idEmpleado: employee.idEmpleado, anio, mes, baseHoras }));
+      await this.recalcularYRefrescarResumen(employee.idEmpleado);
+      this.successMessage.set('Liquidación de horas actualizada y recalculada.');
+    } catch (error) {
+      this.errorMessage.set(this.getErrorMessage(error, 'No se pudo cambiar la liquidación de horas.'));
+    } finally {
+      this.isSavingBaseHoras.set(false);
+    }
+  }
+
+  /** Fila calculada antes del rework 70 (horas en 0 y base por default de la columna): hay que recalcular. */
+  sinHorasCalculadas(row: PlanillaEmpleadoResponse): boolean {
+    return !row.baseHorasManual
+      && !Number(row.minutosObjetivoMes)
+      && !Number(row.minutosCumplidosOperativo)
+      && !Number(row.minutosCumplidosMarcacional);
+  }
+
+  /** Balance (cumplidas - objetivo neto de faltas) que daria cada base, para comparar antes de elegir. */
+  balanceHorasCon(row: PlanillaEmpleadoResponse, base: BillingBaseHoras): number {
+    if (base === 'NINGUNO') return 0;
+    const cumplidas = base === 'ESTRUCTURAL' ? row.minutosCumplidosMarcacional : row.minutosCumplidosOperativo;
+    return Number(cumplidas ?? 0) - Number(row.minutosObjetivoMes ?? 0);
+  }
+
+  /** Monto (sin signo) que daria la base: valor hora x balance / 60, como en billing. */
+  montoHorasCon(row: PlanillaEmpleadoResponse, base: BillingBaseHoras): number {
+    const balance = Math.abs(this.balanceHorasCon(row, base));
+    return Math.round(Number(row.valorHora ?? 0) * balance / 60 * 100) / 100;
+  }
+
+  /** Horas con signo: "+3 h 10 min" / "−12 h 24 min" / "0 h". */
+  signedHours(minutes: number | null | undefined): string {
+    const value = Number(minutes ?? 0);
+    if (value === 0) return '0 h';
+    return `${value > 0 ? '+' : '−'}${this.hoursFromMinutes(Math.abs(value))}`;
+  }
+
+  /** Celda de la tabla: monto del concepto de horas y si es solo informativo (no suma al neto). */
+  modoHoras(concepto: 'HORAS_ADICIONALES' | 'DESCUENTO_DEFICIT_HORAS'): BillingModoLiquidacionHoras {
+    const matriz = this.planilla()?.matrizCalculo;
+    const modo = concepto === 'HORAS_ADICIONALES' ? matriz?.modoHorasAdicionales : matriz?.modoDeficitHoras;
+    return modo ?? 'DESACTIVADO';
+  }
+
+  horasTooltip(row: PlanillaEmpleadoResponse): string {
+    if (row.baseHoras === 'NINGUNO') return 'Sin liquidación de horas para este colaborador.';
+    return `${this.comentarioHoras(row.baseHoras)}: objetivo ${this.hoursFromMinutes(row.minutosObjetivoMes)}, `
+      + `cumplidas ${this.hoursFromMinutes(row.minutosCumplidosMes)}, balance ${this.signedHours(row.minutosBalanceHoras)} `
+      + `× ${this.money(row.valorHora)} por hora.`;
+  }
+
+  private comentarioHoras(base: BillingBaseHoras): string {
+    return base === 'ESTRUCTURAL' ? 'Horas estructurales (marcación)' : 'Horas operacionales';
   }
 
   async saveAdelanto(): Promise<void> {

@@ -15,6 +15,8 @@ export type BillingConcepto =
   | 'BONO_CAPACITACION'
   | 'BONO_ADICIONAL'
   | 'HORAS_EXTRA'
+  | 'HORAS_ADICIONALES'
+  | 'DESCUENTO_DEFICIT_HORAS'
   | 'DESCUENTO_TARDANZAS'
   | 'DESCUENTO_FALTAS'
   | 'ADELANTO_SUELDO'
@@ -98,7 +100,21 @@ export type TramoPlanillaEmpleadoResponse = {
   descuentoFaltas: number;
   minutosExtras: number;
   pagoExtras: number;
+  // Rework 70: liquidacion de horas del mes.
+  minutosObjetivoMes: number;
+  minutosCumplidosMes: number;
+  minutosCumplidosMarcacional: number;
+  minutosCumplidosOperativo: number;
+  minutosBalanceHoras: number;
+  valorHora: number;
+  pagoHorasAdicionales: number;
+  descuentoDeficitHoras: number;
 };
+
+/** Rework 70: con que horas se liquida el mes del empleado. */
+export type BillingBaseHoras = 'OPERACIONAL' | 'ESTRUCTURAL' | 'NINGUNO';
+/** Rework 70: interruptor de cada concepto de horas en la matriz. */
+export type BillingModoLiquidacionHoras = 'DESACTIVADO' | 'INFORMATIVO' | 'APLICADO';
 
 export type PlanillaEmpleadoResponse = {
   id: number;
@@ -134,6 +150,17 @@ export type PlanillaEmpleadoResponse = {
   remuneracionNeta: number;
   tramos: TramoPlanillaEmpleadoResponse[];
   detalles: DetallePlanillaResponse[];
+  // Rework 70: liquidacion de horas del mes.
+  minutosObjetivoMes: number;
+  minutosCumplidosMes: number;
+  minutosCumplidosMarcacional: number;
+  minutosCumplidosOperativo: number;
+  minutosBalanceHoras: number;
+  valorHora: number;
+  pagoHorasAdicionales: number;
+  descuentoDeficitHoras: number;
+  baseHoras: BillingBaseHoras;
+  baseHorasManual: boolean;
 };
 
 export type PlanillaGeneralResponse = {
@@ -183,6 +210,8 @@ export type MatrizPlanillaResponse = {
   creadoAt: string | null;
   modalidades: MatrizModalidadResponse[];
   tardanzas: MatrizTardanzaResponse[];
+  modoHorasAdicionales: BillingModoLiquidacionHoras;
+  modoDeficitHoras: BillingModoLiquidacionHoras;
 };
 
 export type MatrizPlanillaRequest = {
@@ -200,6 +229,8 @@ export type MatrizPlanillaRequest = {
     minutosHasta: number;
     montoDescuento: number;
   }>;
+  modoHorasAdicionales: BillingModoLiquidacionHoras;
+  modoDeficitHoras: BillingModoLiquidacionHoras;
 };
 
 export type AdelantoSueldoResponse = {
@@ -230,6 +261,17 @@ export type PlanillaAjustesResponse = {
   mes: number;
   adelantos: AdelantoSueldoResponse[];
   bonosAdicionales: BonoAdicionalResponse[];
+  liquidacionesHoras: LiquidacionHorasResponse[];
+};
+
+export type LiquidacionHorasResponse = {
+  id: number;
+  idEmpleado: number;
+  anio: number;
+  mes: number;
+  baseHoras: BillingBaseHoras;
+  registradoPor: string | null;
+  registradoAt: string | null;
 };
 
 export type ResumenPagoEmpleadoResponse = {
@@ -259,6 +301,19 @@ export type ResumenPagoEmpleadoResponse = {
   banco: string | null;
   cuentaBancaria: string | null;
   cuentaInterbancaria: string | null;
+  // Rework 70: liquidacion de horas del mes.
+  minutosObjetivoMes: number;
+  minutosCumplidosMes: number;
+  minutosCumplidosMarcacional: number;
+  minutosCumplidosOperativo: number;
+  minutosBalanceHoras: number;
+  valorHora: number;
+  pagoHorasAdicionales: number;
+  descuentoDeficitHoras: number;
+  baseHoras: BillingBaseHoras;
+  baseHorasManual: boolean;
+  modoHorasAdicionales: BillingModoLiquidacionHoras;
+  modoDeficitHoras: BillingModoLiquidacionHoras;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -307,6 +362,11 @@ export class BillingService {
 
   registrarBonoAdicional(request: { idEmpleado: number; anio: number; mes: number; monto: number; comentario: string }): Observable<BonoAdicionalResponse> {
     return this.http.post<BonoAdicionalResponse>(`${this.billingUrl}/bonos-adicionales`, request);
+  }
+
+  /** Rework 70: elige la base de horas del empleado en el mes (solo planillas en revision). */
+  elegirBaseHoras(request: { idEmpleado: number; anio: number; mes: number; baseHoras: BillingBaseHoras }): Observable<LiquidacionHorasResponse> {
+    return this.http.put<LiquidacionHorasResponse>(`${this.billingUrl}/planillas/liquidacion-horas`, request);
   }
 
   obtenerResumenPago(idPlanilla: number, idEmpleado: number): Observable<ResumenPagoEmpleadoResponse> {

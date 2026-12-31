@@ -50,7 +50,12 @@ public class SchedulePlanillaClient {
             Integer minutosTarde,
             Integer minutosExtra,
             Integer minutosTrabajados,
-            Integer minutosJornada
+            Integer minutosJornada,
+            // Rework 70: horas del dia segun el expediente (0 en cierre forzado).
+            Integer minutosObjetivoDia,
+            Integer minutosMarcacionales,
+            Integer minutosOperativos,
+            Boolean laborable
     ) {
     }
 }

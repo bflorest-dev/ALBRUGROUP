@@ -15,7 +15,9 @@ public record MatrizPlanillaResponse(
         String creadoPor,
         Instant creadoAt,
         List<MatrizModalidadResponse> modalidades,
-        List<MatrizTardanzaResponse> tardanzas
+        List<MatrizTardanzaResponse> tardanzas,
+        pe.albrugroup.billing_service.entity.enums.ModoLiquidacionHoras modoHorasAdicionales,
+        pe.albrugroup.billing_service.entity.enums.ModoLiquidacionHoras modoDeficitHoras
 ) {
     public record MatrizModalidadResponse(
             Long id,

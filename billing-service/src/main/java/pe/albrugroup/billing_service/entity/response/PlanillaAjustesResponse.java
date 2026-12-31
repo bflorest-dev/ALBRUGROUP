@@ -7,6 +7,7 @@ public record PlanillaAjustesResponse(
         Integer anio,
         Integer mes,
         List<AdelantoSueldoResponse> adelantos,
-        List<BonoAdicionalResponse> bonosAdicionales
+        List<BonoAdicionalResponse> bonosAdicionales,
+        List<LiquidacionHorasResponse> liquidacionesHoras
 ) {
 }

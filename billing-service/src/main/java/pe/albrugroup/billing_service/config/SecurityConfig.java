@@ -37,6 +37,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/planillas/*/aprobar").hasAuthority("APPROVE_PLANILLAS")
                         .requestMatchers(HttpMethod.POST, "/matriz-planilla").hasAuthority("MANAGE_PLANILLA_MATRIX")
                         .requestMatchers(HttpMethod.POST, "/adelantos", "/bonos-adicionales").hasAuthority("MANAGE_PLANILLA_ADJUSTMENTS")
+                        .requestMatchers(HttpMethod.PUT, "/planillas/liquidacion-horas").hasAuthority("MANAGE_PLANILLA_ADJUSTMENTS")
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exceptions -> exceptions

@@ -13,6 +13,18 @@ public record BillingIncidenciaDiaResponse(
         Integer minutosTarde,
         Integer minutosExtra,
         Integer minutosTrabajados,
-        Integer minutosJornada
+        Integer minutosJornada,
+        // Rework 70 (liquidacion de horas): mismos valores que el detalle diario del expediente.
+        // Objetivo del dia (modalidad; 0 en feriado/descanso/descanso medico, el PERMISO no lo baja).
+        Integer minutosObjetivoDia,
+        // Marcacionales netas topadas (concepto 3) y operativas (concepto 4); 0 si hubo cierre forzado.
+        Integer minutosMarcacionales,
+        Integer minutosOperativos,
+        Boolean laborable
 ) {
+    /** Copia con las horas del expediente para ese dia. */
+    public BillingIncidenciaDiaResponse conHoras(Integer objetivo, Integer marcacionales, Integer operativos, Boolean laborable) {
+        return new BillingIncidenciaDiaResponse(fecha, falta, tardanza, ingresoTarde, minutosTarde, minutosExtra,
+                minutosTrabajados, minutosJornada, objetivo, marcacionales, operativos, laborable);
+    }
 }

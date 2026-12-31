@@ -23,6 +23,15 @@ public record TramoPlanillaEmpleadoResponse(
         BigDecimal descuentoTardanzas,
         BigDecimal descuentoFaltas,
         Integer minutosExtras,
-        BigDecimal pagoExtras
+        BigDecimal pagoExtras,
+        // Rework 70: liquidacion de horas del mes.
+        Integer minutosObjetivoMes,
+        Integer minutosCumplidosMes,
+        Integer minutosCumplidosMarcacional,
+        Integer minutosCumplidosOperativo,
+        Integer minutosBalanceHoras,
+        BigDecimal valorHora,
+        BigDecimal pagoHorasAdicionales,
+        BigDecimal descuentoDeficitHoras
 ) {
 }

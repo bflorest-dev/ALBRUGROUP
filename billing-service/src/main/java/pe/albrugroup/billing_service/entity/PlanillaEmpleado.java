@@ -1,5 +1,7 @@
 package pe.albrugroup.billing_service.entity;
 
+import pe.albrugroup.billing_service.entity.enums.BaseHoras;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -133,6 +135,49 @@ public class PlanillaEmpleado {
 
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal pagoExtras;
+
+    // Rework 70: liquidacion de horas del mes (snapshot del calculo).
+    // Base efectivamente usada y si vino de una eleccion guardada (manual) o del default de la categoria.
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private BaseHoras baseHoras = BaseHoras.NINGUNO;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean baseHorasManual = false;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer minutosObjetivoMes = 0;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer minutosCumplidosMes = 0;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer minutosCumplidosMarcacional = 0;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer minutosCumplidosOperativo = 0;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer minutosBalanceHoras = 0;
+
+    @Builder.Default
+    @Column(nullable = false, precision = 14, scale = 2)
+    private BigDecimal valorHora = BigDecimal.ZERO;
+
+    @Builder.Default
+    @Column(nullable = false, precision = 14, scale = 2)
+    private BigDecimal pagoHorasAdicionales = BigDecimal.ZERO;
+
+    @Builder.Default
+    @Column(nullable = false, precision = 14, scale = 2)
+    private BigDecimal descuentoDeficitHoras = BigDecimal.ZERO;
 
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal totalBonificaciones;

@@ -692,6 +692,7 @@
 }
 
 .billing-field input,
+.billing-field select,
 .billing-edit-row input {
   background: var(--billing-panel);
   border: 1px solid var(--billing-line);
@@ -1524,4 +1525,94 @@
   .boleta__total {
     padding-inline: 1.25rem;
   }
+}
+
+// Rework 70: liquidacion de horas -----------------------------------------------------------------
+
+// Concepto en modo INFORMATIVO: se ve, pero no suma al neto.
+.billing-data--informativo {
+  color: var(--billing-muted);
+  font-style: italic;
+}
+
+.boleta__mv-row--informativo {
+  opacity: 0.6;
+
+  .boleta__mv-amt {
+    text-decoration: line-through;
+  }
+}
+
+.boleta__mv-tag {
+  border: 1px solid var(--billing-line);
+  border-radius: 999px;
+  color: var(--billing-muted);
+  font-size: 0.68rem;
+  margin-inline-start: auto;
+  padding: 0.05rem 0.45rem;
+  white-space: nowrap;
+}
+
+.billing-horas-grid {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.billing-horas-option {
+  align-items: flex-start;
+  background: transparent;
+  border: 1px solid rgba(100, 116, 139, 0.3);
+  border-radius: 0.5rem;
+  color: var(--billing-ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.5rem 0.65rem;
+  text-align: start;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--billing-signal);
+    outline-offset: 2px;
+  }
+}
+
+.billing-horas-option--active {
+  border-color: var(--billing-signal);
+  box-shadow: inset 0 0 0 1px var(--billing-signal);
+}
+
+.billing-horas-option__label {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.billing-horas-option__value {
+  color: var(--billing-muted);
+  font: 600 0.78rem/1.2 'Spline Sans Mono', ui-monospace, monospace;
+}
+
+.billing-horas-option__balance {
+  font: 700 0.8rem/1.2 'Spline Sans Mono', ui-monospace, monospace;
+}
+
+.billing-horas-option__balance--neg {
+  color: var(--billing-discount);
+}
+
+.billing-horas-option__balance--pos {
+  color: var(--billing-bonus);
+}
+
+/* Tooltip del monto a registrar: el boton esta al borde del panel, sin ancho minimo PrimeNG lo dejaba en una columna de una palabra. */
+:host ::ng-deep .boleta__pay-tooltip {
+  max-width: min(18rem, 70vw);
+  min-width: min(14rem, 60vw);
+  white-space: normal;
 }

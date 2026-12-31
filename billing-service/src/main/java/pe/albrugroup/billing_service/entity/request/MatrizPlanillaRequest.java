@@ -15,7 +15,10 @@ public record MatrizPlanillaRequest(
         @NotNull @DecimalMin(value = "0.00") BigDecimal bonoCapacitacion,
         @Size(max = 255) String comentario,
         @NotEmpty List<@Valid MatrizModalidadRequest> modalidades,
-        @NotEmpty List<@Valid MatrizTardanzaRequest> tardanzas
+        @NotEmpty List<@Valid MatrizTardanzaRequest> tardanzas,
+        // Rework 70: null = DESACTIVADO (clientes que aun no envian los modos).
+        pe.albrugroup.billing_service.entity.enums.ModoLiquidacionHoras modoHorasAdicionales,
+        pe.albrugroup.billing_service.entity.enums.ModoLiquidacionHoras modoDeficitHoras
 ) {
     public record MatrizModalidadRequest(
             @NotNull ModalidadTrabajo modalidad,

@@ -1,5 +1,7 @@
 package pe.albrugroup.billing_service.service;
 
+import pe.albrugroup.billing_service.entity.enums.ModoLiquidacionHoras;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -51,6 +53,10 @@ public class MatrizPlanillaService {
                 .activa(true)
                 .bonoCapacitacion(PlanillaPolicyService.money(request.bonoCapacitacion()))
                 .comentario(request.comentario())
+                .modoHorasAdicionales(request.modoHorasAdicionales() == null
+                        ? ModoLiquidacionHoras.DESACTIVADO : request.modoHorasAdicionales())
+                .modoDeficitHoras(request.modoDeficitHoras() == null
+                        ? ModoLiquidacionHoras.DESACTIVADO : request.modoDeficitHoras())
                 .creadoPor("SYSTEM")
                 .build();
         request.modalidades().forEach(item -> matriz.getModalidades().add(MatrizModalidadPlanilla.builder()
@@ -98,7 +104,9 @@ public class MatrizPlanillaService {
                                 item.getMinutosHasta(),
                                 item.getMontoDescuento()
                         ))
-                        .toList()
+                        .toList(),
+                matriz.getModoHorasAdicionales(),
+                matriz.getModoDeficitHoras()
         );
     }
 

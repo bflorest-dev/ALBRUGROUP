@@ -1,5 +1,9 @@
 package pe.albrugroup.billing_service.controller;
 
+import org.springframework.web.bind.annotation.PutMapping;
+import pe.albrugroup.billing_service.entity.request.LiquidacionHorasRequest;
+import pe.albrugroup.billing_service.entity.response.LiquidacionHorasResponse;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -93,6 +97,12 @@ public class PlanillaController {
     @PostMapping("/adelantos")
     public AdelantoSueldoResponse registrarAdelanto(@Valid @RequestBody AdelantoSueldoRequest request) {
         return planillaService.registrarAdelanto(request);
+    }
+
+    /** Rework 70: base de horas con que se liquida el mes del empleado (OPERACIONAL / ESTRUCTURAL / NINGUNO). */
+    @PutMapping("/planillas/liquidacion-horas")
+    public LiquidacionHorasResponse elegirBaseHoras(@Valid @RequestBody LiquidacionHorasRequest request) {
+        return planillaService.elegirBaseHoras(request);
     }
 
     @PostMapping("/bonos-adicionales")

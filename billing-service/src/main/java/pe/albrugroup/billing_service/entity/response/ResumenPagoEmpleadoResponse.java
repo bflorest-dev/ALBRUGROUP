@@ -29,6 +29,19 @@ public record ResumenPagoEmpleadoResponse(
         Integer minutosExtras,
         String banco,
         String cuentaBancaria,
-        String cuentaInterbancaria
+        String cuentaInterbancaria,
+        // Rework 70: liquidacion de horas del mes.
+        Integer minutosObjetivoMes,
+        Integer minutosCumplidosMes,
+        Integer minutosCumplidosMarcacional,
+        Integer minutosCumplidosOperativo,
+        Integer minutosBalanceHoras,
+        BigDecimal valorHora,
+        BigDecimal pagoHorasAdicionales,
+        BigDecimal descuentoDeficitHoras,
+        pe.albrugroup.billing_service.entity.enums.BaseHoras baseHoras,
+        boolean baseHorasManual,
+        pe.albrugroup.billing_service.entity.enums.ModoLiquidacionHoras modoHorasAdicionales,
+        pe.albrugroup.billing_service.entity.enums.ModoLiquidacionHoras modoDeficitHoras
 ) {
 }

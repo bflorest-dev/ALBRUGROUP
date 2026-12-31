@@ -157,8 +157,8 @@
             <th colspan="2" class="billing-band billing-band--identity">Documento</th>
             <th colspan="8" class="billing-band billing-band--contract">Contrato</th>
             <th colspan="3" class="billing-band billing-band--attendance">Asistencia</th>
-            <th colspan="4" class="billing-band billing-band--discount">Descuentos</th>
-            <th colspan="7" class="billing-band billing-band--bonus">Bonos</th>
+            <th colspan="5" class="billing-band billing-band--discount">Descuentos</th>
+            <th colspan="8" class="billing-band billing-band--bonus">Bonos</th>
             <th rowspan="2" class="billing-sticky-column billing-sticky-column--right billing-sticky-column--net">Remuneracion neta</th>
             <th rowspan="2" class="billing-sticky-column billing-sticky-column--right billing-sticky-column--actions">Acciones</th>
           </tr>
@@ -192,6 +192,7 @@
             <th class="billing-band--discount">Dscto tardanzas</th>
             <th class="billing-band--discount">Dscto faltas</th>
             <th class="billing-band--discount">Adelanto sueldo</th>
+            <th class="billing-band--discount">Déficit horas</th>
             <th class="billing-band--discount">Total descuento</th>
             <th class="billing-band--bonus">Productividad</th>
             <th class="billing-band--bonus">Puntualidad</th>
@@ -199,6 +200,7 @@
             <th class="billing-band--bonus">Horas extras</th>
             <th class="billing-band--bonus">Pago extras</th>
             <th class="billing-band--bonus">Bono adicional</th>
+            <th class="billing-band--bonus">Horas adicionales</th>
             <th class="billing-band--bonus">Total bonificaciones</th>
           </tr>
         </ng-template>
@@ -235,6 +237,12 @@
             <td class="billing-band--discount billing-data">{{ facade.money(row.descuentoTardanzas) }}</td>
             <td class="billing-band--discount billing-data">{{ facade.money(row.descuentoFaltas) }}</td>
             <td class="billing-band--discount billing-data">{{ facade.money(row.adelantoSueldo) }}</td>
+            <td
+              class="billing-band--discount billing-data"
+              [class.billing-data--informativo]="facade.modoHoras('DESCUENTO_DEFICIT_HORAS') === 'INFORMATIVO'"
+              [pTooltip]="facade.horasTooltip(row)"
+              tooltipPosition="top"
+            >{{ facade.money(row.descuentoDeficitHoras) }}</td>
             <td class="billing-band--discount billing-data">{{ facade.money(row.totalDescuento) }}</td>
             <td class="billing-band--bonus billing-data">{{ facade.money(row.bonoProductividad) }}</td>
             <td class="billing-band--bonus billing-data">{{ facade.money(row.bonoPuntualidad) }}</td>
@@ -253,6 +261,12 @@
                 <i class="pi pi-info-circle" aria-hidden="true"></i>
               }
             </td>
+            <td
+              class="billing-band--bonus billing-data"
+              [class.billing-data--informativo]="facade.modoHoras('HORAS_ADICIONALES') === 'INFORMATIVO'"
+              [pTooltip]="facade.horasTooltip(row)"
+              tooltipPosition="top"
+            >{{ facade.money(row.pagoHorasAdicionales) }}</td>
             <td class="billing-band--bonus billing-data">{{ facade.money(row.totalBonificaciones) }}</td>
             <td class="billing-sticky-column billing-sticky-column--right billing-sticky-column--net billing-net billing-data">
               {{ facade.money(facade.netoFinal(row.idEmpleado, row.remuneracionNeta)) }}
@@ -274,7 +288,7 @@
           </tr>
         </ng-template>
         <ng-template #emptymessage>
-          <tr><td colspan="29" class="billing-empty">No hay planilla calculada para este periodo.</td></tr>
+          <tr><td colspan="31" class="billing-empty">No hay planilla calculada para este periodo.</td></tr>
         </ng-template>
       </p-table>
     </div>
@@ -346,6 +360,33 @@
             </button>
           </div>
         }
+      </div>
+    </section>
+
+    <section class="billing-detail-section">
+      <app-section-header title="Liquidación de horas del mes" />
+      <p class="billing-hint">
+        Balance del mes = horas cumplidas − horas objetivo (sin los días que ya se descuentan como falta), a valor hora
+        (valor diario ÷ horas día). Superávit → bonificación; déficit → descuento. Informativo se muestra en la boleta
+        pero no cambia el neto; Desactivado no se calcula.
+      </p>
+      <div class="billing-form-row billing-form-row--inline">
+        <label class="billing-field">
+          <span>Horas adicionales (bonificación)</span>
+          <select [ngModel]="matrix.modoHorasAdicionales" (ngModelChange)="facade.updateMatrixModoHoras('modoHorasAdicionales', $event)">
+            @for (modo of facade.modosLiquidacion; track modo.value) {
+              <option [value]="modo.value">{{ modo.label }}</option>
+            }
+          </select>
+        </label>
+        <label class="billing-field">
+          <span>Déficit de horas (descuento)</span>
+          <select [ngModel]="matrix.modoDeficitHoras" (ngModelChange)="facade.updateMatrixModoHoras('modoDeficitHoras', $event)">
+            @for (modo of facade.modosLiquidacion; track modo.value) {
+              <option [value]="modo.value">{{ modo.label }}</option>
+            }
+          </select>
+        </label>
       </div>
       <div class="billing-drawer-actions">
         <button class="billing-primary-action" type="button" (click)="facade.saveMatrix()" [disabled]="facade.isSavingMatrix()">
@@ -506,7 +547,7 @@
                 <span class="boleta__mv-sum">+ {{ facade.money(resumen.totalBonificaciones) }}</span>
               </header>
               @for (bonif of facade.bonificacionesResumen(); track bonif.descripcion) {
-                <div class="boleta__mv-row">
+                <div class="boleta__mv-row" [class.boleta__mv-row--informativo]="bonif.informativo">
                   <span class="boleta__mv-name">
                     {{ bonif.descripcion }}
                     @if (bonif.comentario) {
@@ -521,6 +562,9 @@
                       </button>
                     }
                   </span>
+                  @if (bonif.informativo) {
+                    <span class="boleta__mv-tag">informativo (no suma)</span>
+                  }
                   <span class="boleta__mv-amt">+ {{ facade.money(bonif.monto) }}</span>
                 </div>
               } @empty {
@@ -551,7 +595,22 @@
                   <span class="boleta__mv-amt">− {{ facade.money(resumen.adelantoSueldo) }}</span>
                 </div>
               }
-              @if (resumen.totalDescuento === 0) {
+              @let deficitHoras = facade.deficitHorasResumen();
+              @if (deficitHoras) {
+                <div class="boleta__mv-row" [class.boleta__mv-row--informativo]="deficitHoras.informativo">
+                  <span class="boleta__mv-name">
+                    {{ deficitHoras.descripcion }}
+                    <button type="button" class="boleta__mv-info" [pTooltip]="deficitHoras.comentario" tooltipPosition="right" aria-label="Ver base de horas">
+                      <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+                    </button>
+                  </span>
+                  @if (deficitHoras.informativo) {
+                    <span class="boleta__mv-tag">informativo (no suma)</span>
+                  }
+                  <span class="boleta__mv-amt">− {{ facade.money(deficitHoras.monto) }}</span>
+                </div>
+              }
+              @if (resumen.totalDescuento === 0 && !deficitHoras) {
                 <div class="boleta__mv-empty">Sin descuentos este mes</div>
               }
             </section>
@@ -632,7 +691,8 @@
               class="boleta__pay-info"
               type="button"
               pTooltip="Monto real a pagar. Por defecto se propone el importe calculado; cámbialo solo si hubo un motivo externo."
-              tooltipPosition="top"
+              tooltipPosition="left"
+              tooltipStyleClass="boleta__pay-tooltip"
               aria-label="Ver detalle del monto a registrar"
             >
               <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
@@ -642,6 +702,70 @@
       </div>
 
       <div class="boleta__assign">
+        @let filaHoras = facade.resumenEmployee();
+        @if (filaHoras) {
+          <div class="boleta__section-title">Liquidación de horas</div>
+          @let sinHoras = facade.sinHorasCalculadas(filaHoras);
+          @if (sinHoras) {
+            <p class="billing-hint">Esta planilla se calculó antes de la liquidación de horas: vuelve a calcularla para ver las horas del mes.</p>
+          } @else {
+            <p class="billing-hint">
+              Elige con qué horas se liquida este mes. Superávit → bonificación; déficit → descuento, a
+              {{ facade.money(filaHoras.valorHora) }} por hora.
+              {{ filaHoras.baseHorasManual ? 'Elección manual.' : 'Por defecto según la categoría del contrato.' }}
+            </p>
+          }
+          @if (!facade.liquidacionHorasActiva()) {
+            <p class="billing-hint">La matriz de cálculo tiene la liquidación desactivada: la elección se guarda, pero no genera montos hasta activarla (informativo o aplicado).</p>
+          }
+          @if (facade.planilla()?.estado !== 'REVISION') {
+            <p class="billing-hint">La planilla ya no está en revisión: la elección no se puede cambiar.</p>
+          }
+          <div class="billing-horas-grid" role="radiogroup" aria-label="Base de la liquidación de horas">
+            @for (base of facade.basesHoras; track base.value) {
+              <button
+                type="button"
+                role="radio"
+                class="billing-horas-option"
+                [class.billing-horas-option--active]="!sinHoras && filaHoras.baseHoras === base.value"
+                [attr.aria-checked]="!sinHoras && filaHoras.baseHoras === base.value"
+                [disabled]="facade.planilla()?.estado !== 'REVISION' || facade.isSavingBaseHoras()"
+                (click)="facade.elegirBaseHoras(base.value)"
+              >
+                <span class="billing-horas-option__label">{{ base.label }}</span>
+                @if (base.value !== 'NINGUNO') {
+                  <span class="billing-horas-option__value">
+                    {{ facade.hoursFromMinutes(base.value === 'ESTRUCTURAL' ? filaHoras.minutosCumplidosMarcacional : filaHoras.minutosCumplidosOperativo) }}
+                  </span>
+                  <span class="billing-horas-option__balance"
+                        [class.billing-horas-option__balance--neg]="facade.balanceHorasCon(filaHoras, base.value) < 0"
+                        [class.billing-horas-option__balance--pos]="facade.balanceHorasCon(filaHoras, base.value) > 0">
+                    {{ facade.signedHours(facade.balanceHorasCon(filaHoras, base.value)) }}
+                  </span>
+                } @else {
+                  <span class="billing-horas-option__value">No liquida</span>
+                }
+              </button>
+            }
+          </div>
+          <p class="billing-hint">Objetivo del mes (sin días de falta): {{ facade.hoursFromMinutes(filaHoras.minutosObjetivoMes) }}.</p>
+          @if (!sinHoras && filaHoras.baseHoras !== 'NINGUNO') {
+            @let balanceElegido = facade.balanceHorasCon(filaHoras, filaHoras.baseHoras);
+            @if (balanceElegido !== 0) {
+              <p class="billing-hint">
+                Con la base elegida: {{ balanceElegido < 0 ? 'descuento' : 'bonificación' }} de
+                <strong>{{ facade.money(facade.montoHorasCon(filaHoras, filaHoras.baseHoras)) }}</strong>
+                ({{ facade.hoursFromMinutes(balanceElegido < 0 ? -balanceElegido : balanceElegido) }} × {{ facade.money(filaHoras.valorHora) }}).
+                {{ facade.modoHoras(balanceElegido < 0 ? 'DESCUENTO_DEFICIT_HORAS' : 'HORAS_ADICIONALES') === 'APLICADO'
+                    ? 'Se suma al neto.'
+                    : facade.modoHoras(balanceElegido < 0 ? 'DESCUENTO_DEFICIT_HORAS' : 'HORAS_ADICIONALES') === 'INFORMATIVO'
+                      ? 'Informativo: se muestra en la boleta, no cambia el neto.'
+                      : 'No se aplica: el concepto está desactivado en la matriz.' }}
+              </p>
+            }
+          }
+        }
+
         <div class="boleta__section-title">Bonos asignados</div>
         <p class="billing-hint">Marca los bonos que se le calcularán. Al retirar uno deja de calcularse desde este mes; las planillas anteriores lo conservan. Luego vuelve a calcular la planilla.</p>
         <div class="billing-bono-grid">
