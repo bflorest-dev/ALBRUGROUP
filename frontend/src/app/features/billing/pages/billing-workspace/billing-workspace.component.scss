@@ -24,18 +24,31 @@
 .billing-workspace {
   background: var(--billing-ground);
   color: var(--billing-ink);
-  display: grid;
+  // Flex en columna (no grid con filas fijas): la cantidad de hijos varia (avisos del mes en curso,
+  // mensajes, barra de empresas) y con `auto auto auto 1fr` la fila flexible caia sobre los Totales,
+  // que quedaban en 0 px o estirados. Solo la tabla crece; si no entra, la pagina hace scroll.
+  display: flex;
+  flex-direction: column;
   font-family: 'Archivo', 'Segoe UI', sans-serif;
   gap: clamp(0.75rem, 1.15vw, 1.15rem);
-  grid-template-rows: auto auto auto minmax(0, 1fr);
   height: 100%;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: clamp(1rem, 1.4vw, 1.5rem) clamp(1rem, 1.65vw, 1.75rem);
 }
 
 .billing-workspace * {
   box-sizing: border-box;
+}
+
+.billing-workspace > * {
+  flex: 0 0 auto;
+}
+
+.billing-workspace > .billing-table-section {
+  flex: 1 1 0;
+  min-height: min(28rem, 70dvh);
 }
 
 .billing-workspace ::ng-deep .billing-page-header .page-header {

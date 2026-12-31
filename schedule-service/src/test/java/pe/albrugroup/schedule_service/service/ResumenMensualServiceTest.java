@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.springframework.beans.factory.ObjectProvider;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pe.albrugroup.schedule_service.configuration.OperationalDateTime;
 import pe.albrugroup.schedule_service.entity.AjusteJornada;
@@ -16,6 +17,10 @@ import pe.albrugroup.schedule_service.entity.enums.Dia;
 import pe.albrugroup.schedule_service.entity.enums.EstadoAjusteJornada;
 import pe.albrugroup.schedule_service.entity.enums.EstadoAsistencia;
 import pe.albrugroup.schedule_service.entity.enums.RazonAjuste;
+import pe.albrugroup.schedule_service.entity.request.asistencia.ConsultaCumplimientoRequest;
+import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDetalleDiaResponse;
+import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDetalleEmpleadoResponse;
+import pe.albrugroup.schedule_service.entity.response.asistencia.CumplimientoDetalleResponse;
 import pe.albrugroup.schedule_service.entity.response.asistencia.ResumenMensualResponse;
 import pe.albrugroup.schedule_service.exception.BadRequestException;
 import pe.albrugroup.schedule_service.repository.AjusteJornadaRepository;
@@ -25,8 +30,11 @@ import pe.albrugroup.schedule_service.repository.ExcepcionHorarioRepository;
 import pe.albrugroup.schedule_service.repository.HorarioRepository;
 import pe.albrugroup.schedule_service.repository.ResumenAsistenciaMensualRepository;
 import pe.albrugroup.schedule_service.service.ParametroAsistenciaResolver.EffectiveParams;
+import pe.albrugroup.schedule_service.usecase.IAsistencia;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -34,6 +42,9 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -62,6 +73,10 @@ class ResumenMensualServiceTest {
     @Mock ExcepcionHorarioRepository excepcionRepository;
     @Mock DiaNoLaborableRepository diaNoLaborableRepository;
     @Mock ParametroAsistenciaResolver parametroResolver;
+    @Mock IAsistencia asistenciaUseCase;
+    @Mock ObjectProvider<IAsistencia> asistenciaProvider;
+    @Mock jakarta.persistence.EntityManager entityManager;
+    @Mock org.hibernate.Session session;
 
     private static final long EMP = 21L;
     private static final int ANIO = 2026;
@@ -90,8 +105,12 @@ class ResumenMensualServiceTest {
 
         JornadaEfectivaResolver resolver = new JornadaEfectivaResolver(
                 horarioRepository, excepcionRepository, ajusteRepository, diaNoLaborableRepository, clock);
+        lenient().when(entityManager.unwrap(org.hibernate.Session.class)).thenReturn(session);
+        lenient().when(asistenciaProvider.getObject()).thenReturn(asistenciaUseCase);
+        lenient().when(asistenciaUseCase.getCumplimientoDetalle(any()))
+                .thenAnswer(i -> detalleExpediente(resolver, i.getArgument(0)));
         service = new ResumenMensualService(resumenRepository, asistenciaRepository, ajusteRepository,
-                horarioRepository, resolver, parametroResolver, new com.fasterxml.jackson.databind.ObjectMapper());
+                horarioRepository, resolver, new com.fasterxml.jackson.databind.ObjectMapper(), asistenciaProvider, entityManager);
     }
 
     @AfterEach
@@ -120,9 +139,11 @@ class ResumenMensualServiceTest {
         List<String> estados = r.getEstadosDiarios();
 
         assertThat(r.getDiasLaborables()).isEqualTo(31);
-        assertThat(r.getDiasFalta()).isEqualTo(12);
+        // Hoy (12) sigue en curso: como en el expediente, solo los dias anteriores son falta.
+        assertThat(r.getDiasFalta()).isEqualTo(11);
         assertThat(estados).hasSize(31);
-        assertThat(estados.get(11)).isEqualTo("F");
+        assertThat(estados.get(10)).isEqualTo("F");
+        assertThat(estados.get(11)).isEqualTo("ND");
         assertThat(estados.get(12)).isEqualTo("ND");
         assertThat(estados.get(30)).isEqualTo("ND");
     }
@@ -290,7 +311,77 @@ class ResumenMensualServiceTest {
         assertThat(r.getCantidadTardanzas()).isEqualTo(1);
     }
 
+    @Test
+    void cierreForzadoCuentaComoFaltaIgualQueElExpediente() {
+        when(resumenRepository.findByIdEmpleadoAndAnioAndMes(EMP, ANIO, JULIO)).thenReturn(Optional.empty());
+        Asistencia forzada = asistencia(LocalDate.of(ANIO, JULIO, 1), LocalTime.of(8, 0), 480, 0, 0);
+        forzada.setSalidaForzada(true);
+        when(asistenciaRepository.findByIdEmpleadoAndFechaBetweenOrderByFechaAsc(eq(EMP), any(), any()))
+                .thenReturn(List.of(forzada));
+        when(ajusteRepository.findByIdEmpleadoAndFechaOperativaBetweenAndEstado(eq(EMP), any(), any(), eq(EstadoAjusteJornada.ACTIVO)))
+                .thenReturn(List.of());
+
+        ResumenMensualResponse r = service.obtener(EMP, ANIO, JULIO);
+
+        assertThat(r.getDiasFalta()).isEqualTo(31);
+        assertThat(r.getDiasPresente()).isZero();
+        assertThat(r.getEstadosDiarios().getFirst()).isEqualTo("F");
+    }
+
+    @Test
+    void minutosDeTardanzaDescuentanLaToleranciaComoElExpediente() {
+        when(resumenRepository.findByIdEmpleadoAndAnioAndMes(EMP, ANIO, JULIO)).thenReturn(Optional.empty());
+        // Retrasos 5, 7 y 4 (este ultimo no es tardanza): 1 + 3 + 0 = 4 min de tardanza.
+        when(asistenciaRepository.findByIdEmpleadoAndFechaBetweenOrderByFechaAsc(eq(EMP), any(), any()))
+                .thenReturn(List.of(
+                        asistencia(LocalDate.of(ANIO, JULIO, 1), LocalTime.of(8, 5, 40), 480, 0, 0),
+                        asistencia(LocalDate.of(ANIO, JULIO, 2), LocalTime.of(8, 7), 480, 0, 0),
+                        asistencia(LocalDate.of(ANIO, JULIO, 3), LocalTime.of(8, 4, 59), 480, 0, 0)));
+        when(ajusteRepository.findByIdEmpleadoAndFechaOperativaBetweenAndEstado(eq(EMP), any(), any(), eq(EstadoAjusteJornada.ACTIVO)))
+                .thenReturn(List.of());
+
+        ResumenMensualResponse r = service.obtener(EMP, ANIO, JULIO);
+
+        assertThat(r.getDiasTardanza()).isEqualTo(2);
+        assertThat(r.getDiasPresente()).isEqualTo(1);
+        assertThat(r.getMinutosTardanza()).isEqualTo(4);
+    }
+
     // ===================== helpers =====================
+
+    /**
+     * Doble del detalle diario del expediente (AsistenciaService.getCumplimientoDetalle): laborable segun
+     * la jornada efectiva; tardanza / retraso con tolerancia 5 sobre el ingreso truncado a minutos.
+     */
+    private CumplimientoDetalleResponse detalleExpediente(JornadaEfectivaResolver resolver, ConsultaCumplimientoRequest req) {
+        Long id = req.getEmpleadoIds().getFirst();
+        Map<LocalDate, Asistencia> porFecha = asistenciaRepository
+                .findByIdEmpleadoAndFechaBetweenOrderByFechaAsc(id, req.getDesde(), req.getHasta()).stream()
+                .collect(Collectors.toMap(Asistencia::getFecha, Function.identity()));
+        List<CumplimientoDetalleDiaResponse> dias = new ArrayList<>();
+        for (LocalDate f = req.getDesde(); !f.isAfter(req.getHasta()); f = f.plusDays(1)) {
+            boolean laborable = resolver.resolverSiExiste(id, f)
+                    .map(j -> Boolean.TRUE.equals(j.getLaborableBase())).orElse(false);
+            Asistencia a = porFecha.get(f);
+            LocalTime ingreso = a != null && a.getFechaHoraIngreso() != null
+                    ? a.getFechaHoraIngreso().toLocalTime().truncatedTo(ChronoUnit.MINUTES) : null;
+            int retraso = ingreso != null && ingreso.isAfter(a.getEntradaProgramada())
+                    ? (int) Duration.between(a.getEntradaProgramada(), ingreso).toMinutes() : 0;
+            dias.add(CumplimientoDetalleDiaResponse.builder()
+                    .fecha(f).laborable(laborable)
+                    .minutosObjetivoDia(resolver.minutosObjetivoModalidad(id, f))
+                    .horaEntradaAsistencia(ingreso)
+                    .salidaForzada(a != null && Boolean.TRUE.equals(a.getSalidaForzada()))
+                    .tardanza(retraso >= 5)
+                    .minutosRetrasoDia(retraso)
+                    .minutosTardanzaDia(retraso >= 5 ? retraso - 4 : 0)
+                    .build());
+        }
+        return CumplimientoDetalleResponse.builder()
+                .empleados(List.of(CumplimientoDetalleEmpleadoResponse.builder().idEmpleado(id).dias(dias).build()))
+                .build();
+    }
+
 
     /** Escenario de julio: 5 dias con marca (presente/tardanza/compensada/justificada/extra), resto falta. */
     private void stubJulio() {

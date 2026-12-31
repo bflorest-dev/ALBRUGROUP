@@ -10,6 +10,8 @@ public interface ResumenAsistenciaMensualRepository extends JpaRepository<Resume
 
     Optional<ResumenAsistenciaMensual> findByIdEmpleadoAndAnioAndMes(Long idEmpleado, Integer anio, Integer mes);
 
+    List<ResumenAsistenciaMensual> findByAnioAndMes(Integer anio, Integer mes);
+
     List<ResumenAsistenciaMensual> findByIdEmpleadoInAndAnioAndMes(List<Long> idEmpleados, Integer anio, Integer mes);
 
     void deleteByIdEmpleadoAndAnioAndMes(Long idEmpleado, Integer anio, Integer mes);
