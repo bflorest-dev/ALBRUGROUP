@@ -5,10 +5,15 @@
   <!-- HEADER -->
   <header class="postventa-board__head">
     <div class="postventa-board__title">
-      <span class="postventa-board__eyebrow">Postventa</span>
       <h1 class="postventa-board__h1">Postventa</h1>
     </div>
-    <div class="postventa-board__meta">
+    <div class="postventa-board__context">
+      <span>{{ facade.proveedorNombre() }} · {{ facade.selectedCicloLabel() }}</span>
+      @if (facade.proximoVencimiento()) {
+        <span>Próximo vencimiento {{ facade.proximoVencimiento() | date: 'dd/MM/yyyy' }}</span>
+      }
+    </div>
+    <div class="postventa-board__meta" aria-live="polite">
       <strong>{{ facade.totalRows() }}</strong>
       <span>leads listados</span>
     </div>
@@ -27,7 +32,7 @@
       <form class="search-strip" role="search" (submit)="$event.preventDefault()">
         <i class="ti ti-search" aria-hidden="true"></i>
         <input
-          type="text"
+          pInputText type="search" aria-label="Buscar lead, documento o usuario Meta"
           placeholder="Lead, documento o @usermeta"
           [value]="facade.searchInput()"
           (input)="onSearchInput($event)"
@@ -46,14 +51,23 @@
       </form>
 
       <p-select
-        [options]="facade.corteOptions()"
+        [options]="facade.cicloOptions()"
+        [loading]="facade.loadingCiclos()" [disabled]="facade.loadingCiclos()"
+        [ariaLabel]="'Ciclo de pago de ' + facade.proveedorNombre()" appendTo="body"
         optionLabel="label"
         optionValue="value"
-        [ngModel]="facade.selectedCorteValue()"
-        (ngModelChange)="facade.changeCorte($event)"
+        [ngModel]="facade.selectedCicloValue()"
+        (ngModelChange)="facade.changeCiclo($event)"
         styleClass="ctrl-select"
         [showClear]="false"
-      />
+      >
+        <ng-template #item let-option>
+          <div class="cycle-option">
+            <span>{{ option.label }}</span>
+            @if (option.vencimiento) { <small>Vence {{ option.vencimiento | date: 'dd/MM' }}</small> }
+          </div>
+        </ng-template>
+      </p-select>
 
       <app-tree-select
         [groups]="facade.semaforoGroups"
@@ -66,7 +80,11 @@
     </div>
 
     <div class="postventa-board__controls-right">
-      <div class="period-wrap" [class.period-wrap--disabled]="facade.corteActivo()">
+      <p-button label="Instalación" icon="pi pi-calendar" [outlined]="!facade.filtrarInstalacion()"
+        severity="secondary" size="small" ariaLabel="Filtrar por fecha de instalación"
+        (onClick)="facade.toggleFechasInstalacion()" />
+      @if (facade.filtrarInstalacion()) {
+      <div class="period-wrap">
         <app-period-selector
           [periodo]="facade.periodo()"
           [dia]="facade.dia()"
@@ -75,12 +93,13 @@
           (rangoChange)="onRangoChange($event)"
         />
       </div>
+      }
 
-      <button
-        type="button"
+      <button pButton
+        type="button" aria-label="Actualizar bandeja"
         class="ctrl-btn"
         [class.ctrl-btn--loading]="facade.loadingBoard()"
-        (click)="facade.loadBoard()"
+        (click)="facade.refreshBoard()"
       >
         <i class="ti ti-refresh" aria-hidden="true"></i>
       </button>
@@ -99,180 +118,23 @@
           </span>
         }
         @if (facade.semaforoFilterCount() > 0) {
-          <span class="selection-rail__pill">
-            <i class="ti ti-circle-filled" aria-hidden="true"></i>
-            {{ facade.semaforoFilterCount() }} semáforos
-          </span>
+          @for (label of facade.semaforosActivos(); track label) {
+            <span class="selection-rail__pill">{{ label }}</span>
+          }
+          <p-button label="Limpiar semáforos" icon="pi pi-filter-slash" [text]="true" size="small"
+            (onClick)="facade.limpiarSemaforos()" />
         }
       </div>
     }
 
-    <section class="table-shell">
-      <p-table
-        [value]="facade.rows()"
-        [scrollable]="true"
-        scrollHeight="flex"
-        [loading]="facade.loadingBoard()"
-        [lazy]="true"
-        [tableStyle]="{ 'table-layout': 'fixed', width: '100%' }"
-        styleClass="p-datatable-sm postventa-table"
-      >
-        <ng-template #header>
-          <tr>
-            <th class="col-install">
-              <button type="button" class="sort-header"
-                [class.sort-header--active]="facade.sortBy() === 'fechaInstalacion'"
-                (click)="facade.changeColumnSort('fechaInstalacion')">
-                Instalación <i [class]="facade.sortIcon('fechaInstalacion')" aria-hidden="true"></i>
-              </button>
-            </th>
-            <th class="col-client">Cliente</th>
-            <th class="col-asesor">Asesor ventas</th>
-            <th class="col-plan">Plan</th>
-            <th class="col-semaforo">
-              <div class="sem-header">
-                <span>Estado</span>
-                <span>Plataf.</span>
-                <span>Pago</span>
-                <span>Servicio</span>
-              </div>
-            </th>
-            <th class="col-gestion">
-              <button type="button" class="sort-header"
-                [class.sort-header--active]="facade.sortBy() === 'mesCorteBase'"
-                (click)="facade.changeColumnSort('mesCorteBase')">
-                Gestión <i [class]="facade.sortIcon('mesCorteBase')" aria-hidden="true"></i>
-              </button>
-            </th>
-          </tr>
-        </ng-template>
-
-        <ng-template #body let-row>
-          <tr (click)="onRowClick(row)" class="board-row">
-            <!-- INSTALACIÓN -->
-            <td class="col-install">
-              <div class="cell-stack">
-                <strong>{{ formatDate(row.fechaInstalacion) }}</strong>
-                <span>{{ formatCorte(row) }}</span>
-              </div>
-            </td>
-
-            <!-- CLIENTE -->
-            <td class="col-client">
-              <div class="cell-stack">
-                <strong>{{ row.tipoDocumento ?? '' }} {{ row.numeroDocumento ?? '—' }}</strong>
-                @if (isClaroProvider(row.proveedor)) {
-                  <span class="customer-id">Customer ID {{ row.customerId ?? '—' }}</span>
-                }
-                <span>{{ row.nombreCliente ?? '—' }}</span>
-              </div>
-            </td>
-
-            <!-- ASESOR VENTAS -->
-            <td class="col-asesor">
-              <div
-                class="advisor-cell"
-                [attr.aria-label]="'Asesor ventas: ' + (row.nombreAsesorVentas ?? 'Sin asesor ventas')"
-                [attr.title]="row.nombreAsesorVentas ?? 'Sin asesor ventas'"
-              >
-                <strong>{{ row.asesorVentasLinea1 }}</strong>
-                @if (row.asesorVentasLinea2) {
-                  <span>{{ row.asesorVentasLinea2 }}</span>
-                }
-              </div>
-            </td>
-
-            <!-- PLAN -->
-            <td class="col-plan">
-              <div class="plan-cell">
-                @if (providerLogo(row.proveedor); as logo) {
-                  <img class="plan-logo" [src]="logo" [alt]="row.proveedor" />
-                } @else {
-                  <span class="plan-logo-text">{{ (row.proveedor ?? '?').slice(0, 3) }}</span>
-                }
-                <div class="cell-stack">
-                  <strong>{{ row.plan ?? '—' }}</strong>
-                  <span>
-                    {{ formatMonto(row.montoPlanSnapshot) }}
-                    @if (row.adicionales) {
-                      <span class="addon-chip" [pTooltip]="row.adicionales" tooltipPosition="top">
-                        +{{ countAdicionales(row.adicionales) }}
-                      </span>
-                    }
-                  </span>
-                </div>
-              </div>
-            </td>
-
-            <!-- SEMÁFOROS (tag segmentado) -->
-            <td class="col-semaforo">
-              <div class="semaforo">
-                <div class="semaforo__seg" [class]="semColor(row.estadoCliente)"
-                     [pTooltip]="'Estado: ' + semLabel(row.estadoCliente)" tooltipPosition="top">
-                  {{ semAbrev(row.estadoCliente) }}
-                </div>
-                <div class="semaforo__seg" [class]="semColor(row.estadoCredenciales)"
-                     [pTooltip]="'Plataforma: ' + semLabel(row.estadoCredenciales)" tooltipPosition="top">
-                  {{ semAbrev(row.estadoCredenciales) }}
-                </div>
-                <div class="semaforo__seg" [class]="semColor(row.estadoPago)"
-                     [pTooltip]="'Pago: ' + semLabel(row.estadoPago)" tooltipPosition="top">
-                  {{ semAbrev(row.estadoPago) }}
-                </div>
-                <div class="semaforo__seg" [class]="semColor(row.estadoServicio)"
-                     [pTooltip]="'Servicio: ' + semLabel(row.estadoServicio)" tooltipPosition="top">
-                  {{ semAbrev(row.estadoServicio) }}
-                </div>
-                @if (row.estadoExpediente) {
-                  <div class="semaforo__seg" [class]="semColor(row.estadoExpediente)"
-                       [pTooltip]="'Expediente: ' + semLabel(row.estadoExpediente)" tooltipPosition="top">
-                    {{ semAbrev(row.estadoExpediente) }}
-                  </div>
-                }
-              </div>
-            </td>
-
-            <!-- ÚLTIMA GESTIÓN -->
-            <td class="col-gestion">
-              <div class="cell-stack">
-                <div class="gestion-cell__line">
-                  @if (hasComments(row)) {
-                    <app-lead-comments-popover
-                      [compact]="true"
-                      triggerClass="postventa-comment-icon"
-                      triggerLabel="Ver comentarios del lead"
-                      [tipificacion]="row.codigoTipificacionActual"
-                      [subtipificacion]="row.codigoSubtipificacionActual"
-                      [comentarioPreventa]="row.comentarioPreventa"
-                      [comentarioValidaciones]="row.comentarioValidaciones"
-                      [comentarioSeguimiento]="row.comentarioSeguimiento"
-                      [legacyComment]="row.comentario"
-                    />
-                  }
-                  <strong>{{ shortName(row.ultimoGestor) }}</strong>
-                </div>
-                <span>{{ formatGestionDate(row.ultimaGestion) }}</span>
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-
-        <ng-template #emptymessage>
-          <tr>
-            <td [attr.colspan]="6" class="empty-cell">
-              No hay leads que mostrar con los filtros actuales.
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
-    </section>
-
-    <p-paginator
-      [rows]="facade.pageSize"
-      [totalRecords]="facade.totalRows()"
-      [first]="facade.pageNumber() * facade.pageSize"
-      (onPageChange)="facade.changePage($event.page ?? 0)"
-      styleClass="board-paginator"
+    <app-postventa-board
+      [rows]="facade.rows()" [loading]="facade.loadingBoard()"
+      [pageNumber]="facade.pageNumber()" [pageSize]="facade.pageSize" [totalRows]="facade.totalRows()"
+      [sortBy]="facade.sortBy()" [direction]="facade.direction()"
+      [mostrarExpediente]="facade.mostrarExpediente()"
+      [mostrarVencimientoGrupo]="facade.selectedCicloValue() !== null && !facade.searchActive()"
+      (gestionar)="onRowClick($event)" (pageChange)="facade.changePage($event)"
+      (sortChange)="facade.changeColumnSort($event)"
     />
   </div>
   }

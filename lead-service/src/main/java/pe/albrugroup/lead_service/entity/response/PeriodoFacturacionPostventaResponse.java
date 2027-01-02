@@ -26,6 +26,7 @@ public class PeriodoFacturacionPostventaResponse {
     private Boolean corteCorregido;
     private Instant fechaCorreccionCorte;
     private Integer numeroPeriodo;
+    private Integer ciclo;
     private LocalDate fechaInicioPeriodo;
     private LocalDate fechaFinPeriodo;
     private LocalDate fechaCorteEstimada;

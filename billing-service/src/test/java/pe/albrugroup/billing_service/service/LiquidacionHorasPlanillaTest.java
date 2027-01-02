@@ -261,7 +261,7 @@ class LiquidacionHorasPlanillaTest {
     }
 
     private void eleccion(BaseHoras base) {
-        when(liquidacionHorasRepository.findByAnioAndMes(anyInt(), anyInt())).thenReturn(List.of(
+        when(liquidacionHorasRepository.findVigentes(anyInt())).thenReturn(List.of(
                 LiquidacionHorasEmpleado.builder().idEmpleado(EMPLEADO).anio(2026).mes(12).baseHoras(base).build()));
     }
 

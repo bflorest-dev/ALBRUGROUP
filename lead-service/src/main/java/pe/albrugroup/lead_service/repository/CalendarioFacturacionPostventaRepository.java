@@ -67,6 +67,10 @@ public interface CalendarioFacturacionPostventaRepository extends JpaRepository<
             LEFT JOIN pl.proveedor pp
             WHERE l.etapa = :etapa
               AND c.activo = true
+              AND (:porCiclo = false OR
+                   (CASE WHEN c.tipoReglaProveedor = pe.albrugroup.lead_service.entity.enums.TipoReglaFacturacion.CLARO THEN c.diaCorte
+                         WHEN c.tipoReglaProveedor = pe.albrugroup.lead_service.entity.enums.TipoReglaFacturacion.WIN THEN c.numeroCorteBase
+                         ELSE NULL END) = :ciclo)
               AND (:porCorte = false
                    OR (c.mesCorteBase = :mesCorteBase AND c.numeroCorteBase = :numeroCorteBase))
               AND (:restringido = false
@@ -92,6 +96,8 @@ public interface CalendarioFacturacionPostventaRepository extends JpaRepository<
             """)
     Page<CalendarioFacturacionPostventa> listarBandejaPostventa(
             @Param("etapa") Etapa etapa,
+            @Param("porCiclo") boolean porCiclo,
+            @Param("ciclo") Integer ciclo,
             @Param("porCorte") boolean porCorte,
             @Param("mesCorteBase") LocalDate mesCorteBase,
             @Param("numeroCorteBase") Integer numeroCorteBase,

@@ -11,14 +11,10 @@ import pe.albrugroup.lead_service.entity.enums.TipoReglaFacturacion;
 import static pe.albrugroup.lead_service.service.facturacion.CalculadoraFacturacionPostventaResolver.resolverNombreProveedor;
 
 import java.time.LocalDate;
-import java.time.YearMonth;
 
 @Component
 public class CalculadoraFacturacionClaro implements CalculadoraFacturacionPostventa {
 
-    private static final int DIA_INICIO_CORTE_UNO = 1;
-    private static final int DIA_INICIO_CORTE_DOS = 12;
-    private static final int DIAS_HASTA_VENCIMIENTO = 15;
 
     @Override
     public boolean soporta(TipoReglaFacturacion tipoRegla) {
@@ -27,8 +23,7 @@ public class CalculadoraFacturacionClaro implements CalculadoraFacturacionPostve
 
     @Override
     public CalendarioFacturacionPostventa crearCalendario(Lead lead, LocalDate fechaInstalacion) {
-        LocalDate primerVencimiento = fechaInstalacion.plusDays(DIAS_HASTA_VENCIMIENTO);
-        CorteClaro corte = resolverCorteDesdeInstalacion(fechaInstalacion);
+        var regla = MatrizCiclosClaro.desdeInstalacion(fechaInstalacion);
 
         return CalendarioFacturacionPostventa.builder()
                 .lead(lead)
@@ -38,12 +33,13 @@ public class CalculadoraFacturacionClaro implements CalculadoraFacturacionPostve
                 .mesesPermanenciaSnapshot(lead.getMesesPermanenciaSnapshot())
                 .montoPlanSnapshot(lead.getPrecioFinal())
                 .tipoReglaProveedor(TipoReglaFacturacion.CLARO)
-                .diaCorte(corte.diaCorte())
-                .diaEmisionEstimado(fechaInstalacion.getDayOfMonth())
-                .diaVencimiento(primerVencimiento.getDayOfMonth())
-                .mesCorteBase(corte.mesCorteBase())
-                .numeroCorteBase(corte.numeroCorteBase())
-                .bloqueFacturacion(corte.bloqueFacturacion())
+                .diaCorte(regla.ciclo())
+                .diaEmisionEstimado(regla.ciclo())
+                .diaVencimiento(regla.diaPago())
+                .mesCorteBase(fechaInstalacion.withDayOfMonth(1))
+                .numeroCorteBase(fechaInstalacion.getDayOfMonth() >= 12 ? 2 : 1)
+                .bloqueFacturacion(fechaInstalacion.getDayOfMonth() >= 12
+                        ? BloqueFacturacion.MES_SIGUIENTE : BloqueFacturacion.MISMO_MES)
                 .requiereProrrateoInicial(true)
                 .activo(true)
                 .build();
@@ -51,16 +47,14 @@ public class CalculadoraFacturacionClaro implements CalculadoraFacturacionPostve
 
     @Override
     public PeriodoFacturacionPostventa crearPeriodo(CalendarioFacturacionPostventa calendario, int numeroPeriodo) {
-        LocalDate emision = calendario.getFechaInstalacion().plusMonths(numeroPeriodo - 1L);
-        LocalDate vencimiento = calendario.getFechaInstalacion()
-                .plusDays(DIAS_HASTA_VENCIMIENTO)
-                .plusMonths(numeroPeriodo - 1L);
+        LocalDate emision = MatrizCiclosClaro.emision(calendario.getFechaInstalacion(), numeroPeriodo);
+        LocalDate vencimiento = MatrizCiclosClaro.vencimiento(calendario.getFechaInstalacion(), numeroPeriodo);
 
         return PeriodoFacturacionPostventa.builder()
                 .calendarioFacturacionPostventa(calendario)
                 .lead(calendario.getLead())
                 .numeroPeriodo(numeroPeriodo)
-                .fechaInicioPeriodo(emision)
+                .fechaInicioPeriodo(calendario.getFechaInstalacion().plusMonths(numeroPeriodo - 1L))
                 .fechaFinPeriodo(vencimiento)
                 .fechaCorteEstimada(emision)
                 .fechaEmisionEstimada(emision)
@@ -70,21 +64,4 @@ public class CalculadoraFacturacionClaro implements CalculadoraFacturacionPostve
                 .build();
     }
 
-    private CorteClaro resolverCorteDesdeInstalacion(LocalDate fechaInstalacion) {
-        boolean segundoCorte = fechaInstalacion.getDayOfMonth() >= DIA_INICIO_CORTE_DOS;
-        return new CorteClaro(
-                YearMonth.from(fechaInstalacion).atDay(1),
-                segundoCorte ? 2 : 1,
-                segundoCorte ? DIA_INICIO_CORTE_DOS : DIA_INICIO_CORTE_UNO,
-                segundoCorte ? BloqueFacturacion.MES_SIGUIENTE : BloqueFacturacion.MISMO_MES
-        );
-    }
-
-    private record CorteClaro(
-            LocalDate mesCorteBase,
-            Integer numeroCorteBase,
-            Integer diaCorte,
-            BloqueFacturacion bloqueFacturacion
-    ) {
-    }
 }

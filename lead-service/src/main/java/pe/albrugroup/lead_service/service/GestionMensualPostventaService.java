@@ -70,6 +70,11 @@ public class GestionMensualPostventaService {
                 ventana.fechaVencimientoObjetivo(),
                 proveedor
         );
+        boolean multiplesVencimientos = "CLARO".equals(proveedor);
+        LocalDate vencimientoObjetivo = multiplesVencimientos
+                ? filasVentana.stream().map(GestionCohorteFilaResponse::getFechaVencimiento)
+                    .filter(java.util.Objects::nonNull).max(LocalDate::compareTo).orElse(null)
+                : ventana.fechaVencimientoObjetivo();
 
         return GestionCohortePostventaResponse.builder()
                 .mesCohorte(mesCohorte)
@@ -78,9 +83,10 @@ public class GestionMensualPostventaService {
                 .proveedor(proveedor)
                 .filas(filas)
                 .ventanaDecision(VentanaDecisionPostventaResponse.builder()
-                        .fechaVencimientoObjetivo(ventana.fechaVencimientoObjetivo())
+                        .fechaVencimientoObjetivo(vencimientoObjetivo)
+                        .multiplesVencimientos(multiplesVencimientos)
                         .fechaLimite(ventana.fechaLimite())
-                        .vencimientoOcurrido(!hoy.isBefore(ventana.fechaVencimientoObjetivo()))
+                        .vencimientoOcurrido(vencimientoObjetivo != null && !hoy.isBefore(vencimientoObjetivo))
                         .filas(filasVentana)
                         .build())
                 .build();
@@ -140,6 +146,10 @@ public class GestionMensualPostventaService {
     List<GestionCohorteFilaResponse> obtenerFilasVentana(LocalDate fechaVencimientoObjetivo, String proveedor) {
         YearMonth mesVencimiento = YearMonth.from(fechaVencimientoObjetivo);
         int anioMes = mesVencimiento.getYear() * 12 + mesVencimiento.getMonthValue();
+        if ("CLARO".equals(proveedor)) {
+            return periodoRepository.gestionMensualVencimientosClaro(anioMes, proveedor).stream()
+                    .map(this::toFilaCohorte).toList();
+        }
         return periodoRepository.gestionMensualPorCorte(anioMes, proveedor).stream()
                 .map(p -> GestionCohorteFilaResponse.builder()
                         .mesCorteBase(p.getMesCorteBase())

@@ -1610,8 +1610,9 @@
   color: var(--billing-bonus);
 }
 
-/* Tooltip del monto a registrar: el boton esta al borde del panel, sin ancho minimo PrimeNG lo dejaba en una columna de una palabra. */
-:host ::ng-deep .boleta__pay-tooltip {
+/* Tooltips de botones pegados al borde derecho (Calcular, Registrar pago): sin ancho minimo PrimeNG los
+   reubicaba a la derecha y quedaban en una columna de una palabra por linea. */
+:host ::ng-deep .billing-tooltip-wide {
   max-width: min(18rem, 70vw);
   min-width: min(14rem, 60vw);
   white-space: normal;

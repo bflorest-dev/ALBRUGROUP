@@ -1,5 +1,6 @@
 package pe.albrugroup.lead_service.service;
 
+import pe.albrugroup.lead_service.entity.enums.TipoReglaFacturacion;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -224,9 +225,16 @@ public class FacturacionPostventaService {
     }
 
     private void validarLeadEnPostventa(CalendarioFacturacionPostventa calendario) {
+        validarCambioCortePermitido(calendario);
         Lead lead = calendario.getLead();
         if (lead == null || lead.getEtapa() != Etapa.POSTVENTA) {
             throw new BadRequestException("El lead debe estar en POSTVENTA para corregir el corte");
+        }
+    }
+
+    private void validarCambioCortePermitido(CalendarioFacturacionPostventa calendario) {
+        if (calendario.getTipoReglaProveedor() == TipoReglaFacturacion.CLARO) {
+            throw new BadRequestException("El ciclo CLARO se calcula por instalacion; confirma el vencimiento de la factura para registrar una excepcion");
         }
     }
 
@@ -505,6 +513,7 @@ public class FacturacionPostventaService {
                         ? null
                         : periodo.getCalendarioFacturacionPostventa().getFechaCorreccionCorte())
                 .numeroPeriodo(periodo.getNumeroPeriodo())
+                .ciclo(CiclosPostventaService.ciclo(periodo.getCalendarioFacturacionPostventa()))
                 .fechaInicioPeriodo(periodo.getFechaInicioPeriodo())
                 .fechaFinPeriodo(periodo.getFechaFinPeriodo())
                 .fechaCorteEstimada(periodo.getFechaCorteEstimada())
@@ -533,6 +542,7 @@ public class FacturacionPostventaService {
                 .montoPlanSnapshot(calendario.getMontoPlanSnapshot())
                 .tipoReglaProveedor(calendario.getTipoReglaProveedor())
                 .diaCorte(calendario.getDiaCorte())
+                .ciclo(CiclosPostventaService.ciclo(calendario))
                 .diaEmisionEstimado(calendario.getDiaEmisionEstimado())
                 .diaVencimiento(calendario.getDiaVencimiento())
                 .mesCorteBase(calendario.getMesCorteBase())

@@ -1,5 +1,8 @@
 package pe.albrugroup.lead_service.service;
 
+import pe.albrugroup.lead_service.service.facturacion.MatrizCiclosClaro;
+import pe.albrugroup.lead_service.service.facturacion.CalculadoraFacturacionPostventaResolver;
+import pe.albrugroup.lead_service.entity.enums.TipoReglaFacturacion;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -148,9 +151,19 @@ public class LeadInstalacionCorreccionService {
     }
 
     private Integer resolverDiaCorteDesdeFecha(Lead lead, LocalDate fechaInstalacion) {
+        var tipo = CalculadoraFacturacionPostventaResolver.resolverTipoRegla(lead);
+        if (tipo == TipoReglaFacturacion.CLARO) {
+            return MatrizCiclosClaro.desdeInstalacion(fechaInstalacion).ciclo();
+        }
+        if (tipo == TipoReglaFacturacion.WIN) {
+            return 23;
+        }
+        if (tipo != null) {
+            return lead.getDiaCorteFacturacion();
+        }
         String proveedor = normalizarNombreProveedor(lead.getNombreProveedorSnapshot());
         if ("CLARO".equals(proveedor)) {
-            return fechaInstalacion.getDayOfMonth();
+            return MatrizCiclosClaro.desdeInstalacion(fechaInstalacion).ciclo();
         }
         if ("WIN".equals(proveedor)) {
             return 23;

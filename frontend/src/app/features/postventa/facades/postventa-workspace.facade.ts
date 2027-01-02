@@ -30,7 +30,8 @@ import {
   EntregaCredencialPlataformaRequest,
   EntregaCredencialPlataformaResponse,
   CerrarPeriodoFacturacionRequest,
-  CortePostventaResponse,
+  ProveedorCiclosPostventaResponse,
+  PostventaBandejaQuery,
   LeadPostventaBandejaResponse,
   LeadTipificacionPostventaRequest,
   PagoPostventaRequest,
@@ -52,14 +53,13 @@ const ESTADOS_PERIODO_CERRADO = [
   'CERRADO_BAJA',
   'CERRADO_BAJA_ADEUDO'
 ];
-const TODOS_LOS_CORTES = 'TODOS';
+
 type BeforeTipificarTask = () => Promise<boolean>;
 
-export interface CortePostventaOption {
+export interface CicloPostventaOption {
   readonly label: string;
-  readonly value: string;
-  readonly mesCorteBase: string | null;
-  readonly numeroCorteBase: number | null;
+  readonly value: number | null;
+  readonly vencimiento: string | null;
 }
 
 /**
@@ -135,8 +135,13 @@ export class PostventaWorkspaceFacade {
       if (this.initializeInFlight) {
         return;
       }
-      this._selectedCorteValue.set(TODOS_LOS_CORTES);
-      void this.loadCortes().then(() => this.loadBoard(0));
+      this.boardRequestSeq++;
+      this._loadingBoard.set(false);
+      this._rows.set([]);
+      this._totalRows.set(0);
+      this._pageNumber.set(0);
+      this._selectedCicloValue.set(null);
+      void this.loadCiclos(true).then(async (ready) => { if (ready) await this.loadBoard(0); });
     });
 
     this.destroyRef.onDestroy(() => this.setPostventaManagingPresence(false));
@@ -150,29 +155,47 @@ export class PostventaWorkspaceFacade {
   private readonly _reconciling = signal(false);
   private realtimeIniciado = false;
   private boardRequestSeq = 0;
+  private ciclosRequestSeq = 0;
 
   // --- Bandeja ---
   private readonly _rows = signal<VisualLeadPostventa[]>([]);
   private readonly _totalRows = signal(0);
   private readonly _pageNumber = signal(0);
   private readonly _loadingBoard = signal(false);
-  private readonly _selectedCorteValue = signal(TODOS_LOS_CORTES);
-  private readonly _corteOptions = signal<CortePostventaOption[]>([]);
+  private readonly _selectedCicloValue = signal<number | null>(null);
+  private readonly _proveedorCiclos = signal<ProveedorCiclosPostventaResponse | null>(null);
+  private readonly _fechaGestion = signal<string | null>(null);
+  private readonly _loadingCiclos = signal(false);
   private readonly _coincidenciasBusqueda = signal<VisualLeadPostventa[]>([]);
   readonly rows = this._rows.asReadonly();
   readonly totalRows = this._totalRows.asReadonly();
   readonly pageNumber = this._pageNumber.asReadonly();
   readonly loadingBoard = this._loadingBoard.asReadonly();
-  readonly selectedCorteValue = this._selectedCorteValue.asReadonly();
+  readonly loadingCiclos = this._loadingCiclos.asReadonly();
+  readonly selectedCicloValue = this._selectedCicloValue.asReadonly();
   readonly coincidenciasBusqueda = this._coincidenciasBusqueda.asReadonly();
-  readonly corteOptions = computed<CortePostventaOption[]>(() => [
-    { label: 'Todos los cortes', value: TODOS_LOS_CORTES, mesCorteBase: null, numeroCorteBase: null },
-    ...this._corteOptions()
+  readonly proveedorNombre = computed(() => this._proveedorCiclos()?.proveedor ?? this.providerScope.proveedorActivo()?.nombre ?? '');
+  readonly mostrarExpediente = computed(() => this._proveedorCiclos()?.tipoRegla === 'CLARO');
+  readonly cicloOptions = computed<CicloPostventaOption[]>(() => [
+    { label: 'Todos los ciclos', value: null, vencimiento: null },
+    ...(this._proveedorCiclos()?.ciclos ?? []).map((ciclo) => ({
+      label: `Ciclo ${ciclo.ciclo}`,
+      value: ciclo.ciclo,
+      vencimiento: ciclo.proximoVencimiento
+    }))
   ]);
-  readonly selectedCorteLabel = computed(() =>
-    this.corteOptions().find((option) => option.value === this._selectedCorteValue())?.label ?? 'Todos los cortes'
+  readonly selectedCicloLabel = computed(() =>
+    this.cicloOptions().find((option) => option.value === this._selectedCicloValue())?.label ?? 'Todos los ciclos'
   );
-  readonly corteActivo = computed(() => this._selectedCorteValue() !== TODOS_LOS_CORTES);
+  readonly proximoVencimiento = computed(() =>
+    this.cicloOptions().find((option) => option.value === this._selectedCicloValue())?.vencimiento ?? null
+  );
+  readonly filtrarInstalacion = signal(false);
+  readonly semaforosActivos = computed(() => {
+    const keys = new Set([...this.selectedSemaforoParents(), ...this.selectedSemaforoChildren()]);
+    return this.semaforoGroups.flatMap((grupo) => grupo.nodes
+      .filter((nodo) => keys.has(nodo.key)).map((nodo) => `${grupo.label}: ${nodo.label}`));
+  });
 
   // --- Búsqueda auto (debounce) ---
   readonly searchInput = signal('');
@@ -318,16 +341,12 @@ export class PostventaWorkspaceFacade {
     this._selectedPeriodoId.set(idPeriodo);
   }
 
-  private readonly today = this.todayLocalDate();
 
   // ---------------------------------------------------------------------------
   // Bandeja
   // ---------------------------------------------------------------------------
   async loadBoard(pageNumber = this._pageNumber(), silent = false): Promise<void> {
     if (!this.canLoadOperationalData()) {
-      return;
-    }
-    if (!silent && this._loadingBoard()) {
       return;
     }
     if (!silent) {
@@ -339,21 +358,22 @@ export class PostventaWorkspaceFacade {
       this._loadingBoard.set(true);
     }
     try {
-      const usandoCorte = this.corteActivo();
+      const ciclo = this._selectedCicloValue();
       const busquedaActiva = Boolean(this.searchActive());
       // Una búsqueda concreta debe encontrar el lead aunque su fecha de instalación quede
-      // fuera del periodo visual seleccionado. Los cortes y semáforos siguen siendo filtros
-      // explícitos y se conservan.
-      const range = usandoCorte || busquedaActiva
+      // fuera del ciclo o periodo seleccionado. Los semáforos explícitos se conservan.
+      const range = !this.filtrarInstalacion() || busquedaActiva
         ? null
         : resolveMetricsRange(this.periodo(), this.dia(), this.hasta());
       const semaforoQuery = this.buildSemaforoQuery();
-      const query = {
+      const query: PostventaBandejaQuery = {
         pageNumber,
         pageSize: this.pageSize,
         sortBy: this.sortBy(),
         direction: this.direction(),
-        ...(usandoCorte ? this.selectedCorteQuery() : {}),
+        ciclo: busquedaActiva ? null : ciclo,
+        fechaGestion: this._fechaGestion(),
+        agruparPorRecibo: true,
         buscar: this.searchActive() || null,
         fechaDesde: range?.desde ?? null,
         fechaHasta: range?.hasta ?? (range?.desde ? localToday() : null),
@@ -367,33 +387,52 @@ export class PostventaWorkspaceFacade {
       }
       this._pageNumber.set(page.page);
       this._totalRows.set(page.totalElements);
-      this._rows.set(page.content.map((row) => this.withFechaGroup(row)));
+      this._rows.set(page.content.map((row) => this.withReciboGroup(row)));
     } catch (error) {
       // En refrescos silenciosos (realtime) no molestamos con un toast: stompjs reintenta solo.
-      if (!silent) {
+      if (!silent && requestSeq === this.boardRequestSeq) {
+        this._rows.set([]);
+        this._totalRows.set(0);
         this.notify('error', this.errorMessage(error, 'No se pudo cargar la bandeja de Postventa.'));
       }
     } finally {
-      if (!silent && requestSeq === this.boardRequestSeq) {
+      if (requestSeq === this.boardRequestSeq) {
         this._loadingBoard.set(false);
       }
     }
   }
 
-  async loadCortes(): Promise<void> {
-    if (!this.canLoadOperationalData()) {
-      return;
-    }
+  async loadCiclos(seleccionarProximo = false): Promise<boolean> {
+    if (!this.canLoadOperationalData()) return false;
+    const requestSeq = ++this.ciclosRequestSeq;
+    const proveedorId = this.providerScope.activeId();
+    this._loadingCiclos.set(true);
     try {
-      const cortes = await firstValueFrom(this.service.listarCortes());
-      const options = cortes
-        .map((corte) => this.toCorteOption(corte))
-        .filter((option): option is CortePostventaOption => option !== null);
-      this._corteOptions.set(options);
-      this.normalizarCorteSeleccionado();
+      const catalogo = await firstValueFrom(this.service.listarCiclos());
+      if (requestSeq !== this.ciclosRequestSeq || proveedorId !== this.providerScope.activeId()) return false;
+      const proveedor = catalogo.proveedores.find((item) => item.idProveedor === proveedorId)
+        ?? (catalogo.proveedores.length === 1 ? catalogo.proveedores[0] : null);
+      this._proveedorCiclos.set(proveedor ?? null);
+      this._fechaGestion.set(catalogo.fechaGestion);
+      if (seleccionarProximo && proveedor) {
+        const proximo = [...proveedor.ciclos].sort((a, b) =>
+          a.proximoVencimiento.localeCompare(b.proximoVencimiento) || a.ciclo - b.ciclo)[0];
+        this._selectedCicloValue.set(proveedor.cicloSugerido ?? proximo?.ciclo ?? null);
+      }
+      return true;
     } catch (error) {
-      this.notify('error', this.errorMessage(error, 'No se pudieron cargar los cortes disponibles.'));
+      if (requestSeq === this.ciclosRequestSeq && proveedorId === this.providerScope.activeId()) {
+        this._proveedorCiclos.set(null);
+        this.notify('error', this.errorMessage(error, 'No se pudieron cargar los ciclos. Actualiza para reintentar.'));
+      }
+      return false;
+    } finally {
+      if (requestSeq === this.ciclosRequestSeq) this._loadingCiclos.set(false);
     }
+  }
+
+  async refreshBoard(): Promise<void> {
+    if (await this.loadCiclos(this._proveedorCiclos() === null)) await this.loadBoard();
   }
 
   /**
@@ -453,12 +492,10 @@ export class PostventaWorkspaceFacade {
     await this.loadBoard(pageNumber);
   }
 
-  async changeCorte(value: string | null): Promise<void> {
-    const next = value || TODOS_LOS_CORTES;
-    if (next === this._selectedCorteValue()) {
-      return;
-    }
-    this._selectedCorteValue.set(next);
+  async changeCiclo(value: number | null): Promise<void> {
+    if (value === this._selectedCicloValue()) return;
+    this._selectedCicloValue.set(value);
+    this._pageNumber.set(0);
     await this.loadBoard(0);
   }
 
@@ -503,12 +540,12 @@ export class PostventaWorkspaceFacade {
     }
   }
 
-  // --- Periodo (mutuamente excluyente con corte) ---
+  // --- Filtro opcional por instalación; por defecto incluye todas las cohortes ---
   async onPeriodoChange(periodo: MetricsPeriodo): Promise<void> {
     this.periodo.set(periodo);
     this.dia.set(null);
     this.hasta.set(null);
-    this._selectedCorteValue.set(TODOS_LOS_CORTES);
+    this.filtrarInstalacion.set(true);
     this._pageNumber.set(0);
     await this.loadBoard(0);
   }
@@ -516,15 +553,25 @@ export class PostventaWorkspaceFacade {
   async onRangoChange(rango: MetricsRango): Promise<void> {
     this.dia.set(rango.desde);
     this.hasta.set(rango.hasta);
-    this._selectedCorteValue.set(TODOS_LOS_CORTES);
+    this.filtrarInstalacion.set(true);
     this._pageNumber.set(0);
     await this.loadBoard(0);
   }
 
+  async toggleFechasInstalacion(): Promise<void> {
+    this.filtrarInstalacion.update((activo) => !activo);
+    this._pageNumber.set(0);
+    await this.loadBoard(0);
+  }
+
+  async limpiarSemaforos(): Promise<void> {
+    await this.onSemaforoSelectionChange({ parents: [], children: [] });
+  }
+
   // --- Semáforo filter ---
   async onSemaforoSelectionChange(selection: TreeSelectSelection): Promise<void> {
-    this.selectedSemaforoParents.set(selection.parents);
-    this.selectedSemaforoChildren.set(selection.children);
+    this.selectedSemaforoParents.set([...selection.parents]);
+    this.selectedSemaforoChildren.set([...selection.children]);
     this._pageNumber.set(0);
     await this.loadBoard(0);
   }
@@ -582,7 +629,7 @@ export class PostventaWorkspaceFacade {
     this._loadingBoard.set(true);
     try {
       const response = await firstValueFrom(this.service.buscarLead(buscar));
-      const coincidencias = (response.coincidencias ?? []).map((row) => this.withFechaGroup(row));
+      const coincidencias = (response.coincidencias ?? []).map((row) => this.withReciboGroup(row));
       if (coincidencias.length > 1) {
         this._coincidenciasBusqueda.set(coincidencias);
         this.notify('info', response.mensajeUsuario || 'Encontramos mas de una oportunidad en Postventa.');
@@ -593,7 +640,7 @@ export class PostventaWorkspaceFacade {
         this.notify('warn', response.mensajeUsuario || 'No encontramos ese lead en Postventa.');
         return;
       }
-      const row = this.withFechaGroup(lead);
+      const row = this.withReciboGroup(lead);
       if ((row.etapa ?? response.etapaActual) === 'COBRANZA') {
         await this.openDrawer(row, true);
         this.notify('info', 'Lead en COBRANZA: se abre en modo consulta.');
@@ -1077,7 +1124,13 @@ export class PostventaWorkspaceFacade {
     try {
       // Resolver el proveedor activo antes de la primera bandeja evita mezclar proveedores.
       await this.providerScope.load();
-      await Promise.all([this.loadCortes(), this.loadBoard()]);
+      let proveedorId = this.providerScope.activeId();
+      let ready = await this.loadCiclos(true);
+      if (proveedorId !== this.providerScope.activeId()) {
+        proveedorId = this.providerScope.activeId();
+        ready = await this.loadCiclos(true);
+      }
+      if (ready && proveedorId === this.providerScope.activeId()) await this.loadBoard(0);
       if (this.operationalGate.canActivateOperationalData()) {
         this.startRealtime();
         this.operationalGate.markActivated();
@@ -1109,8 +1162,12 @@ export class PostventaWorkspaceFacade {
     this._pageNumber.set(0);
     this._loadingBoard.set(false);
     this._coincidenciasBusqueda.set([]);
-    this._corteOptions.set([]);
-    this._selectedCorteValue.set(TODOS_LOS_CORTES);
+    this.ciclosRequestSeq++;
+    this._proveedorCiclos.set(null);
+    this._selectedCicloValue.set(null);
+    this._fechaGestion.set(null);
+    this._loadingCiclos.set(false);
+    this.filtrarInstalacion.set(false);
     this.searchInput.set('');
     this.searchActive.set('');
     this.selectedSemaforoParents.set([]);
@@ -1125,60 +1182,19 @@ export class PostventaWorkspaceFacade {
     return { pageNumber: 0, pageSize: 20, sortBy: 'createdAt', direction: 'desc' as const };
   }
 
-  private withFechaGroup(row: LeadPostventaBandejaResponse): VisualLeadPostventa {
-    const key = this.fechaGroupKey(row.fechaInstalacion);
+  private withReciboGroup(row: LeadPostventaBandejaResponse): VisualLeadPostventa {
     const cliente = splitNombreDosLineas(row.nombreCliente);
     const asesorVentas = splitNombreAsesor(row.nombreAsesorVentas);
+    const recibo = row.numeroReciboGestion;
     return {
       ...row,
-      fechaGroupKey: key,
-      fechaGroupLabel: this.fechaGroupLabel(key),
-      fechaGroupSortKey: this.fechaGroupSortKey(key),
+      reciboGroupKey: recibo != null && recibo > 0 ? String(recibo) : 'POR_INICIAR',
+      reciboGroupLabel: recibo != null && recibo > 0 ? `Recibo ${recibo}` : 'Por iniciar',
       clienteLinea1: cliente.linea1,
       clienteLinea2: cliente.linea2,
       asesorVentasLinea1: asesorVentas.linea1,
       asesorVentasLinea2: asesorVentas.linea2
     };
-  }
-
-  private fechaGroupKey(date?: string | null): string {
-    if (!date) {
-      return 'SIN_FECHA';
-    }
-    const localDate = date.slice(0, 10);
-    return localDate === this.today ? 'HOY' : localDate.slice(0, 7);
-  }
-
-  private fechaGroupLabel(key: string): string {
-    if (key === 'HOY') {
-      return 'Hoy';
-    }
-    if (key === 'SIN_FECHA') {
-      return 'Sin fecha de instalacion';
-    }
-    const [year, month] = key.split('-').map(Number);
-    if (!year || !month) {
-      return key;
-    }
-    const label = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1));
-    return label.charAt(0).toUpperCase() + label.slice(1);
-  }
-
-  private fechaGroupSortKey(key: string): string {
-    if (key === 'HOY') {
-      return '000-HOY';
-    }
-    if (key === 'SIN_FECHA') {
-      return '999-SIN_FECHA';
-    }
-    return `100-${key}`;
-  }
-
-  private todayLocalDate(): string {
-    const now = new Date();
-    const month = `${now.getMonth() + 1}`.padStart(2, '0');
-    const day = `${now.getDate()}`.padStart(2, '0');
-    return `${now.getFullYear()}-${month}-${day}`;
   }
 
   private normalizeSearch(value: string): string {
@@ -1193,62 +1209,22 @@ export class PostventaWorkspaceFacade {
     return raw.replace(/\D/g, '').trim();
   }
 
-  private selectedCorteQuery(): { mesCorteBase?: string; numeroCorteBase?: number } {
-    const selected = this.corteOptions().find((option) => option.value === this._selectedCorteValue());
-    if (!selected?.mesCorteBase || !selected.numeroCorteBase) {
-      return {};
-    }
-    return {
-      mesCorteBase: selected.mesCorteBase,
-      numeroCorteBase: selected.numeroCorteBase
-    };
-  }
-
-  private normalizarCorteSeleccionado(): void {
-    const selected = this._selectedCorteValue();
-    if (selected === TODOS_LOS_CORTES) {
-      return;
-    }
-    if (!this.corteOptions().some((option) => option.value === selected)) {
-      this._selectedCorteValue.set(TODOS_LOS_CORTES);
-    }
-  }
-
   private boardRequestKey(pageNumber: number): string {
     return JSON.stringify({
       pageNumber,
       pageSize: this.pageSize,
-      sortBy: 'fechaInstalacion',
-      direction: 'desc',
-      corte: this._selectedCorteValue(),
-      query: this.selectedCorteQuery()
+      proveedor: this.providerScope.activeId(),
+      ciclo: this._selectedCicloValue(),
+      fechaGestion: this._fechaGestion(),
+      buscar: this.searchActive(),
+      filtrarInstalacion: this.filtrarInstalacion(),
+      periodo: this.periodo(),
+      desde: this.dia(),
+      hasta: this.hasta(),
+      semaforos: this.buildSemaforoQuery(),
+      sortBy: this.sortBy(),
+      direction: this.direction()
     });
-  }
-
-  private toCorteOption(corte: CortePostventaResponse): CortePostventaOption | null {
-    if (!corte.mesCorteBase || corte.numeroCorteBase == null) {
-      return null;
-    }
-    const mesCorteBase = corte.mesCorteBase.slice(0, 10);
-    const [year, month] = mesCorteBase.split('-').map(Number);
-    if (!year || !month) {
-      return null;
-    }
-    return {
-      label: this.corteLabel(year, month, corte.numeroCorteBase),
-      value: `${mesCorteBase}#${corte.numeroCorteBase}`,
-      mesCorteBase,
-      numeroCorteBase: corte.numeroCorteBase
-    };
-  }
-
-  private corteLabel(year: number, month: number, number: number): string {
-    const monthLabel = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'][month - 1]
-      ?? String(month).padStart(2, '0');
-    const currentYear = new Date().getFullYear();
-    return year === currentYear
-      ? `${monthLabel} ${number}`
-      : `${monthLabel} ${number} · ${year}`;
   }
 
   private notify(severity: ToastSeverity, detail: string): void {

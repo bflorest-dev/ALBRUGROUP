@@ -13,5 +13,6 @@ public class VentanaDecisionPostventaResponse {
     private LocalDate fechaVencimientoObjetivo;
     private LocalDate fechaLimite;
     private boolean vencimientoOcurrido;
+    private boolean multiplesVencimientos;
     private List<GestionCohorteFilaResponse> filas;
 }

@@ -81,7 +81,7 @@ class LeadInstalacionCorreccionServiceTest {
 
         ArgumentCaptor<Lead> leadCaptor = ArgumentCaptor.forClass(Lead.class);
         verify(leadRepository).save(leadCaptor.capture());
-        assertThat(leadCaptor.getValue().getDiaCorteFacturacion()).isEqualTo(30);
+        assertThat(leadCaptor.getValue().getDiaCorteFacturacion()).isEqualTo(1);
         verify(calendarioFacturacionPostventaService)
                 .sincronizarFechaInstalacionExistente(lead, LocalDate.of(2026, 7, 30));
     }

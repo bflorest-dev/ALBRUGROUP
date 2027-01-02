@@ -62,6 +62,11 @@ export interface LeadPostventaBandejaResponse {
   estadoPlataformaDigital?: string | null;
   estadoExpediente?: string | null;
   numeroPeriodoVigente?: number | null;
+  ciclo?: number | null;
+  numeroReciboGestion?: number | null;
+  fechaVencimientoGestion?: string | null;
+  fechaVencimientoEstimado?: string | null;
+  fechaVencimientoConfirmado?: string | null;
   ultimoGestor?: string | null;
   ultimaGestion?: string | null;
 }
@@ -69,6 +74,25 @@ export interface LeadPostventaBandejaResponse {
 export interface CortePostventaResponse {
   mesCorteBase?: string | null;
   numeroCorteBase?: number | null;
+}
+
+export interface CicloPostventaResponse {
+  ciclo: number;
+  diaVencimientoNominal: number;
+  proximoVencimiento: string;
+}
+
+export interface ProveedorCiclosPostventaResponse {
+  idProveedor: number;
+  proveedor: string;
+  tipoRegla: 'CLARO' | 'WIN';
+  cicloSugerido: number | null;
+  ciclos: CicloPostventaResponse[];
+}
+
+export interface CiclosPostventaResponse {
+  fechaGestion: string;
+  proveedores: ProveedorCiclosPostventaResponse[];
 }
 
 export interface CambioCorteLeadRequest {
@@ -91,6 +115,9 @@ export interface LeadPostventaBusquedaResponse {
 }
 
 export interface PostventaBandejaQuery extends PageQuery {
+  ciclo?: number | null;
+  fechaGestion?: string | null;
+  agruparPorRecibo?: boolean;
   mesCorteBase?: string | null;
   numeroCorteBase?: number | null;
   buscar?: string | null;
@@ -282,6 +309,10 @@ export class PostventaLeadService {
     return this.http.get<CortePostventaResponse[]>(`${this.leadUrl}/postventa/cortes`);
   }
 
+  listarCiclos(): Observable<CiclosPostventaResponse> {
+    return this.http.get<CiclosPostventaResponse>(`${this.leadUrl}/postventa/ciclos`);
+  }
+
   cambiarCorteLead(idLead: number, request: CambioCorteLeadRequest): Observable<CambioCorteLeadResponse> {
     return this.http.patch<CambioCorteLeadResponse>(`${this.leadUrl}/postventa/leads/${idLead}/corte`, request);
   }
@@ -414,6 +445,9 @@ export class PostventaLeadService {
       .set('pageSize', query.pageSize)
       .set('sortBy', query.sortBy)
       .set('direction', query.direction);
+    if (query.ciclo != null) params = params.set('ciclo', query.ciclo);
+    if (query.fechaGestion) params = params.set('fechaGestion', query.fechaGestion);
+    if (query.agruparPorRecibo) params = params.set('agruparPorRecibo', true);
     if (query.mesCorteBase) {
       params = params.set('mesCorteBase', query.mesCorteBase);
     }

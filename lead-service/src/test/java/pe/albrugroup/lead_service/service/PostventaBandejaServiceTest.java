@@ -24,7 +24,7 @@ class PostventaBandejaServiceTest {
                 .lead(lead)
                 .build();
         PostventaBandejaService service = new PostventaBandejaService(
-                null, null, null, null, null, null, null, null, null
+                null, null, null, null, null, null, null, null, null, null
         );
 
         Method mapper = Arrays.stream(PostventaBandejaService.class.getDeclaredMethods())

@@ -37,14 +37,6 @@
   gap: 0.18rem;
 }
 
-.postventa-board__eyebrow {
-  color: var(--board-signal);
-  font-size: 0.73rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .postventa-board__h1 {
   color: var(--board-ink);
   font-size: 1.72rem;
@@ -255,296 +247,14 @@
 .postventa-board__body {
   display: grid;
   gap: 0.9rem;
-  grid-template-rows: max-content minmax(0, 1fr) auto;
+  grid-template-rows: max-content minmax(0, 1fr);
   min-height: 0;
   overflow: hidden;
 }
 
-.postventa-board__body > .table-shell {
-  grid-row: 2;
-}
+.postventa-board__body > app-postventa-board { grid-row: 2; min-height: 0; }
 
-.postventa-board__body > .board-paginator {
-  grid-row: 3;
-}
-
-.table-shell {
-  background: var(--board-panel);
-  border: 1px solid var(--board-line);
-  border-radius: 8px;
-  display: flex;
-  min-height: 0;
-  overflow: hidden;
-}
-
-// ── SORT HEADERS ────────────────────────────────────────────────
-.sort-header {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
-  display: inline-flex;
-  font: inherit;
-  gap: 0.35rem;
-  padding: 0;
-}
-
-.sort-header i {
-  font-size: 0.72rem;
-  opacity: 0.5;
-}
-
-.sort-header--active {
-  color: var(--board-signal);
-}
-
-.sort-header--active i {
-  opacity: 1;
-}
-
-// ── SEMÁFORO HEADER (4 sub-labels) ──────────────────────────────
-.sem-header {
-  display: flex;
-  gap: 0;
-  width: 100%;
-}
-
-.sem-header span {
-  flex: 1 1 0;
-  font-size: 0.62rem;
-  font-weight: 900;
-  letter-spacing: 0.02em;
-  min-width: 0;
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-// ── CELL STACKS ─────────────────────────────────────────────────
-.cell-stack {
-  display: grid;
-  gap: 0.1rem;
-  justify-items: start;
-  line-height: 1.15;
-  min-width: 0;
-  text-align: left;
-}
-
-.cell-stack strong {
-  color: var(--board-ink);
-  font-size: 0.86rem;
-  font-weight: 800;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cell-stack span {
-  color: var(--board-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.gestion-cell__line {
-  align-items: center;
-  display: inline-flex;
-  gap: .18rem;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.gestion-cell__line strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.postventa-comment-icon {
-  color: var(--board-signal);
-  flex: 0 0 auto;
-  min-height: 1.75rem;
-  min-width: 1.75rem;
-  padding-inline: .25rem;
-}
-
-.cell-stack .customer-id {
-  font-family: 'Spline Sans Mono', ui-monospace, monospace;
-  font-size: 0.67rem;
-  font-variant-numeric: tabular-nums;
-}
-
-// ── ASESOR VENTAS ──────────────────────────────────────────────
-.advisor-cell {
-  display: grid;
-  gap: 0.08rem;
-  justify-items: center;
-  line-height: 1.12;
-  min-width: 0;
-  text-align: center;
-  text-transform: uppercase;
-}
-
-.advisor-cell strong,
-.advisor-cell span {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.advisor-cell strong,
-.advisor-cell span {
-  color: var(--board-ink);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-// ── PLAN CELL ───────────────────────────────────────────────────
-.plan-cell {
-  align-items: center;
-  display: grid;
-  gap: 0.5rem;
-  grid-template-columns: 2.25rem minmax(0, 1fr);
-  line-height: 1.15;
-  min-width: 0;
-  width: 100%;
-}
-
-.plan-logo {
-  border-radius: 0.35rem;
-  display: block;
-  max-height: 2rem;
-  max-width: 2.25rem;
-  object-fit: contain;
-}
-
-.plan-logo-text {
-  align-items: center;
-  background: #f1f5f9;
-  border: 1px solid #dbe3ed;
-  border-radius: 0.35rem;
-  color: #26374d;
-  display: flex;
-  font-size: 0.65rem;
-  font-weight: 900;
-  height: 2rem;
-  justify-content: center;
-  width: 2.25rem;
-}
-
-.addon-chip {
-  background: #f1f5f9;
-  border: 1px solid #dbe3ed;
-  border-radius: 4px;
-  color: #475569;
-  font-size: 0.6rem;
-  font-weight: 900;
-  margin-left: 0.25rem;
-  padding: 0.08rem 0.38rem;
-}
-
-// ── SEMÁFORO SEGMENTADO ─────────────────────────────────────────
-.semaforo {
-  border: 0.5px solid var(--board-line);
-  border-radius: 6px;
-  display: flex;
-  height: 1.75rem;
-  min-width: 0;
-  overflow: hidden;
-  width: 100%;
-}
-
-.semaforo__seg {
-  align-items: center;
-  border-right: 0.5px solid rgba(255, 255, 255, 0.5);
-  display: flex;
-  flex: 1 1 0;
-  font-size: 0.625rem;
-  font-weight: 500;
-  justify-content: center;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-
-  &:last-child {
-    border-right: 0;
-  }
-}
-
-.sem--green  { background: #dcfce7; color: #166534; }
-.sem--yellow { background: #fef3c7; color: #92400e; }
-.sem--red    { background: #fee2e2; color: #991b1b; }
-.sem--blue   { background: #dbeafe; color: #1e40af; }
-.sem--gray   { background: var(--board-soft); color: var(--board-muted); }
-.sem--purple { background: #ede9fe; color: #5b21b6; }
-
-// ── ROW ─────────────────────────────────────────────────────────
-.board-row {
-  cursor: pointer;
-}
-
-.board-row:focus-visible > td {
-  outline: 2px solid color-mix(in srgb, var(--board-signal) 70%, #ffffff 30%);
-  outline-offset: -2px;
-}
-
-.empty-cell {
-  color: var(--board-muted);
-  padding: 2rem 1rem !important;
-  text-align: center;
-}
-
-// ── PrimeNG OVERRIDES (host ::ng-deep) ──────────────────────────
 :host ::ng-deep {
-  .table-shell > p-table {
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-    width: 100%;
-  }
-
-  .postventa-table {
-    font-family: "Archivo", "Segoe UI", Arial, sans-serif;
-  }
-
-  .postventa-table .col-install  { width: 10%; }
-  .postventa-table .col-client   { width: 18%; }
-  .postventa-table .col-asesor   { width: 10%; }
-  .postventa-table .col-plan     { width: 18%; }
-  .postventa-table .col-semaforo { width: 28%; }
-  .postventa-table .col-gestion  { width: 13%; }
-
-  .postventa-table .p-datatable-thead > tr > th {
-    background: #f9fafc;
-    border-color: var(--board-line);
-    color: var(--board-ink);
-    font-size: 0.72rem;
-    font-weight: 900;
-    letter-spacing: 0.04em;
-    text-align: center;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .postventa-table .p-datatable-tbody > tr > td {
-    border-color: color-mix(in srgb, var(--board-line) 72%, transparent);
-    vertical-align: middle;
-  }
-
-  .postventa-table .p-datatable-tbody > tr:hover > td {
-    background: color-mix(in srgb, var(--board-signal) 5%, #ffffff 95%);
-  }
-
   .ctrl-select {
     height: var(--board-control-height);
     min-height: var(--board-control-height);
@@ -573,22 +283,6 @@
   }
 }
 
-@media (max-width: 900px) {
-  :host ::ng-deep {
-    .postventa-table .col-gestion {
-      display: none;
-    }
-  }
-}
-
-@media (max-width: 780px) {
-  :host ::ng-deep {
-    .postventa-table .col-plan {
-      display: none;
-    }
-  }
-}
-
 @media (max-width: 720px) {
   .postventa-board__head {
     align-items: start;
@@ -610,4 +304,16 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
+}
+
+.postventa-board__context { display: grid; gap: .2rem; margin-inline-end: auto; min-width: 0; color: var(--board-muted); font-size: .8rem; }
+.cycle-option { align-items: baseline; display: flex; gap: 1rem; justify-content: space-between; width: 100%; }
+.cycle-option small { color: var(--board-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+:host ::ng-deep .ctrl-select { min-width: 10rem; }
+.search-strip:focus-within { outline: 2px solid var(--board-signal); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .postventa-board__context { margin-inline-end: 0; }
+  .postventa-board__controls-left { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .search-strip { grid-column: 1 / -1; }
+  .postventa-board__controls-right { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
 }

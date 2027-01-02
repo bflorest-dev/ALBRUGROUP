@@ -1,5 +1,6 @@
 package pe.albrugroup.lead_service.service;
 
+import pe.albrugroup.lead_service.entity.enums.TipoReglaFacturacion;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +49,9 @@ public class CalendarioFacturacionPostventaService {
 
         CalculadoraFacturacionPostventa calculadora = calculadoraResolver.resolver(lead);
         CalendarioFacturacionPostventa calendarioNuevo = calculadora.crearCalendario(lead, fechaInstalacion);
+        if (calendarioNuevo.getTipoReglaProveedor() == TipoReglaFacturacion.CLARO) {
+            lead.setDiaCorteFacturacion(calendarioNuevo.getDiaCorte());
+        }
         calendarioNuevo.setCreatedAt(createdAt);
         CalendarioFacturacionPostventa calendario = calendarioRepository.save(calendarioNuevo);
 
@@ -87,6 +91,19 @@ public class CalendarioFacturacionPostventaService {
         calendario.setBloqueFacturacion(recalculado.getBloqueFacturacion());
         calendario.setRequiereProrrateoInicial(recalculado.getRequiereProrrateoInicial());
         calendarioRepository.save(calendario);
+        if (calendario.getTipoReglaProveedor() == TipoReglaFacturacion.CLARO) {
+            lead.setDiaCorteFacturacion(calendario.getDiaCorte());
+            for (PeriodoFacturacionPostventa periodo : periodoRepository.findByLeadIdOrderByNumeroPeriodoAsc(lead.getId())) {
+                PeriodoFacturacionPostventa estimado = calculadora.crearPeriodo(calendario, periodo.getNumeroPeriodo());
+                periodo.setFechaInicioPeriodo(estimado.getFechaInicioPeriodo());
+                periodo.setFechaFinPeriodo(estimado.getFechaFinPeriodo());
+                periodo.setFechaCorteEstimada(estimado.getFechaCorteEstimada());
+                periodo.setFechaEmisionEstimada(estimado.getFechaEmisionEstimada());
+                periodo.setFechaVencimientoEstimado(estimado.getFechaVencimientoEstimado());
+                // Las excepciones manuales futuras se mantienen; solo Flyway normaliza el histórico.
+                periodoRepository.save(periodo);
+            }
+        }
     }
 
     private EncuestaPostventa crearEncuestaInicial(Lead lead) {

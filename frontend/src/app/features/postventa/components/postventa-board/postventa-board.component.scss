@@ -1,264 +1,314 @@
-:host {
-  display: block;
-  container-type: inline-size;
-}
-
-.board-surface {
-  background: var(--app-surface);
-  border: 1px solid var(--app-border);
-  border-radius: 1rem;
-  box-shadow: var(--app-shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.06));
-  padding: 0.5rem 0.5rem 0.25rem;
+:host { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .75rem; min-width: 0; min-height: 0; }
+.table-shell {
+  background: var(--board-panel);
+  border: 1px solid var(--board-line);
+  border-radius: 8px;
+  display: flex;
+  min-height: 0;
   overflow: hidden;
 }
 
-.board-toolbar {
+// ── SORT HEADERS ────────────────────────────────────────────────
+.sort-header {
   align-items: center;
-  border-bottom: 1px solid var(--app-border);
-  display: flex;
-  gap: 0.75rem;
-  justify-content: space-between;
-  padding: 0.25rem 0.25rem 0.75rem;
-}
-
-.board-toolbar__summary {
-  color: var(--role-muted);
-  display: flex;
-  flex-direction: column;
-  font-size: 0.75rem;
-  line-height: 1.15;
-
-  strong {
-    color: var(--app-text);
-    font-size: 0.9rem;
-  }
-}
-
-.board-toolbar__select {
-  min-width: 12rem;
-}
-
-.board-toolbar__actions {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  justify-content: flex-end;
-}
-
-.lead-search {
-  align-items: center;
-  border: 1px solid var(--app-border);
-  border-radius: 0.6rem;
-  display: flex;
-  gap: 0.4rem;
-  padding: 0.25rem;
-
-  i {
-    color: var(--role-muted);
-    margin-left: 0.35rem;
-  }
-
-  input {
-    border: 0;
-    min-width: 13rem;
-    width: 16rem;
-  }
-}
-
-.search-matches {
-  border-bottom: 1px solid var(--app-border);
-  display: grid;
-  gap: 0.5rem;
-  padding: 0.65rem 0.25rem 0.75rem;
-}
-
-.search-matches__head {
-  align-items: center;
-  color: var(--role-muted);
-  display: flex;
-  font-size: 0.75rem;
-  font-weight: 700;
-  gap: 0.5rem;
-  text-transform: uppercase;
-
-  strong {
-    color: var(--role-primary);
-    font-size: 0.85rem;
-  }
-}
-
-.search-matches__list {
-  display: grid;
-  gap: 0.45rem;
-}
-
-.search-match {
-  align-items: center;
-  background: var(--app-surface-muted, rgba(15, 23, 42, 0.03));
-  border: 1px solid var(--app-border);
-  border-radius: 0.65rem;
-  color: var(--app-text);
+  background: transparent;
+  border: 0;
+  color: inherit;
   cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 0.35rem;
+  padding: 0;
+}
+
+.sort-header i {
+  font-size: 0.72rem;
+  opacity: 0.5;
+}
+
+.sort-header--active {
+  color: var(--board-signal);
+}
+
+.sort-header--active i {
+  opacity: 1;
+}
+
+// ── SEMÁFORO HEADER (4 sub-labels) ──────────────────────────────
+.sem-header {
+  display: flex;
+  gap: 0;
+  width: 100%;
+}
+
+.sem-header span {
+  flex: 1 1 0;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+// ── CELL STACKS ─────────────────────────────────────────────────
+.cell-stack {
   display: grid;
-  gap: 0.5rem;
-  grid-template-columns: 7rem minmax(10rem, 1fr) minmax(12rem, 1.2fr) 6.5rem;
-  padding: 0.65rem 0.75rem;
+  gap: 0.1rem;
+  justify-items: start;
+  line-height: 1.15;
+  min-width: 0;
   text-align: left;
-
-  &:hover {
-    border-color: var(--role-primary);
-  }
 }
 
-.search-match__lead,
-.search-match__stage {
-  color: var(--role-primary);
+.cell-stack strong {
+  color: var(--board-ink);
+  font-size: 0.86rem;
   font-weight: 800;
-}
-
-.search-match__client,
-.search-match__meta {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.search-match__meta {
-  color: var(--role-muted);
+.cell-stack span {
+  color: var(--board-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.postventa-table {
-  // Encabezados y contenidos centrados y alineados verticalmente al medio.
-  th,
-  td {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-align: center;
-    vertical-align: middle;
-  }
-
-  .col-lead strong {
-    color: var(--role-primary);
-  }
-
-  // Tags de semaforo con ancho uniforme y texto centrado: la columna se ve ordenada.
-  .col-status ::ng-deep .p-tag {
-    min-width: 7rem;
-    justify-content: center;
-  }
-}
-
-// Nombre del cliente apilado en dos lineas dentro de su columna.
-.cliente-cell {
-  display: flex;
-  flex-direction: column;
+.gestion-cell__line {
   align-items: center;
-  line-height: 1.15;
-
-  span {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  display: inline-flex;
+  gap: .18rem;
+  max-width: 100%;
+  min-width: 0;
 }
 
-// Separacion por fecha: linea gruesa a lo ancho + etiqueta a la izquierda (patron Backoffice,
-// con el color del rol Postventa). HOY se resalta con el primario del rol.
-.date-divider-row td {
-  background: transparent;
-  border-top: 3px solid var(--role-accent);
-  padding: 0 0 0.1rem;
-  text-align: left;
+.gestion-cell__line strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.date-divider-label {
-  background: var(--role-accent);
-  border-radius: 0 0 0.45rem 0;
-  color: #ffffff;
-  display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  padding: 0.12rem 0.75rem;
+.postventa-comment-icon {
+  color: var(--board-signal);
+  flex: 0 0 auto;
+  min-height: 1.75rem;
+  min-width: 1.75rem;
+  padding-inline: .25rem;
+}
+
+.cell-stack .customer-id {
+  font-family: 'Spline Sans Mono', ui-monospace, monospace;
+  font-size: 0.67rem;
+  font-variant-numeric: tabular-nums;
+}
+
+// ── ASESOR VENTAS ──────────────────────────────────────────────
+.advisor-cell {
+  display: grid;
+  gap: 0.08rem;
+  justify-items: center;
+  line-height: 1.12;
+  min-width: 0;
+  text-align: center;
   text-transform: uppercase;
 }
 
-.date-divider-row--today td {
-  border-top-color: var(--role-primary);
-}
-
-.date-divider-row--today .date-divider-label {
-  background: var(--role-primary);
-}
-
-.gestion-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1.15;
-}
-
-.gestion-cell__date {
-  color: var(--role-muted);
-}
-
-.col-status {
-  width: 8.5rem;
-}
-
-.provider-cell {
-  align-items: center;
-  display: inline-flex;
-  justify-content: center;
-  width: 100%;
-
-  img {
-    border-radius: 0.35rem;
-    display: block;
-    max-height: 2rem;
-    max-width: 6rem;
-    object-fit: contain;
-  }
-}
-
-.postventa-table .col-plan ::ng-deep .plan-tag {
+.advisor-cell strong,
+.advisor-cell span {
+  display: block;
   max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-  .p-tag-value {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.advisor-cell strong,
+.advisor-cell span {
+  color: var(--board-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+// ── PLAN CELL ───────────────────────────────────────────────────
+.plan-cell {
+  align-items: center;
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  line-height: 1.15;
+  min-width: 0;
+  width: 100%;
+}
+
+.plan-logo {
+  border-radius: 0.35rem;
+  display: block;
+  max-height: 2rem;
+  max-width: 2.25rem;
+  object-fit: contain;
+}
+
+.plan-logo-text {
+  align-items: center;
+  background: #f1f5f9;
+  border: 1px solid #dbe3ed;
+  border-radius: 0.35rem;
+  color: #26374d;
+  display: flex;
+  font-size: 0.65rem;
+  font-weight: 900;
+  height: 2rem;
+  justify-content: center;
+  width: 2.25rem;
+}
+
+.addon-chip {
+  background: #f1f5f9;
+  border: 1px solid #dbe3ed;
+  border-radius: 4px;
+  color: #475569;
+  font-size: 0.6rem;
+  font-weight: 900;
+  margin-left: 0.25rem;
+  padding: 0.08rem 0.38rem;
+}
+
+// ── SEMÁFORO SEGMENTADO ─────────────────────────────────────────
+.semaforo {
+  border: 0.5px solid var(--board-line);
+  border-radius: 6px;
+  display: flex;
+  height: 1.75rem;
+  min-width: 0;
+  overflow: hidden;
+  width: 100%;
+}
+
+.semaforo__seg {
+  align-items: center;
+  border-right: 0.5px solid rgba(255, 255, 255, 0.5);
+  display: flex;
+  flex: 1 1 0;
+  font-size: 0.625rem;
+  font-weight: 500;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:last-child {
+    border-right: 0;
   }
 }
 
-// La accion principal queda fija a la derecha: siempre visible aunque la tabla scrollee.
-.postventa-table th.col-actions,
-.postventa-table td.col-actions {
-  width: 8.5rem;
-  text-align: center;
-  position: sticky;
-  right: 0;
-  z-index: 1;
-  background: var(--app-surface);
-  box-shadow: -8px 0 8px -8px rgba(15, 23, 42, 0.18);
+.sem--green  { background: #dcfce7; color: #166534; }
+.sem--yellow { background: #fef3c7; color: #92400e; }
+.sem--red    { background: #fee2e2; color: #991b1b; }
+.sem--blue   { background: #dbeafe; color: #1e40af; }
+.sem--gray   { background: var(--board-soft); color: var(--board-muted); }
+.sem--purple { background: #ede9fe; color: #5b21b6; }
+
+// ── ROW ─────────────────────────────────────────────────────────
+.board-row {
+  cursor: pointer;
 }
 
-.postventa-table th.col-actions {
-  background: var(--app-surface-raised, var(--app-surface));
+.board-row:focus-visible > td {
+  outline: 2px solid color-mix(in srgb, var(--board-signal) 70%, #ffffff 30%);
+  outline-offset: -2px;
 }
 
 .empty-cell {
-  color: var(--role-muted);
-  padding: 1.5rem;
+  color: var(--board-muted);
+  padding: 2rem 1rem !important;
   text-align: center;
 }
 
-// Prioridad de columnas: cuando el bloque se angosta, se ocultan primero las contextuales
-// (documento, proveedor, plan). Los datos siguen disponibles en el drawer de gestion.
-@container (max-width: 82rem) {
-  .postventa-table .col-secondary {
-    display: none;
+// ── PrimeNG OVERRIDES (host ::ng-deep) ──────────────────────────
+:host ::ng-deep {
+  .table-shell > p-table {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
   }
+
+  .postventa-table {
+    font-family: "Archivo", "Segoe UI", Arial, sans-serif;
+  }
+
+  .postventa-table .col-install  { width: 10%; }
+  .postventa-table .col-client   { width: 18%; }
+  .postventa-table .col-asesor   { width: 10%; }
+  .postventa-table .col-plan     { width: 18%; }
+  .postventa-table .col-semaforo { width: 28%; }
+  .postventa-table .col-gestion  { width: 13%; }
+
+  .postventa-table .p-datatable-thead > tr > th {
+    background: #f9fafc;
+    border-color: var(--board-line);
+    color: var(--board-ink);
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-align: center;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .postventa-table .p-datatable-tbody > tr > td {
+    border-color: color-mix(in srgb, var(--board-line) 72%, transparent);
+    vertical-align: middle;
+  }
+
+  .postventa-table .p-datatable-tbody > tr:hover > td {
+    background: color-mix(in srgb, var(--board-signal) 5%, #ffffff 95%);
+  }
+
+  .board-paginator { border: 1px solid var(--board-line); border-radius: 8px; }
+}
+@media (max-width: 900px) {
+  :host ::ng-deep {
+    .postventa-table .col-gestion {
+      display: none;
+    }
+  }
+}
+
+@media (max-width: 780px) {
+  :host ::ng-deep {
+    .postventa-table .col-plan {
+      display: none;
+    }
+  }
+}
+
+
+.receipt-heading { display: flex; align-items: baseline; gap: .65rem; flex-wrap: wrap; }
+.receipt-heading strong { color: var(--board-ink); font-size: .85rem; }
+.receipt-heading span { color: var(--board-muted); font-size: .74rem; }
+.receipt-heading__due { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.payment-receipt { color: var(--board-muted); display: block; font-size: .65rem; margin-top: .2rem; text-align: center; }
+:host ::ng-deep .postventa-table .p-datatable-tbody > .receipt-group > td {
+  background: var(--board-soft); padding-block: .65rem; border-block: 1px solid var(--board-line);
+}
+@media (max-width: 600px) {
+  :host ::ng-deep .postventa-table .col-asesor { display: none; }
+  :host ::ng-deep .postventa-table .col-client { width: 40%; }
+  :host ::ng-deep .postventa-table .col-install { width: 24%; }
+  :host ::ng-deep .postventa-table .col-semaforo { width: 36%; }
+  .sem-header span { font-size: .52rem; }
+  .sem-header span:nth-child(2), .sem-header span:nth-child(4), .sem-header span:nth-child(5),
+  .semaforo__seg:nth-child(2), .semaforo__seg:nth-child(4), .semaforo__seg:nth-child(5) { display: none; }
 }

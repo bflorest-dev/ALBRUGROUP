@@ -30,6 +30,8 @@
         (click)="calculate()"
         [disabled]="facade.isCalculating()"
         [pTooltip]="facade.isClosedMonth() ? 'Calcular planilla definitiva del periodo' : 'Proyección con asistencia parcial del mes en curso'"
+        tooltipPosition="bottom"
+        tooltipStyleClass="billing-tooltip-wide"
       >
         <i class="pi pi-calculator" aria-hidden="true"></i>
         {{ facade.isClosedMonth() ? 'Calcular planilla' : 'Calcular proyección' }}
@@ -692,7 +694,7 @@
               type="button"
               pTooltip="Monto real a pagar. Por defecto se propone el importe calculado; cámbialo solo si hubo un motivo externo."
               tooltipPosition="left"
-              tooltipStyleClass="boleta__pay-tooltip"
+              tooltipStyleClass="billing-tooltip-wide"
               aria-label="Ver detalle del monto a registrar"
             >
               <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
@@ -712,7 +714,7 @@
             <p class="billing-hint">
               Elige con qué horas se liquida este mes. Superávit → bonificación; déficit → descuento, a
               {{ facade.money(filaHoras.valorHora) }} por hora.
-              {{ filaHoras.baseHorasManual ? 'Elección manual.' : 'Por defecto según la categoría del contrato.' }}
+              {{ filaHoras.baseHorasManual ? 'Elección guardada: se mantiene en los meses siguientes hasta que se cambie.' : 'Por defecto según la categoría del contrato; al elegir una, queda para los meses siguientes.' }}
             </p>
           }
           @if (!facade.liquidacionHorasActiva()) {

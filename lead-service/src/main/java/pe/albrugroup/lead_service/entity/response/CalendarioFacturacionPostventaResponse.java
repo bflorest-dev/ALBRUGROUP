@@ -28,6 +28,7 @@ public class CalendarioFacturacionPostventaResponse {
     private BigDecimal montoPlanSnapshot;
     private TipoReglaFacturacion tipoReglaProveedor;
     private Integer diaCorte;
+    private Integer ciclo;
     private Integer diaEmisionEstimado;
     private Integer diaVencimiento;
     private LocalDate mesCorteBase;

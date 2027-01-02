@@ -22,7 +22,7 @@ class CalculadoraFacturacionClaroTest {
         assertThat(calendario.getTipoReglaProveedor()).isEqualTo(TipoReglaFacturacion.CLARO);
         assertThat(calendario.getMesCorteBase()).isEqualTo(LocalDate.of(2026, 8, 1));
         assertThat(calendario.getNumeroCorteBase()).isEqualTo(1);
-        assertThat(calendario.getDiaCorte()).isEqualTo(1);
+        assertThat(calendario.getDiaCorte()).isEqualTo(3);
         assertThat(calendario.getBloqueFacturacion()).isEqualTo(BloqueFacturacion.MISMO_MES);
     }
 
@@ -32,7 +32,7 @@ class CalculadoraFacturacionClaroTest {
 
         assertThat(calendario.getMesCorteBase()).isEqualTo(LocalDate.of(2026, 8, 1));
         assertThat(calendario.getNumeroCorteBase()).isEqualTo(1);
-        assertThat(calendario.getDiaCorte()).isEqualTo(1);
+        assertThat(calendario.getDiaCorte()).isEqualTo(12);
         assertThat(calendario.getBloqueFacturacion()).isEqualTo(BloqueFacturacion.MISMO_MES);
     }
 
@@ -42,7 +42,7 @@ class CalculadoraFacturacionClaroTest {
 
         assertThat(calendario.getMesCorteBase()).isEqualTo(LocalDate.of(2026, 8, 1));
         assertThat(calendario.getNumeroCorteBase()).isEqualTo(2);
-        assertThat(calendario.getDiaCorte()).isEqualTo(12);
+        assertThat(calendario.getDiaCorte()).isEqualTo(14);
         assertThat(calendario.getBloqueFacturacion()).isEqualTo(BloqueFacturacion.MES_SIGUIENTE);
     }
 
@@ -52,19 +52,19 @@ class CalculadoraFacturacionClaroTest {
 
         assertThat(calendario.getMesCorteBase()).isEqualTo(LocalDate.of(2026, 8, 1));
         assertThat(calendario.getNumeroCorteBase()).isEqualTo(2);
-        assertThat(calendario.getDiaCorte()).isEqualTo(12);
+        assertThat(calendario.getDiaCorte()).isEqualTo(1);
         assertThat(calendario.getBloqueFacturacion()).isEqualTo(BloqueFacturacion.MES_SIGUIENTE);
     }
 
     @Test
-    void periodoUnoMantieneEstimadosDesdeInstalacionMasQuinceDias() {
+    void periodoUnoUsaEmisionYVencimientoDeMatriz() {
         CalendarioFacturacionPostventa calendario = calculadora.crearCalendario(leadClaro(), LocalDate.of(2026, 8, 10));
         PeriodoFacturacionPostventa periodo = calculadora.crearPeriodo(calendario, 1);
 
         assertThat(periodo.getFechaInicioPeriodo()).isEqualTo(LocalDate.of(2026, 8, 10));
-        assertThat(periodo.getFechaCorteEstimada()).isEqualTo(LocalDate.of(2026, 8, 10));
-        assertThat(periodo.getFechaEmisionEstimada()).isEqualTo(LocalDate.of(2026, 8, 10));
-        assertThat(periodo.getFechaVencimientoEstimado()).isEqualTo(LocalDate.of(2026, 8, 25));
+        assertThat(periodo.getFechaCorteEstimada()).isEqualTo(LocalDate.of(2026, 8, 11));
+        assertThat(periodo.getFechaEmisionEstimada()).isEqualTo(LocalDate.of(2026, 8, 11));
+        assertThat(periodo.getFechaVencimientoEstimado()).isEqualTo(LocalDate.of(2026, 8, 29));
     }
 
     @Test
@@ -73,9 +73,9 @@ class CalculadoraFacturacionClaroTest {
         PeriodoFacturacionPostventa periodo = calculadora.crearPeriodo(calendario, 2);
 
         assertThat(periodo.getFechaInicioPeriodo()).isEqualTo(LocalDate.of(2026, 9, 10));
-        assertThat(periodo.getFechaCorteEstimada()).isEqualTo(LocalDate.of(2026, 9, 10));
-        assertThat(periodo.getFechaEmisionEstimada()).isEqualTo(LocalDate.of(2026, 9, 10));
-        assertThat(periodo.getFechaVencimientoEstimado()).isEqualTo(LocalDate.of(2026, 9, 25));
+        assertThat(periodo.getFechaCorteEstimada()).isEqualTo(LocalDate.of(2026, 9, 11));
+        assertThat(periodo.getFechaEmisionEstimada()).isEqualTo(LocalDate.of(2026, 9, 11));
+        assertThat(periodo.getFechaVencimientoEstimado()).isEqualTo(LocalDate.of(2026, 9, 29));
     }
 
     private Lead leadClaro() {

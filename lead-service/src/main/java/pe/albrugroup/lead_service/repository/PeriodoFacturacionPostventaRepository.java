@@ -24,16 +24,18 @@ import java.util.Optional;
 public interface PeriodoFacturacionPostventaRepository extends JpaRepository<PeriodoFacturacionPostventa, Long> {
 
     // Gestion mensual POSTVENTA (Dashboard ADMIN). Corte-driven: la fila la decide el corte guardado
-    // (fuente de verdad) y el recibo/factura que toca en el mes se deriva por aritmetica del corte,
-    // no por la fecha de vencimiento (que es solo display). :anioMes = year*12 + month del mes de gestion.
+    // (fuente de verdad para WIN); CLARO deriva el recibo desde su instalacion y mes nominal de pago.
+    // No se renumera por traslados de domingo ni por fechas manuales. :anioMes = year*12 + month de gestion.
     // INNER JOIN al periodo: las bajas cuentan en el mes en que se dieron; leads en baja sin periodos
     // posteriores se excluyen correctamente. Alias camelCase entre comillas para el projection interface.
     @Query(value = """
             WITH calc AS (
               SELECT c.id AS id_cal, c.mes_corte_base, c.numero_corte_base,
-                     ( :anioMes
-                       - (EXTRACT(YEAR FROM c.mes_corte_base) * 12 + EXTRACT(MONTH FROM c.mes_corte_base)) )
-                     - (CASE WHEN c.numero_corte_base = 2 THEN 1 ELSE 0 END) + 1 AS factura_n,
+                     CASE WHEN c.tipo_regla_proveedor = 'CLARO'
+                          THEN :anioMes - (EXTRACT(YEAR FROM c.fecha_instalacion) * 12 + EXTRACT(MONTH FROM c.fecha_instalacion))
+                               - CASE WHEN EXTRACT(DAY FROM c.fecha_instalacion) >= 12 THEN 1 ELSE 0 END + 1
+                          ELSE :anioMes - (EXTRACT(YEAR FROM c.mes_corte_base) * 12 + EXTRACT(MONTH FROM c.mes_corte_base))
+                               - CASE WHEN c.numero_corte_base = 2 THEN 1 ELSE 0 END + 1 END AS factura_n,
                      COALESCE(c.meses_permanencia_snapshot, 3) AS permanencia
               FROM calendario_facturacion_postventa c
               WHERE c.proveedor_snapshot = :proveedor AND c.activo = true
@@ -85,6 +87,31 @@ public interface PeriodoFacturacionPostventaRepository extends JpaRepository<Per
             @Param("proveedor") String proveedor
     );
 
+    // Mes nominal de pago. El domingo puede desplazar la fecha real al siguiente mes,
+    // pero no cambia la identidad del recibo que corresponde a la gestión mensual.
+    @Query(value = """
+            SELECT c.mes_corte_base AS "mesCorteBase", c.numero_corte_base AS "numeroCorteBase",
+                   p.numero_periodo AS "numeroFactura",
+                   COALESCE(p.fecha_vencimiento_confirmado,p.fecha_vencimiento_estimado) AS "fechaVencimiento",
+                   COUNT(*) AS "total",
+                   COUNT(*) FILTER (WHERE p.estado = 'CERRADO_PAGO_CLIENTE') AS "pagadoCliente",
+                   COUNT(*) FILTER (WHERE p.estado = 'CERRADO_PAGO_EMPRESA') AS "pagadoEmpresa",
+                   COUNT(*) FILTER (WHERE p.estado = 'ABIERTO') AS "impagos",
+                   COUNT(*) FILTER (WHERE p.estado IN ('CERRADO_BAJA','CERRADO_BAJA_ADEUDO')) AS "bajas"
+            FROM calendario_facturacion_postventa c
+            JOIN periodo_facturacion_postventa p ON p.id_calendario_facturacion = c.id
+            WHERE c.tipo_regla_proveedor = 'CLARO' AND c.proveedor_snapshot = :proveedor AND c.activo = true
+              AND p.numero_periodo BETWEEN 1 AND COALESCE(c.meses_permanencia_snapshot,3)
+              AND p.numero_periodo = :anioMes
+                  - (EXTRACT(YEAR FROM c.fecha_instalacion)*12 + EXTRACT(MONTH FROM c.fecha_instalacion))
+                  - CASE WHEN EXTRACT(DAY FROM c.fecha_instalacion) >= 12 THEN 1 ELSE 0 END + 1
+            GROUP BY c.mes_corte_base,c.numero_corte_base,p.numero_periodo,
+                     COALESCE(p.fecha_vencimiento_confirmado,p.fecha_vencimiento_estimado)
+            ORDER BY p.numero_periodo,c.mes_corte_base,c.numero_corte_base,"fechaVencimiento"
+            """, nativeQuery = true)
+    List<GestionCohorteCorteProjection> gestionMensualVencimientosClaro(
+            @Param("anioMes") int anioMes, @Param("proveedor") String proveedor);
+
     @EntityGraph(attributePaths = {
             "lead", "lead.datosPreventa", "lead.plan", "lead.plan.internet", "calendarioFacturacionPostventa"
     })
@@ -101,10 +128,8 @@ public interface PeriodoFacturacionPostventaRepository extends JpaRepository<Per
               AND (
                     (:modo = 'COHORTE' AND c.mesCorteBase = :mesReferencia)
                  OR (:modo = 'MENSUAL' AND p.numeroPeriodo =
-                        :anioMes
-                        - (YEAR(c.mesCorteBase) * 12 + MONTH(c.mesCorteBase))
-                        - CASE WHEN c.numeroCorteBase = 2 THEN 1 ELSE 0 END
-                        + 1)
+                        """ + PostventaCalendarioJpql.NUMERO_RECIBO_MES + """
+                    )
               )
               AND (:filtrarMesCorte = false OR c.mesCorteBase = :mesCorteBase)
               AND (:filtrarNumeroCorte = false OR c.numeroCorteBase = :numeroCorte)
@@ -154,10 +179,8 @@ public interface PeriodoFacturacionPostventaRepository extends JpaRepository<Per
               AND (
                     (:modo = 'COHORTE' AND c.mesCorteBase = :mesReferencia)
                  OR (:modo = 'MENSUAL' AND p.numeroPeriodo =
-                        :anioMes
-                        - (YEAR(c.mesCorteBase) * 12 + MONTH(c.mesCorteBase))
-                        - CASE WHEN c.numeroCorteBase = 2 THEN 1 ELSE 0 END
-                        + 1)
+                        """ + PostventaCalendarioJpql.NUMERO_RECIBO_MES + """
+                    )
               )
               AND (:filtrarMesCorte = false OR c.mesCorteBase = :mesCorteBase)
               AND (:filtrarNumeroCorte = false OR c.numeroCorteBase = :numeroCorte)

@@ -12,9 +12,8 @@ export interface SelectOption<T extends string | number | boolean> {
 /** Fila de bandeja enriquecida con la agrupacion por fecha de instalacion (Hoy / mes) y el
  *  nombre del cliente partido en dos lineas para apilarlo en su columna. */
 export type VisualLeadPostventa = LeadPostventaBandejaResponse & {
-  readonly fechaGroupKey: string;
-  readonly fechaGroupLabel: string;
-  readonly fechaGroupSortKey: string;
+  readonly reciboGroupKey: string;
+  readonly reciboGroupLabel: string;
   readonly clienteLinea1: string;
   readonly clienteLinea2: string;
   readonly asesorVentasLinea1: string;

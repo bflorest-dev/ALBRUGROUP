@@ -33,6 +33,8 @@ import pe.albrugroup.lead_service.entity.response.PageResponse;
 import pe.albrugroup.lead_service.service.EventoService;
 import pe.albrugroup.lead_service.service.LeadService;
 import pe.albrugroup.lead_service.service.PostventaBandejaService;
+import pe.albrugroup.lead_service.service.CiclosPostventaService;
+import pe.albrugroup.lead_service.entity.response.CiclosPostventaResponse;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -45,12 +47,16 @@ public class PostventaController {
     private final LeadService leadService;
     private final EventoService eventoService;
     private final PostventaBandejaService postventaBandejaService;
+    private final CiclosPostventaService ciclosPostventaService;
 
     @GetMapping("/bandeja") @PreAuthorize("hasAuthority('READ_LEADS_POSTVENTA')")
     public ResponseEntity<PageResponse<LeadPostventaBandejaResponse>> listarBandejaOperativaPostventa(
             @Valid @ModelAttribute PageRequest pageRequest,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate mesCorteBase,
             @RequestParam(required = false) Integer numeroCorteBase,
+            @RequestParam(required = false) Integer ciclo,
+            @RequestParam(defaultValue = "false") boolean agruparPorRecibo,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaGestion,
             @RequestParam(required = false) String buscar,
             @RequestParam(required = false) List<EstadoClientePostventa> estadoCliente,
             @RequestParam(required = false) List<EstadoCredencialesPostventa> estadoCredenciales,
@@ -62,7 +68,7 @@ public class PostventaController {
         var leads = postventaBandejaService.listarBandeja(
                 pageRequest, mesCorteBase, numeroCorteBase,
                 buscar, estadoCliente, estadoCredenciales, estadoPago, estadoServicio,
-                fechaDesde, fechaHasta
+                fechaDesde, fechaHasta, ciclo, fechaGestion, agruparPorRecibo
         );
         return ResponseEntity.status(HttpStatus.OK).body(leads);
     }
@@ -70,6 +76,13 @@ public class PostventaController {
     @GetMapping("/cortes") @PreAuthorize("hasAuthority('READ_LEADS_POSTVENTA')")
     public ResponseEntity<List<CortePostventaResponse>> listarCortesPostventa() {
         return ResponseEntity.status(HttpStatus.OK).body(postventaBandejaService.listarCortes());
+    }
+
+    @GetMapping("/ciclos") @PreAuthorize("hasAuthority('READ_LEADS_POSTVENTA')")
+    public ResponseEntity<CiclosPostventaResponse> listarCiclosPostventa(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaGestion
+    ) {
+        return ResponseEntity.ok(ciclosPostventaService.listar(fechaGestion));
     }
 
     @GetMapping("/buscar") @PreAuthorize("hasAuthority('READ_LEADS_POSTVENTA')")

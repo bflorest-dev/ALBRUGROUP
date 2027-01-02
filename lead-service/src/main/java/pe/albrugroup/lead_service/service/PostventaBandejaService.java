@@ -7,6 +7,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.albrugroup.lead_service.entity.CalendarioFacturacionPostventa;
+import pe.albrugroup.lead_service.configuration.OperationalDateTime;
 import pe.albrugroup.lead_service.entity.DatosPreventa;
 import pe.albrugroup.lead_service.entity.EncuestaPostventa;
 import pe.albrugroup.lead_service.entity.EntregaCredencialPlataforma;
@@ -66,6 +67,7 @@ public class PostventaBandejaService {
     private final PeriodoFacturacionPostventaRepository periodoRepository;
     private final PaginationService paginationService;
     private final PostventaAsesorProveedorService postventaAsesorProveedorService;
+    private final CiclosPostventaService ciclosPostventaService;
 
     private static final Set<String> BANDEJA_SORT_FIELDS = Set.of(
             "fechaInstalacion", "createdAt", "updatedAt", "mesCorteBase"
@@ -101,7 +103,10 @@ public class PostventaBandejaService {
             List<EstadoPagoPeriodoPostventa> estadoPago,
             List<EstadoServicioPostventa> estadoServicio,
             LocalDate fechaDesde,
-            LocalDate fechaHasta
+            LocalDate fechaHasta,
+            Integer ciclo,
+            LocalDate fechaGestion,
+            boolean agruparPorRecibo
     ) {
         Pageable pageable = conDesempateEstable(
                 paginationService.toPageable(normalizarOrden(pageRequest), BANDEJA_SORT_FIELDS));
@@ -110,7 +115,26 @@ public class PostventaBandejaService {
             return PageResponse.from(Page.empty(pageable));
         }
 
+        if (ciclo != null) {
+            ciclosPostventaService.validarCiclo(ciclo);
+            if (mesCorteBase != null || numeroCorteBase != null) {
+                throw new BadRequestException("Elige ciclo o corte; no combines ambos filtros");
+            }
+            // Un ciclo reúne varias cohortes: este orden mantiene los grupos de recibo
+            // contiguos en todo el resultado, antes de paginar.
+            if (!agruparPorRecibo) {
+                pageable = org.springframework.data.domain.PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                        Sort.by(Sort.Order.desc("fechaInstalacion"), Sort.Order.desc("id")));
+            }
+        }
+
         String buscarNorm = normalizarBusqueda(buscar);
+        if (agruparPorRecibo) {
+            Sort orden = org.springframework.data.jpa.domain.JpaSort.unsafe(Sort.Direction.ASC,
+                    CiclosPostventaService.ordenRecibos(OperationalDateTime.resolveDate(fechaGestion)))
+                    .and(pageable.getSort());
+            pageable = org.springframework.data.domain.PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), orden);
+        }
         // Una búsqueda concreta tiene prioridad sobre el periodo temporal de la bandeja. El
         // backend también protege esta regla para consumidores que llamen al endpoint directamente.
         boolean busquedaActiva = !buscarNorm.isBlank();
@@ -119,7 +143,8 @@ public class PostventaBandejaService {
 
         Page<CalendarioFacturacionPostventa> calendarios = listarCalendarios(
                 mesCorteBase, numeroCorteBase, buscarNorm, desde, hasta, pageable, scope,
-                estadoCliente, estadoCredenciales, estadoPago, estadoServicio
+                estadoCliente, estadoCredenciales, estadoPago, estadoServicio,
+                busquedaActiva ? null : ciclo
         );
 
         List<Long> leadIds = calendarios.getContent().stream()
@@ -133,14 +158,21 @@ public class PostventaBandejaService {
         Map<Long, PeriodoFacturacionPostventa> periodosVigentes = obtenerPeriodosVigentes(leadIds);
         Map<Long, UltimaGestion> ultimasGestiones = obtenerUltimasGestiones(leadIds);
 
-        Page<LeadPostventaBandejaResponse> responsePage = calendarios.map(calendario -> toResponse(
+        LocalDate referencia = OperationalDateTime.resolveDate(fechaGestion);
+        Page<LeadPostventaBandejaResponse> responsePage = calendarios.map(calendario -> {
+            LeadPostventaBandejaResponse fila = toResponse(
                 calendario,
                 ultimasEncuestas.get(calendario.getLead().getId()),
                 asesoresVentas.get(calendario.getLead().getId()),
                 estadosPlataforma.getOrDefault(calendario.getLead().getId(), EstadoPlataformaDigitalLead.NO_ENTREGADA),
                 periodosVigentes.get(calendario.getLead().getId()),
                 ultimasGestiones.get(calendario.getLead().getId())
-        ));
+            );
+            var ventana = CiclosPostventaService.ventana(calendario, referencia);
+            fila.setNumeroReciboGestion(ventana.numeroRecibo());
+            fila.setFechaVencimientoGestion(ventana.vencimiento());
+            return fila;
+        });
 
         return PageResponse.from(responsePage);
     }
@@ -297,7 +329,8 @@ public class PostventaBandejaService {
             List<EstadoClientePostventa> estadoCliente,
             List<EstadoCredencialesPostventa> estadoCredenciales,
             List<EstadoPagoPeriodoPostventa> estadoPago,
-            List<EstadoServicioPostventa> estadoServicio
+            List<EstadoServicioPostventa> estadoServicio,
+            Integer ciclo
     ) {
         // Los semaforos se filtran en la query (antes de paginar) para que totalElements y
         // totalPages reflejen todas las coincidencias, no solo las de la pagina actual.
@@ -305,6 +338,8 @@ public class PostventaBandejaService {
         boolean filtrarCliente = hasElements(estadoCliente);
         return calendarioRepository.listarBandejaPostventa(
                 Etapa.POSTVENTA,
+                ciclo != null,
+                ciclo == null ? -1 : ciclo,
                 porCorte,
                 porCorte ? mesCorteBase : FECHA_MIN,
                 porCorte ? numeroCorteBase : -1,
@@ -323,7 +358,7 @@ public class PostventaBandejaService {
                 nombresFiltro(estadoPago),
                 hasElements(estadoServicio),
                 nombresFiltro(estadoServicio),
-                LocalDate.now(),
+                OperationalDateTime.today(),
                 pageable
         );
     }
@@ -464,6 +499,7 @@ public class PostventaBandejaService {
     ) {
         Lead lead = calendario.getLead();
         DatosPreventa datos = lead.getDatosPreventa();
+        var ventana = CiclosPostventaService.ventana(calendario, OperationalDateTime.today());
         return LeadPostventaBandejaResponse.builder()
                 .idLead(lead.getId())
                 .etapa(lead.getEtapa())
@@ -500,6 +536,11 @@ public class PostventaBandejaService {
                 .estadoPlataformaDigital(estadoPlataforma)
                 .estadoExpediente(lead.getEstadoExpediente())
                 .numeroPeriodoVigente(periodoVigente == null ? null : periodoVigente.getNumeroPeriodo())
+                .ciclo(CiclosPostventaService.ciclo(calendario))
+                .numeroReciboGestion(ventana.numeroRecibo())
+                .fechaVencimientoGestion(ventana.vencimiento())
+                .fechaVencimientoEstimado(periodoVigente == null ? null : periodoVigente.getFechaVencimientoEstimado())
+                .fechaVencimientoConfirmado(periodoVigente == null ? null : periodoVigente.getFechaVencimientoConfirmado())
                 .ultimoGestor(ultimaGestion == null ? null : ultimaGestion.nombreGestor())
                 .ultimaGestion(ultimaGestion == null ? null : ultimaGestion.fechaGestion())
                 .build();
@@ -548,7 +589,7 @@ public class PostventaBandejaService {
             return EstadoPagoPeriodoPostventa.VENCIDA;
         }
 
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = OperationalDateTime.today();
         LocalDate fechaEmision = periodo.getFechaEmisionConfirmada() != null
                 ? periodo.getFechaEmisionConfirmada()
                 : periodo.getFechaEmisionEstimada();

@@ -14,7 +14,7 @@
             <dl>
               <div class="postventa-v2__corte-row">
                 <div>
-                  <dt><i class="pi pi-calendar" aria-hidden="true"></i> Fecha de instalación y corte</dt>
+                  <dt><i class="pi pi-calendar" aria-hidden="true"></i> Instalación y ciclo</dt>
                   <dd>
                     <span class="postventa-v2__mono">{{ display(lead.fechaInstalacion) }}</span>
                     <span aria-hidden="true">·</span>
@@ -24,7 +24,7 @@
                     }
                   </dd>
                 </div>
-                @if (!facade.consultaOnly()) {
+                @if (!facade.consultaOnly() && lead.proveedor?.toUpperCase() === 'WIN') {
                   <button class="postventa-v2__corte-edit" type="button" aria-label="Cambiar corte" (click)="editingCorte.set(!editingCorte())">
                     <i [class]="editingCorte() ? 'pi pi-times' : 'pi pi-pencil'" aria-hidden="true"></i>
                   </button>

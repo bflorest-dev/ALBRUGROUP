@@ -1,5 +1,7 @@
 package pe.albrugroup.lead_service.service;
 
+import pe.albrugroup.lead_service.service.facturacion.MatrizCiclosClaro;
+import pe.albrugroup.lead_service.entity.enums.TipoReglaFacturacion;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.security.access.AccessDeniedException;
@@ -3725,6 +3727,9 @@ public class LeadService {
     private Integer resolverDiaCorteFacturacion(Proveedor proveedor, LocalDate fechaInstalacion) {
         if (fechaInstalacion == null) {
             throw new BadRequestException("La fechaInstalacion es obligatoria para pasar a POSTVENTA");
+        }
+        if (proveedor.getTipoReglaFacturacion() == TipoReglaFacturacion.CLARO) {
+            return MatrizCiclosClaro.desdeInstalacion(fechaInstalacion).ciclo();
         }
         List<Integer> cortesOrdenados = proveedor.getCortesFacturacion() == null
                 ? List.of()

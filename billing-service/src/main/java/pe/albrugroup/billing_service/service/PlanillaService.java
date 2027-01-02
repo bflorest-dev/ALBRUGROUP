@@ -148,8 +148,9 @@ public class PlanillaService {
                         BonoManualEmpleado::getIdEmpleado,
                         Collectors.reducing(BigDecimal.ZERO, BonoManualEmpleado::getMonto, BigDecimal::add)
                 ));
-        // Rework 70: eleccion de base de horas por empleado (sin fila = default de la categoria).
-        Map<Long, BaseHoras> basesElegidas = liquidacionHorasRepository.findByAnioAndMes(anio, mes).stream()
+        // Rework 70: eleccion de base de horas vigente por empleado (la del mes o la ultima anterior, se hereda);
+        // sin ninguna = default de la categoria.
+        Map<Long, BaseHoras> basesElegidas = liquidacionHorasRepository.findVigentes(anio * 100 + mes).stream()
                 .collect(Collectors.toMap(LiquidacionHorasEmpleado::getIdEmpleado, LiquidacionHorasEmpleado::getBaseHoras, (a, b) -> b));
         // Catalogo de bonos + asignaciones activas, precargado una vez para toda la planilla.
         BonoCalculoService.ContextoCatalogo catalogoBonos = bonoCalculoService.cargarContexto(idsEmpleados);
@@ -264,7 +265,7 @@ public class PlanillaService {
                 .filter(item -> idsEmpleados.contains(item.getIdEmpleado()))
                 .map(this::toResponse)
                 .toList();
-        List<LiquidacionHorasResponse> liquidaciones = liquidacionHorasRepository.findByAnioAndMes(planilla.getAnio(), planilla.getMes()).stream()
+        List<LiquidacionHorasResponse> liquidaciones = liquidacionHorasRepository.findVigentes(planilla.getAnio() * 100 + planilla.getMes()).stream()
                 .filter(item -> idsEmpleados.contains(item.getIdEmpleado()))
                 .map(this::toResponse)
                 .toList();

@@ -58,6 +58,11 @@ public class LeadPostventaBandejaResponse {
     private EstadoPlataformaDigitalLead estadoPlataformaDigital;
     private EstadoExpediente estadoExpediente;
     private Integer numeroPeriodoVigente;
+    private Integer ciclo;
+    private Integer numeroReciboGestion;
+    private LocalDate fechaVencimientoGestion;
+    private LocalDate fechaVencimientoEstimado;
+    private LocalDate fechaVencimientoConfirmado;
     private String ultimoGestor;
     private Instant ultimaGestion;
 }
