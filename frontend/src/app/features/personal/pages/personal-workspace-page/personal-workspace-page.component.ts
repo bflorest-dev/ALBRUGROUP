@@ -7,6 +7,7 @@ import { TokenService } from '../../../../core/services/token.service';
 import { formatLabel } from '../../../../shared/utils/display-label';
 import { AttendanceReportDrawerComponent } from '../../components/attendance-report-drawer/attendance-report-drawer.component';
 import { EmployeeSeniorityReportDrawerComponent } from '../../components/employee-seniority-report-drawer/employee-seniority-report-drawer.component';
+import { EmployeeReportDrawerComponent } from '../../components/employee-report-drawer/employee-report-drawer.component';
 import { SalesConversionReportDrawerComponent } from '../../components/sales-conversion-report-drawer/sales-conversion-report-drawer.component';
 import { EmployeeWorkspaceDrawerComponent } from '../../components/employee-workspace-drawer/employee-workspace-drawer.component';
 import { PersonalCreationDrawerComponent } from '../../components/personal-creation-drawer/personal-creation-drawer.component';
@@ -19,7 +20,7 @@ import {
 
 @Component({
   selector: 'app-personal-workspace-page',
-  imports: [FormsModule, NgTemplateOutlet, AttendanceReportDrawerComponent, EmployeeSeniorityReportDrawerComponent, SalesConversionReportDrawerComponent, EmployeeWorkspaceDrawerComponent, PersonalCreationDrawerComponent],
+  imports: [FormsModule, NgTemplateOutlet, AttendanceReportDrawerComponent, EmployeeReportDrawerComponent, EmployeeSeniorityReportDrawerComponent, SalesConversionReportDrawerComponent, EmployeeWorkspaceDrawerComponent, PersonalCreationDrawerComponent],
   providers: [PersonalWorkspaceFacade],
   templateUrl: './personal-workspace-page.component.html',
   styleUrl: './personal-workspace-page.component.scss',
@@ -38,11 +39,14 @@ export class PersonalWorkspacePageComponent {
   protected readonly expandedTeams = signal(new Set<string>());
   protected readonly creationVisible = signal(false);
   protected readonly reportDrawerVisible = signal(false);
+  protected readonly employeeReportVisible = signal(false);
   protected readonly reportMenuOpen = signal(false);
   protected readonly seniorityReportVisible = signal(false);
   protected readonly salaryReportVisible = signal(false);
   protected readonly conversionReportVisible = signal(false);
   protected readonly canExportAttendance = computed(() => this.tokenService.hasPermission('EXPORT_REPORTE_ASISTENCIA'));
+  protected readonly canViewEmployeeReport = computed(() => this.canExportAttendance()
+    && ['ADMINISTRADOR', 'RRHH'].includes(this.session.activeRole() ?? ''));
   protected readonly canViewSeniorityReport = computed(() => {
     const activeRole = this.session.activeRole();
     const primaryRole = this.session.primaryRole();
@@ -229,6 +233,11 @@ export class PersonalWorkspacePageComponent {
     this.reportDrawerVisible.set(true);
   }
 
+  protected openEmployeeReportDrawer(): void {
+    this.reportMenuOpen.set(false);
+    this.employeeReportVisible.set(true);
+  }
+
   protected openConversionReportDrawer(): void {
     this.reportMenuOpen.set(false);
     this.seniorityReportVisible.set(false);
@@ -253,6 +262,7 @@ export class PersonalWorkspacePageComponent {
   }
 
   protected closeEmployeeReportDrawer(): void {
+    this.employeeReportVisible.set(false);
     this.seniorityReportVisible.set(false);
     this.salaryReportVisible.set(false);
     this.conversionReportVisible.set(false);

@@ -33,6 +33,7 @@ import pe.albrugroup.rrhh_service.entity.request.empleado.RegistrarEmpleadoReque
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoReporteAsistenciaResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoAntiguedadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoSueldoResponse;
+import pe.albrugroup.rrhh_service.entity.response.ReporteEmpleadoResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoIdentidadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoRolResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoResponse;
@@ -40,6 +41,7 @@ import pe.albrugroup.rrhh_service.entity.response.PageResponse;
 import pe.albrugroup.rrhh_service.security.UserSession;
 import pe.albrugroup.rrhh_service.service.EmpleadoAntiguedadExcelService;
 import pe.albrugroup.rrhh_service.service.EmpleadoSueldoExcelService;
+import pe.albrugroup.rrhh_service.service.ReporteEmpleadosExcelService;
 import pe.albrugroup.rrhh_service.usecase.IEmpleado;
 
 import java.time.LocalDate;
@@ -55,6 +57,7 @@ public class EmpleadoController {
     private final IEmpleado empleadoService;
     private final EmpleadoAntiguedadExcelService empleadoAntiguedadExcelService;
     private final EmpleadoSueldoExcelService empleadoSueldoExcelService;
+    private final ReporteEmpleadosExcelService reporteEmpleadosExcelService;
 
     @PatchMapping("/{id}/lista-negra")
     @PreAuthorize("hasAuthority('BLACKLIST_EMPLEADO')")
@@ -278,6 +281,23 @@ public class EmpleadoController {
             @RequestHeader(value = "Authorization", required = false) String authHeader
     ) {
         return ResponseEntity.ok(empleadoService.listarEmpleadosReporteAsistencia(anio, mes, authHeader));
+    }
+
+    @GetMapping("/reportes/empleados")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','RRHH') and hasAuthority('EXPORT_REPORTE_ASISTENCIA')")
+    public ResponseEntity<List<ReporteEmpleadoResponse>> listarReporteEmpleados(
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        return ResponseEntity.ok(empleadoService.listarReporteEmpleados(authHeader));
+    }
+
+    @GetMapping("/reportes/empleados/export-excel")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','RRHH') and hasAuthority('EXPORT_REPORTE_ASISTENCIA')")
+    public ResponseEntity<byte[]> exportarReporteEmpleados(
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"reporte-empleados-" + LocalDate.now() + ".xlsx\"")
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(reporteEmpleadosExcelService.generar(authHeader));
     }
 
     @Operation(summary = "Reporte de antigüedad",

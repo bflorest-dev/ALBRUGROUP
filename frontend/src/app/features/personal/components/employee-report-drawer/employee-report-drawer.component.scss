@@ -1,0 +1,5 @@
+.report-drawer { width: min(1200px, calc(100vw - 48px)); }
+.report-count { margin-bottom: 14px; color: var(--drawer-muted); font: 600 13px 'Archivo', sans-serif; }
+table { min-width: 1500px; table-layout: auto; }
+th, td { text-align: left; white-space: nowrap; }
+@media (max-width: 720px) { .report-drawer { width: 100vw; } }

@@ -22,6 +22,7 @@ import pe.albrugroup.rrhh_service.entity.Contrato;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoReporteAsistenciaResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoAntiguedadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoSueldoResponse;
+import pe.albrugroup.rrhh_service.entity.response.ReporteEmpleadoResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoIdentidadResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoRolResponse;
 import pe.albrugroup.rrhh_service.entity.response.EmpleadoResponse;
@@ -634,6 +635,50 @@ public class EmpleadoService implements IEmpleado {
                         Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
         resultado.sort(porAntiguedad);
         return resultado;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ReporteEmpleadoResponse> listarReporteEmpleados(String authHeader) {
+        Set<Long> excluidos = idsEmpleadosExcluidosReportes();
+        var activos = filtrarPorEmpresaScope(contratoRepository.findEmpleadosActivos(EstadoOperativo.ACTIVO, LocalDate.now()));
+        var ids = activos.stream().map(EmpleadoRolProjection::getIdEmpleado)
+                .filter(id -> !excluidos.contains(id)).distinct().toList();
+        List<ReporteEmpleadoResponse> resultado = new ArrayList<>();
+        for (Empleado empleado : repository.findAllById(ids)) {
+            String rol = null;
+            try {
+                var usuario = authServiceClient.getUsuarioPorEmpleadoId(authHeader, empleado.getId());
+                if (usuario != null) rol = usuario.getRolPrincipal();
+            } catch (Exception ignored) {
+                // El empleado sigue siendo reportable si no tiene usuario en Auth.
+            }
+            if (esRolNoReportable(rol)) continue;
+            var apellidos = separarApellidos(empleado.getApellidos());
+            resultado.add(new ReporteEmpleadoResponse(empleado.getId(),
+                    empleado.getEmpresaContratista().getNombre(), empleado.getNombres(),
+                    apellidos.paterno(), apellidos.materno(), empleado.getCorreoPersonal(),
+                    empleado.getCelularPersonal(), empleado.getTipoDocumento(), empleado.getNumeroDocumento(),
+                    empleado.getDireccion(), empleado.getFechaNacimiento()));
+        }
+        resultado.sort(Comparator.comparing(ReporteEmpleadoResponse::nombreAgencia, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                .thenComparing(ReporteEmpleadoResponse::apellidoPaterno, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                .thenComparing(ReporteEmpleadoResponse::nombres, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+        return resultado;
+    }
+
+    record ApellidosSeparados(String paterno, String materno) {}
+
+    static ApellidosSeparados separarApellidos(String valor) {
+        if (valor == null || valor.isBlank()) return new ApellidosSeparados(null, null);
+        String[] palabras = valor.trim().split("\\s+");
+        if (palabras.length == 1) return new ApellidosSeparados(palabras[0], null);
+        Set<String> particulas = Set.of("de", "del", "la", "las", "los", "da", "dos", "van", "von", "san", "santa");
+        int inicio = palabras.length - 1;
+        while (inicio > 0 && particulas.contains(palabras[inicio - 1].toLowerCase(Locale.ROOT))) inicio--;
+        if (inicio == 0) return new ApellidosSeparados(String.join(" ", palabras), null);
+        return new ApellidosSeparados(String.join(" ", Arrays.copyOfRange(palabras, 0, inicio)),
+                String.join(" ", Arrays.copyOfRange(palabras, inicio, palabras.length)));
     }
 
     private boolean coincideFiltrosAntiguedad(EmpleadoAntiguedadResponse empleado,

@@ -1,0 +1,34 @@
+@if (visible()) {
+  <button class="report-scrim" type="button" aria-label="Cerrar reporte de empleados" (click)="closed.emit()"></button>
+  <aside class="report-drawer" role="dialog" aria-modal="true" aria-labelledby="employees-report-title" [attr.data-theme]="theme()">
+    <header>
+      <div><span class="eyebrow">REPORTE DE PERSONAL</span><h2 id="employees-report-title">Reporte Empleados</h2><p>Empleados activos por agencia.</p></div>
+      <button class="close-button" type="button" aria-label="Cerrar" (click)="closed.emit()"><i class="ti ti-x" aria-hidden="true"></i></button>
+    </header>
+    <div class="drawer-content" [attr.aria-busy]="loading()">
+      @if (loading()) {
+        <div class="loading-state" role="status"><span class="spinner" aria-hidden="true"></span><p>Cargando empleados…</p></div>
+      } @else if (error()) {
+        <div class="error-state" role="alert"><p>{{ error() }}</p><button class="btn-secondary" type="button" (click)="load()">Reintentar</button></div>
+      } @else {
+        <div class="report-count">{{ rows().length }} empleados activos</div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de empleados, desplazamiento horizontal disponible">
+          <table>
+            <thead><tr>@for (column of columns; track column[0]) { <th scope="col">{{ column[1] }}</th> }</tr></thead>
+            <tbody>
+              @for (row of rows(); track row.idEmpleado) {
+                <tr>@for (column of columns; track column[0]) { <td>{{ value(row, column[0]) }}</td> }</tr>
+              } @empty { <tr><td [attr.colspan]="columns.length">No hay empleados activos disponibles.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+    <footer class="drawer-footer">
+      <button class="btn-secondary" type="button" (click)="closed.emit()">Cerrar</button>
+      <button class="btn-primary" type="button" [disabled]="loading() || exporting() || !rows().length" (click)="download()">
+        <i class="ti ti-file-spreadsheet" aria-hidden="true"></i>{{ exporting() ? 'Preparando…' : 'Descargar Excel' }}
+      </button>
+    </footer>
+  </aside>
+}

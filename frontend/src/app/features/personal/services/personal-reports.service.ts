@@ -5,6 +5,7 @@ import { API_CONSTANTS } from '../../../core/constants/api.constants';
 import { EmpleadoAntiguedadResponse } from '../../../shared/models/rrhh/empleado-antiguedad-response';
 import { EmpleadoSueldoResponse } from '../../../shared/models/rrhh/empleado-sueldo-response';
 import { ReporteConversionVentasResponse } from '../../../shared/models/preventa/reporte-conversion-ventas-response';
+import { ReporteEmpleado } from '../../../shared/models/rrhh/reporte-empleado';
 
 export interface SeniorityReportFilters {
   rolPrincipal?: string;
@@ -22,6 +23,15 @@ export class PersonalReportsService {
   private readonly seniorityUrl = `${API_CONSTANTS.gatewayBaseUrl}/rrhh/empleados/reportes/antiguedad`;
   private readonly salaryUrl = `${API_CONSTANTS.gatewayBaseUrl}/rrhh/empleados/reportes/sueldos`;
   private readonly conversionUrl = `${API_CONSTANTS.gatewayBaseUrl}/leads/reportes/conversion-ventas`;
+  private readonly employeesUrl = `${API_CONSTANTS.gatewayBaseUrl}/rrhh/empleados/reportes/empleados`;
+
+  getEmpleados(): Observable<ReporteEmpleado[]> {
+    return this.http.get<ReporteEmpleado[]>(this.employeesUrl);
+  }
+
+  exportEmpleados(): Observable<Blob> {
+    return this.http.get(this.employeesUrl + '/export-excel', { responseType: 'blob' });
+  }
 
   getAntiguedad(filters?: SeniorityReportFilters): Observable<EmpleadoAntiguedadResponse[]> {
     return this.http.get<EmpleadoAntiguedadResponse[]>(this.seniorityUrl, {
