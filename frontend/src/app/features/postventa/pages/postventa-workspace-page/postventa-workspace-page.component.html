@@ -8,7 +8,7 @@
       <h1 class="postventa-board__h1">Postventa</h1>
     </div>
     <div class="postventa-board__context">
-      <span>{{ facade.proveedorNombre() }} · {{ facade.selectedCicloLabel() }}</span>
+      <span>{{ facade.proveedorNombre() }} · {{ facade.selectedFiltroLabel() }}</span>
       @if (facade.proximoVencimiento()) {
         <span>Próximo vencimiento {{ facade.proximoVencimiento() | date: 'dd/MM/yyyy' }}</span>
       }
@@ -50,6 +50,12 @@
         }
       </form>
 
+      @if (facade.usarCortesWin()) {
+      <p-select [options]="facade.corteOptions()" optionLabel="label" optionValue="value"
+        [loading]="facade.loadingCiclos()" [disabled]="facade.loadingCiclos()"
+        ariaLabel="Corte de WIN" appendTo="body" styleClass="ctrl-select"
+        [ngModel]="facade.selectedCorteValue()" (ngModelChange)="facade.changeCorte($event)" />
+      } @else {
       <p-select
         [options]="facade.cicloOptions()"
         [loading]="facade.loadingCiclos()" [disabled]="facade.loadingCiclos()"
@@ -68,6 +74,7 @@
           </div>
         </ng-template>
       </p-select>
+      }
 
       <app-tree-select
         [groups]="facade.semaforoGroups"
@@ -132,6 +139,7 @@
       [pageNumber]="facade.pageNumber()" [pageSize]="facade.pageSize" [totalRows]="facade.totalRows()"
       [sortBy]="facade.sortBy()" [direction]="facade.direction()"
       [mostrarExpediente]="facade.mostrarExpediente()"
+      [usarCortesWin]="facade.usarCortesWin()"
       [mostrarVencimientoGrupo]="facade.selectedCicloValue() !== null && !facade.searchActive()"
       (gestionar)="onRowClick($event)" (pageChange)="facade.changePage($event)"
       (sortChange)="facade.changeColumnSort($event)"

@@ -24,7 +24,7 @@ const page = (id = 1, pago = 'PAGADA', total = 1) => ({
 
 describe('Bandeja postventa por ciclo y semáforos', () => {
   let facade: PostventaWorkspaceFacade;
-  let api: { listarCiclos: ReturnType<typeof vi.fn>; listarBandeja: ReturnType<typeof vi.fn> };
+  let api: { listarCiclos: ReturnType<typeof vi.fn>; listarCortes: ReturnType<typeof vi.fn>; listarBandeja: ReturnType<typeof vi.fn> };
   let activeId: ReturnType<typeof signal<number | null>>;
 
   beforeEach(() => {
@@ -34,7 +34,8 @@ describe('Bandeja postventa por ciclo y semáforos', () => {
         idProveedor: 2, proveedor: 'CLARO', tipoRegla: 'CLARO', cicloSugerido: 16,
         ciclos: [{ ciclo: 1, proximoVencimiento: '2027-01-19' }, { ciclo: 16, proximoVencimiento: '2027-01-04' }]
       }] })),
-      listarBandeja: vi.fn(() => of(page()))
+      listarBandeja: vi.fn(() => of(page())),
+      listarCortes: vi.fn(() => of([{ mesCorteBase: '2026-12-01', numeroCorteBase: 2 }, { mesCorteBase: '2026-12-01', numeroCorteBase: 1 }]))
     };
     TestBed.configureTestingModule({ providers: [
       PostventaWorkspaceFacade,
@@ -68,14 +69,28 @@ describe('Bandeja postventa por ciclo y semáforos', () => {
     expect(facade.rows()[0].numeroPeriodoVigente).toBe(2);
   });
 
-  it('elige ciclo 1 para WIN cuando ambos vencen el mismo día', async () => {
+  it('WIN conserva cortes mensuales, combina semáforos y restaura el corte después de buscar', async () => {
     activeId.set(1);
     api.listarCiclos.mockReturnValue(of({ fechaGestion: '2027-01-02', proveedores: [{
       idProveedor: 1, proveedor: 'WIN', tipoRegla: 'WIN', cicloSugerido: null,
       ciclos: [{ ciclo: 2, proximoVencimiento: '2027-01-28' }, { ciclo: 1, proximoVencimiento: '2027-01-28' }]
     }] }));
     await facade.loadCiclos(true);
-    expect(facade.selectedCicloValue()).toBe(1);
+    expect(facade.selectedCicloValue()).toBeNull();
+    expect(facade.selectedFiltroLabel()).toBe('Todos los cortes');
+    expect(facade.corteOptions().map(o => o.label)).toEqual(['Todos los cortes', 'DIC 2 · 2026', 'DIC 1 · 2026']);
+    await facade.changeCorte('2026-12-01|2');
+    await facade.onSemaforoSelectionChange({ parents: ['BAJA', 'VENCIDA'], children: [] });
+    expect(api.listarBandeja).toHaveBeenLastCalledWith(expect.objectContaining({ ciclo: null,
+      mesCorteBase: '2026-12-01', numeroCorteBase: 2, estadoCliente: ['BAJA'], estadoPago: ['VENCIDA'] }));
+    facade.searchInput.set('40095627');
+    await facade.buscar();
+    expect(api.listarBandeja).toHaveBeenLastCalledWith(expect.objectContaining({ mesCorteBase: null, numeroCorteBase: null,
+      estadoCliente: ['BAJA'], estadoPago: ['VENCIDA'] }));
+    await facade.limpiarBusqueda();
+    expect(api.listarBandeja).toHaveBeenLastCalledWith(expect.objectContaining({ mesCorteBase: '2026-12-01', numeroCorteBase: 2 }));
+    await facade.limpiarSemaforos();
+    expect(facade.selectedCorteValue()).toBe('2026-12-01|2');
   });
 
   it('conserva ciclo con OR dentro de Estado/Pago y AND entre grupos', async () => {
@@ -86,6 +101,7 @@ describe('Bandeja postventa por ciclo y semáforos', () => {
     }));
     await facade.limpiarSemaforos();
     expect(facade.selectedCicloValue()).toBe(16);
+    expect(api.listarCortes).not.toHaveBeenCalled();
     expect(facade.semaforoFilterCount()).toBe(0);
   });
 

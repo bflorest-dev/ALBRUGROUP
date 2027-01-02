@@ -23,6 +23,7 @@ export class PostventaBoardComponent {
   readonly sortBy = input('fechaInstalacion');
   readonly direction = input<'asc' | 'desc'>('desc');
   readonly mostrarExpediente = input(false);
+  readonly usarCortesWin = input(false);
   readonly mostrarVencimientoGrupo = input(false);
   readonly gestionar = output<VisualLeadPostventa>();
   readonly pageChange = output<number>();
@@ -53,6 +54,7 @@ export class PostventaBoardComponent {
   }
 
   protected formatCiclo(row: VisualLeadPostventa): string {
+    if (this.usarCortesWin()) return row.numeroCorteBase == null ? 'Sin corte' : `Corte ${row.numeroCorteBase}`;
     return row.ciclo == null ? 'Sin ciclo' : `Ciclo ${row.ciclo}`;
   }
 

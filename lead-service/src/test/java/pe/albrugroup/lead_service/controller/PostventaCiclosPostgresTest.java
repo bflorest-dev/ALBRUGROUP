@@ -171,7 +171,12 @@ class PostventaCiclosPostgresTest {
     }
 
     private void comprobarSemaforos(List<JsonNode> filas,long proveedor,String estado,String pago) throws Exception {
+        comprobarSemaforos(filas,proveedor,estado,pago,"");
+    }
+
+    private void comprobarSemaforos(List<JsonNode> filas,long proveedor,String estado,String pago,String filtro) throws Exception {
         String path="/postventa/bandeja?agruparPorRecibo=true&pageSize=100"
+                +filtro
                 +(estado==null?"":"&estadoCliente="+estado)+(pago==null?"":"&estadoPago="+pago);
         long esperado=filas.stream().filter(f->(estado==null||f.path("estadoCliente").asText().equals(estado))
                 && (pago==null||f.path("estadoPago").asText().equals(pago))).count();
@@ -181,6 +186,41 @@ class PostventaCiclosPostgresTest {
             if(estado!=null)assertThat(fila.path("estadoCliente").asText()).isEqualTo(estado);
             if(pago!=null)assertThat(fila.path("estadoPago").asText()).isEqualTo(pago);
         }
+    }
+
+    @Test
+    void cortesSoloWinConservanTotalesYSemaforos() throws Exception {
+        assertThat(leer("/postventa/cortes",admin(),claro)).isEmpty();
+        var cortes=leer("/postventa/cortes",admin(),win);
+        assertThat(cortes).isNotEmpty();
+        for(var corte:cortes) {
+            String mes=corte.path("mesCorteBase").asText();
+            int numero=corte.path("numeroCorteBase").asInt();
+            long esperado=numero("SELECT COUNT(*) FROM calendario_facturacion_postventa c JOIN lead l ON l.id=c.id_lead WHERE c.tipo_regla_proveedor='WIN' AND c.activo=true AND l.etapa='POSTVENTA' AND c.mes_corte_base=DATE '"+mes+"' AND c.numero_corte_base="+numero);
+            var pagina=leer("/postventa/bandeja?mesCorteBase="+mes+"&numeroCorteBase="+numero+"&pageSize=1",admin(),win);
+            assertThat(pagina.path("totalElements").asLong()).isEqualTo(esperado);
+        }
+        String filtro="&mesCorteBase="+cortes.get(0).path("mesCorteBase").asText()+"&numeroCorteBase="+cortes.get(0).path("numeroCorteBase").asInt();
+        var filas=new ArrayList<JsonNode>();
+        var primera=leer("/postventa/bandeja?agruparPorRecibo=true&pageSize=100"+filtro,admin(),win);
+        primera.path("content").forEach(filas::add);
+        for(int n=1;n<primera.path("totalPages").asInt();n++)
+            leer("/postventa/bandeja?agruparPorRecibo=true&pageSize=100&pageNumber="+n+filtro,admin(),win).path("content").forEach(filas::add);
+        for(String estado:List.of("ACTIVO","SUSPENDIDO","BAJA")) {
+            comprobarSemaforos(filas,win,estado,null,filtro);
+            for(String pago:List.of("POR_EMITIR","PENDIENTE_PAGO","VENCIDA","PAGADA"))
+                comprobarSemaforos(filas,win,estado,pago,filtro);
+        }
+        for(String pago:List.of("POR_EMITIR","PENDIENTE_PAGO","VENCIDA","PAGADA"))
+            comprobarSemaforos(filas,win,null,pago,filtro);
+        for(String invalido:List.of("?mesCorteBase=2026-12-01", "?numeroCorteBase=1", "?mesCorteBase=2026-12-02&numeroCorteBase=1", "?mesCorteBase=2026-12-01&numeroCorteBase=3"))
+            mvc.perform(get("/postventa/bandeja"+invalido).with(admin()).header("X-Proveedor-Id",win)).andExpect(status().isBadRequest());
+        mvc.perform(get("/postventa/bandeja?mesCorteBase=2026-12-01&numeroCorteBase=1").with(admin()).header("X-Proveedor-Id",claro)).andExpect(status().isBadRequest());
+        long buscado=numero("SELECT c.id_lead FROM calendario_facturacion_postventa c JOIN lead l ON l.id=c.id_lead WHERE c.tipo_regla_proveedor='WIN' AND c.activo=true AND l.etapa='POSTVENTA' ORDER BY c.fecha_instalacion DESC LIMIT 1");
+        String documento;
+        try(var c=datasource.getConnection();var s=c.createStatement();var rs=s.executeQuery("SELECT dp.numero_documento_titular_servicio FROM datos_preventa dp JOIN lead l ON l.id_datos_preventa=dp.id WHERE l.id="+buscado)) { rs.next(); documento=rs.getString(1); }
+        var busqueda=leer("/postventa/bandeja?mesCorteBase=2000-01-01&numeroCorteBase=1&buscar="+documento,admin(),win);
+        assertThat(busqueda.path("totalElements").asLong()).isGreaterThan(0);
     }
 
     private long numero(String sql) throws Exception {

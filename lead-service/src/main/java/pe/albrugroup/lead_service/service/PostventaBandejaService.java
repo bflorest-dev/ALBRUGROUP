@@ -115,6 +115,14 @@ public class PostventaBandejaService {
             return PageResponse.from(Page.empty(pageable));
         }
 
+        if (mesCorteBase != null || numeroCorteBase != null) {
+            if (mesCorteBase == null || numeroCorteBase == null
+                    || mesCorteBase.getDayOfMonth() != 1 || (numeroCorteBase != 1 && numeroCorteBase != 2)) {
+                throw new BadRequestException("El corte requiere el primer dia del mes y numero 1 o 2");
+            }
+            ciclosPostventaService.validarFiltroCorteWin();
+        }
+
         if (ciclo != null) {
             ciclosPostventaService.validarCiclo(ciclo);
             if (mesCorteBase != null || numeroCorteBase != null) {
@@ -142,7 +150,8 @@ public class PostventaBandejaService {
         LocalDate hasta = busquedaActiva ? FECHA_MAX : (fechaHasta != null ? fechaHasta : FECHA_MAX);
 
         Page<CalendarioFacturacionPostventa> calendarios = listarCalendarios(
-                mesCorteBase, numeroCorteBase, buscarNorm, desde, hasta, pageable, scope,
+                busquedaActiva ? null : mesCorteBase, busquedaActiva ? null : numeroCorteBase,
+                buscarNorm, desde, hasta, pageable, scope,
                 estadoCliente, estadoCredenciales, estadoPago, estadoServicio,
                 busquedaActiva ? null : ciclo
         );

@@ -54,6 +54,13 @@ public class CiclosPostventaService {
         }
     }
 
+    public void validarFiltroCorteWin() {
+        var proveedores = listar(null).proveedores();
+        if (proveedores.size() != 1 || proveedores.get(0).tipoRegla() != TipoReglaFacturacion.WIN) {
+            throw new BadRequestException("Los cortes mensuales solo se aplican al proveedor WIN; CLARO se filtra por ciclo");
+        }
+    }
+
     public static List<Ciclo> opciones(TipoReglaFacturacion tipo, LocalDate referencia) {
         if (tipo == TipoReglaFacturacion.CLARO) {
             return MatrizCiclosClaro.REGLAS.stream().map(r -> new Ciclo(r.ciclo(), r.diaPago(),

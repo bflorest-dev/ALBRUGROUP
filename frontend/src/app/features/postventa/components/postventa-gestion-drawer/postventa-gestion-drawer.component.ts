@@ -103,7 +103,7 @@ export class PostventaGestionDrawerComponent {
   }
 
   protected corteLabel(lead: LeadPostventaBandejaResponse): string {
-    if (lead.ciclo != null) return `Ciclo ${lead.ciclo}`;
+    if (this.facade.mostrarExpediente()) return lead.ciclo == null ? 'Sin ciclo' : `Ciclo ${lead.ciclo}`;
     if (!lead.mesCorteBase) return '—';
     const month = Number(lead.mesCorteBase.slice(5, 7));
     const monthLabel = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'][month - 1];

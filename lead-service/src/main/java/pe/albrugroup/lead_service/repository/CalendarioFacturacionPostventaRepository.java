@@ -72,7 +72,8 @@ public interface CalendarioFacturacionPostventaRepository extends JpaRepository<
                          WHEN c.tipoReglaProveedor = pe.albrugroup.lead_service.entity.enums.TipoReglaFacturacion.WIN THEN c.numeroCorteBase
                          ELSE NULL END) = :ciclo)
               AND (:porCorte = false
-                   OR (c.mesCorteBase = :mesCorteBase AND c.numeroCorteBase = :numeroCorteBase))
+                   OR (c.tipoReglaProveedor = pe.albrugroup.lead_service.entity.enums.TipoReglaFacturacion.WIN
+                       AND c.mesCorteBase = :mesCorteBase AND c.numeroCorteBase = :numeroCorteBase))
               AND (:restringido = false
                    OR pp.id IN :proveedorIds
                    OR UPPER(TRIM(COALESCE(c.proveedorSnapshot, ''))) IN :proveedorNombres)
@@ -128,6 +129,7 @@ public interface CalendarioFacturacionPostventaRepository extends JpaRepository<
             JOIN c.lead l
             WHERE l.etapa = :etapa
               AND c.activo = true
+              AND c.tipoReglaProveedor = pe.albrugroup.lead_service.entity.enums.TipoReglaFacturacion.WIN
               AND c.mesCorteBase IS NOT NULL
               AND c.numeroCorteBase IS NOT NULL
             GROUP BY c.mesCorteBase, c.numeroCorteBase
@@ -145,6 +147,7 @@ public interface CalendarioFacturacionPostventaRepository extends JpaRepository<
             LEFT JOIN pl.proveedor pp
             WHERE l.etapa = :etapa
               AND c.activo = true
+              AND c.tipoReglaProveedor = pe.albrugroup.lead_service.entity.enums.TipoReglaFacturacion.WIN
               AND c.mesCorteBase IS NOT NULL
               AND c.numeroCorteBase IS NOT NULL
               AND (

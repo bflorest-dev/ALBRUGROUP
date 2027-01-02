@@ -31,6 +31,7 @@ import {
   EntregaCredencialPlataformaResponse,
   CerrarPeriodoFacturacionRequest,
   ProveedorCiclosPostventaResponse,
+  CortePostventaResponse,
   PostventaBandejaQuery,
   LeadPostventaBandejaResponse,
   LeadTipificacionPostventaRequest,
@@ -141,6 +142,8 @@ export class PostventaWorkspaceFacade {
       this._totalRows.set(0);
       this._pageNumber.set(0);
       this._selectedCicloValue.set(null);
+        this._selectedCorteValue.set(null);
+        this._cortesWin.set([]);
       void this.loadCiclos(true).then(async (ready) => { if (ready) await this.loadBoard(0); });
     });
 
@@ -163,6 +166,8 @@ export class PostventaWorkspaceFacade {
   private readonly _pageNumber = signal(0);
   private readonly _loadingBoard = signal(false);
   private readonly _selectedCicloValue = signal<number | null>(null);
+  private readonly _selectedCorteValue = signal<string | null>(null);
+  private readonly _cortesWin = signal<CortePostventaResponse[]>([]);
   private readonly _proveedorCiclos = signal<ProveedorCiclosPostventaResponse | null>(null);
   private readonly _fechaGestion = signal<string | null>(null);
   private readonly _loadingCiclos = signal(false);
@@ -173,9 +178,20 @@ export class PostventaWorkspaceFacade {
   readonly loadingBoard = this._loadingBoard.asReadonly();
   readonly loadingCiclos = this._loadingCiclos.asReadonly();
   readonly selectedCicloValue = this._selectedCicloValue.asReadonly();
+  readonly selectedCorteValue = this._selectedCorteValue.asReadonly();
   readonly coincidenciasBusqueda = this._coincidenciasBusqueda.asReadonly();
   readonly proveedorNombre = computed(() => this._proveedorCiclos()?.proveedor ?? this.providerScope.proveedorActivo()?.nombre ?? '');
   readonly mostrarExpediente = computed(() => this._proveedorCiclos()?.tipoRegla === 'CLARO');
+  readonly usarCortesWin = computed(() => this._proveedorCiclos()?.tipoRegla === 'WIN');
+  readonly corteOptions = computed(() => [
+    { label: 'Todos los cortes', value: null as string | null },
+    ...this._cortesWin().filter(c => c.mesCorteBase && c.numeroCorteBase).map(c => ({
+      label: this.corteLabel(c), value: `${c.mesCorteBase}|${c.numeroCorteBase}`
+    }))
+  ]);
+  readonly selectedFiltroLabel = computed(() => this.usarCortesWin()
+    ? this.corteOptions().find(o => o.value === this._selectedCorteValue())?.label ?? 'Todos los cortes'
+    : this.selectedCicloLabel());
   readonly cicloOptions = computed<CicloPostventaOption[]>(() => [
     { label: 'Todos los ciclos', value: null, vencimiento: null },
     ...(this._proveedorCiclos()?.ciclos ?? []).map((ciclo) => ({
@@ -188,7 +204,8 @@ export class PostventaWorkspaceFacade {
     this.cicloOptions().find((option) => option.value === this._selectedCicloValue())?.label ?? 'Todos los ciclos'
   );
   readonly proximoVencimiento = computed(() =>
-    this.cicloOptions().find((option) => option.value === this._selectedCicloValue())?.vencimiento ?? null
+    this.usarCortesWin() ? null
+      : this.cicloOptions().find((option) => option.value === this._selectedCicloValue())?.vencimiento ?? null
   );
   readonly filtrarInstalacion = signal(false);
   readonly semaforosActivos = computed(() => {
@@ -359,6 +376,7 @@ export class PostventaWorkspaceFacade {
     }
     try {
       const ciclo = this._selectedCicloValue();
+      const corte = this.usarCortesWin() ? this._selectedCorteValue()?.split('|') : null;
       const busquedaActiva = Boolean(this.searchActive());
       // Una búsqueda concreta debe encontrar el lead aunque su fecha de instalación quede
       // fuera del ciclo o periodo seleccionado. Los semáforos explícitos se conservan.
@@ -371,7 +389,9 @@ export class PostventaWorkspaceFacade {
         pageSize: this.pageSize,
         sortBy: this.sortBy(),
         direction: this.direction(),
-        ciclo: busquedaActiva ? null : ciclo,
+        ciclo: busquedaActiva || this.usarCortesWin() ? null : ciclo,
+        mesCorteBase: busquedaActiva ? null : corte?.[0] ?? null,
+        numeroCorteBase: busquedaActiva || !corte ? null : Number(corte[1]),
         fechaGestion: this._fechaGestion(),
         agruparPorRecibo: true,
         buscar: this.searchActive() || null,
@@ -412,9 +432,19 @@ export class PostventaWorkspaceFacade {
       if (requestSeq !== this.ciclosRequestSeq || proveedorId !== this.providerScope.activeId()) return false;
       const proveedor = catalogo.proveedores.find((item) => item.idProveedor === proveedorId)
         ?? (catalogo.proveedores.length === 1 ? catalogo.proveedores[0] : null);
+      if (!proveedor) throw new Error('Proveedor sin catálogo de facturación');
+      const cortes = proveedor.tipoRegla === 'WIN' ? await firstValueFrom(this.service.listarCortes()) : [];
+      if (requestSeq !== this.ciclosRequestSeq || proveedorId !== this.providerScope.activeId()) return false;
       this._proveedorCiclos.set(proveedor ?? null);
+      this._cortesWin.set(cortes);
       this._fechaGestion.set(catalogo.fechaGestion);
-      if (seleccionarProximo && proveedor) {
+      if (proveedor.tipoRegla === 'WIN') {
+        this._selectedCicloValue.set(null);
+        if (seleccionarProximo || !this.corteOptions().some(c => c.value === this._selectedCorteValue())) {
+          this._selectedCorteValue.set(null);
+        }
+      } else if (seleccionarProximo) {
+        this._selectedCorteValue.set(null);
         const proximo = [...proveedor.ciclos].sort((a, b) =>
           a.proximoVencimiento.localeCompare(b.proximoVencimiento) || a.ciclo - b.ciclo)[0];
         this._selectedCicloValue.set(proveedor.cicloSugerido ?? proximo?.ciclo ?? null);
@@ -423,7 +453,7 @@ export class PostventaWorkspaceFacade {
     } catch (error) {
       if (requestSeq === this.ciclosRequestSeq && proveedorId === this.providerScope.activeId()) {
         this._proveedorCiclos.set(null);
-        this.notify('error', this.errorMessage(error, 'No se pudieron cargar los ciclos. Actualiza para reintentar.'));
+        this.notify('error', this.errorMessage(error, 'No se pudieron cargar los filtros de facturación. Actualiza para reintentar.'));
       }
       return false;
     } finally {
@@ -497,6 +527,19 @@ export class PostventaWorkspaceFacade {
     this._selectedCicloValue.set(value);
     this._pageNumber.set(0);
     await this.loadBoard(0);
+  }
+
+  async changeCorte(value: string | null): Promise<void> {
+    if (!this.usarCortesWin() || !this.corteOptions().some(o => o.value === value)) return;
+    this._selectedCorteValue.set(value);
+    this._pageNumber.set(0);
+    await this.loadBoard(0);
+  }
+
+  private corteLabel(corte: CortePostventaResponse): string {
+    const meses = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+    const mes = Number(corte.mesCorteBase?.slice(5, 7));
+    return `${meses[mes - 1]} ${corte.numeroCorteBase} · ${corte.mesCorteBase?.slice(0, 4)}`;
   }
 
   // --- Búsqueda auto con debounce ---
@@ -1165,6 +1208,8 @@ export class PostventaWorkspaceFacade {
     this.ciclosRequestSeq++;
     this._proveedorCiclos.set(null);
     this._selectedCicloValue.set(null);
+    this._selectedCorteValue.set(null);
+    this._cortesWin.set([]);
     this._fechaGestion.set(null);
     this._loadingCiclos.set(false);
     this.filtrarInstalacion.set(false);
@@ -1215,6 +1260,7 @@ export class PostventaWorkspaceFacade {
       pageSize: this.pageSize,
       proveedor: this.providerScope.activeId(),
       ciclo: this._selectedCicloValue(),
+      corte: this._selectedCorteValue(),
       fechaGestion: this._fechaGestion(),
       buscar: this.searchActive(),
       filtrarInstalacion: this.filtrarInstalacion(),
